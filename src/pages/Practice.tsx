@@ -146,7 +146,7 @@ export function Practice() {
   function selectOption(optionIndex: number) {
     if (!currentQuestion || submitting) return
     const alreadyAnswered = Boolean(answers[currentQuestion.id])
-    if (alreadyAnswered && sessionMode === 'mock') return // exam answers are final
+    if (alreadyAnswered) return // answers are final in every mode
     const now = Date.now()
     const timeSeconds = Math.max(0, Math.round((now - questionStartRef.current) / 1000))
     setAnswers((current) => ({
@@ -578,7 +578,7 @@ export function Practice() {
                 <button
                   key={index}
                   type="button"
-                  disabled={sessionMode === 'mock' && selected !== null}
+                  disabled={selected !== null}
                   onClick={() => selectOption(index)}
                   className={cn(
                     'flex w-full items-center gap-3 rounded-xl border p-3.5 text-left text-sm transition sm:p-4',
@@ -697,11 +697,14 @@ export function Practice() {
         </aside>
       </div>
 
-      {sessionMode === 'mock' && (
-        <p className="mt-4 text-center text-[0.7rem] text-muted">
-          Mock exam answers are locked once selected. Explanations appear on the results page.
-        </p>
-      )}
+      <p className="mt-4 text-center text-[0.7rem] text-muted">
+        Your answer is final once selected.{' '}
+        {sessionMode === 'mock'
+          ? 'Explanations appear on the results page.'
+          : settings.instantFeedback
+            ? 'The explanation appears right away.'
+            : 'Explanations appear on the results page.'}
+      </p>
     </div>
   )
 }
