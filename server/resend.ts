@@ -8,7 +8,7 @@ export function resolveFromEmail(value?: string | null): string {
   const email = (/<([^<>]+)>/.exec(trimmed)?.[1] ?? trimmed).trim()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error(
-      'RESEND_FROM_EMAIL must look like "name@example.com" or "Studdi <name@example.com>".',
+      `RESEND_FROM_EMAIL must look like "name@example.com" or "Studdi <name@example.com>". Received: "${trimmed.slice(0, 80)}"`,
     )
   }
   return trimmed
