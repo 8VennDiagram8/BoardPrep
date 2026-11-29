@@ -58,11 +58,18 @@ export function Auth() {
         <div className="pointer-events-none absolute -left-28 -top-28 size-96 rounded-full bg-brand-600/30 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -right-20 size-96 rounded-full bg-cyan-500/20 blur-3xl" />
         <div className="relative flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-700 text-xl font-bold shadow-lg">
-            B
-          </span>
+          <img
+            src="/images/studdi favicon.png"
+            alt="Studdi logo"
+            className="size-11 rounded-2xl object-cover shadow-lg"
+          />
+          <img
+            src="/images/studdi favicon.png"
+            alt=""
+            className="size-6 rounded-md object-cover ring-1 ring-white/20"
+          />
           <div>
-            <p className="heading text-lg">BoardPrep</p>
+            <p className="heading text-lg">Studdi</p>
             <p className="text-xs text-slate-400">Engineering board exam reviewer</p>
           </div>
         </div>
@@ -98,7 +105,7 @@ export function Auth() {
         </div>
 
         <p className="relative text-xs text-slate-500">
-          © {new Date().getFullYear()} BoardPrep. Your progress stays yours.
+          © {new Date().getFullYear()} Studdi. Your progress stays yours.
         </p>
       </div>
 
@@ -106,10 +113,17 @@ export function Auth() {
       <div className="flex items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-md animate-fade-up">
           <div className="mb-8 flex items-center gap-2 lg:hidden">
-            <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-lg font-bold text-white">
-              B
-            </span>
-            <span className="heading text-lg">BoardPrep</span>
+            <img
+              src="/images/studdi favicon.png"
+              alt="Studdi logo"
+              className="size-10 rounded-xl object-cover"
+            />
+            <img
+              src="/images/studdi favicon.png"
+              alt=""
+              className="size-5 rounded object-cover ring-1 ring-line"
+            />
+            <span className="heading text-lg">Studdi</span>
           </div>
 
           <h2 className="heading text-2xl text-ink">

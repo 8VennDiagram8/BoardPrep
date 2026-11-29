@@ -117,7 +117,7 @@ export function Settings() {
             </span>
             <div>
               <h2 className="heading text-base">Profile</h2>
-              <p className="text-xs text-muted">How your name appears across BoardPrep.</p>
+              <p className="text-xs text-muted">How your name appears across Studdi.</p>
             </div>
           </div>
           <form onSubmit={saveProfile} className="flex flex-col gap-3 sm:flex-row sm:items-end">

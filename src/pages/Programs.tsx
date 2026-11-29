@@ -80,7 +80,7 @@ export function Programs() {
       </div>
 
       <section className="mt-10">
-        <h2 className="heading mb-4 text-lg">How BoardPrep works</h2>
+        <h2 className="heading mb-4 text-lg">How Studdi works</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           {[
             {

@@ -1,4 +1,4 @@
-# BoardPrep
+# Studdi
 
 An interactive board exam reviewer built with **Vite + React + TypeScript + Tailwind CSS**, with optional **Supabase** auth/data sync and **Vercel** deployment.
 
@@ -67,7 +67,7 @@ The **Flashcards** page has three tabs: **Study deck** (flip/shuffle/known track
 
 Saved questions immediately appear in practice, mock exams, analytics and flashcard topics.
 
-The browser calls BoardPrep's own `/api/generate-questions`, `/api/import-pdf`, `/api/solve-question` and `/api/generate-flashcards` routes. The key is **server-side only** — set the API key environment variable in `.env.local` for development or in Vercel for production; there is no key field in the UI and the key is never sent to the browser. Structured JSON output is used for reliable results.
+The browser calls Studdi's own `/api/generate-questions`, `/api/import-pdf`, `/api/solve-question` and `/api/generate-flashcards` routes. The key is **server-side only** — set the API key environment variable in `.env.local` for development or in Vercel for production; there is no key field in the UI and the key is never sent to the browser. Structured JSON output is used for reliable results.
 
 ```env
 GEMINI_API_KEY=your-gemini-api-key

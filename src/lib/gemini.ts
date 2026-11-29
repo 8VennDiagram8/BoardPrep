@@ -11,7 +11,7 @@ export interface GenerateRequest {
   difficulty: 'mixed' | Difficulty
 }
 
-/** Calls BoardPrep's own API route; the key stays on the server. */
+/** Calls Studdi's own API route; the key stays on the server. */
 export async function requestGeneratedQuestions(request: GenerateRequest): Promise<Question[]> {
   const response = await fetch('/api/generate-questions', {
     method: 'POST',

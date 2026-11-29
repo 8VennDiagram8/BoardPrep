@@ -36,11 +36,18 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2.5 px-5 py-5">
-        <div className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-lg font-bold text-white shadow-lg shadow-brand-600/25">
-          B
-        </div>
+        <img
+          src="/images/studdi favicon.png"
+          alt="Studdi logo"
+          className="size-10 shrink-0 rounded-xl object-cover shadow-lg shadow-brand-600/20"
+        />
+        <img
+          src="/images/studdi favicon.png"
+          alt=""
+          className="size-5 shrink-0 rounded-md object-cover ring-1 ring-line"
+        />
         <div className="min-w-0">
-          <p className="heading truncate text-base leading-tight text-ink">BoardPrep</p>
+          <p className="heading truncate text-base leading-tight text-ink">Studdi</p>
           <p className="text-[0.68rem] font-medium text-muted">Exam reviewer</p>
         </div>
       </div>
@@ -209,10 +216,17 @@ export function Layout() {
               <Menu size={18} />
             </button>
             <div className="flex items-center gap-2 lg:hidden">
-              <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-bold text-white">
-                B
-              </span>
-              <span className="heading text-sm">BoardPrep</span>
+              <img
+                src="/images/studdi favicon.png"
+                alt="Studdi"
+                className="size-8 rounded-lg object-cover"
+              />
+              <img
+                src="/images/studdi favicon.png"
+                alt=""
+                className="size-4 rounded object-cover ring-1 ring-line"
+              />
+              <span className="heading text-sm">Studdi</span>
             </div>
             <span className="hidden items-center gap-2 text-xs font-medium text-muted lg:flex">
               <PanelLeftClose size={15} />
@@ -250,7 +264,7 @@ export function Layout() {
         </main>
 
         <footer className="border-t border-line px-6 py-4 text-center text-[0.7rem] text-muted">
-          BoardPrep · Built for engineers, by engineers. Review responsibly.
+          Studdi · Built for engineers, by engineers. Review responsibly.
         </footer>
       </div>
     </div>
