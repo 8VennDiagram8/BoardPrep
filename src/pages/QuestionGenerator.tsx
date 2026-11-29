@@ -515,9 +515,6 @@ function PdfImportPanel() {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-bold text-ink">Auto-detect topic per question</span>
-            <span className="mt-0.5 block text-[0.7rem] leading-snug text-muted">
-              Let the AI file each question into the right topic
-            </span>
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1.5">
             <span className={cn(
@@ -537,11 +534,11 @@ function PdfImportPanel() {
             </span>
           </span>
         </button>
-        <p className="mb-4 text-[0.7rem] leading-relaxed text-muted">
-          {autoDetect
-            ? 'The AI reads each question and files it under the most relevant topic, even if the PDF is randomly ordered.'
-            : 'Every extracted question will be saved under the topic you choose below.'}
-        </p>
+        {!autoDetect && (
+          <p className="mb-4 text-[0.7rem] leading-relaxed text-muted">
+            Every extracted question will be saved under the topic you choose below.
+          </p>
+        )}
         <TopicPicker
           programId={programId}
           subjectId={subjectId}
@@ -892,7 +889,6 @@ export function QuestionGenerator() {
         eyebrow="Question bank"
         title="Add board exam questions"
         description="Generate questions, extract them from a PDF, or type them yourself — every question is saved with its answer and solution."
-        actions={<Badge tone="brand"><Sparkles size={12} /> AI powered</Badge>}
       />
       <div className="mb-6 flex flex-wrap gap-2">
         {tabs.map(({ id, label, icon: Icon }) => (

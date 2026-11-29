@@ -41,11 +41,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           alt="Studdi logo"
           className="size-10 shrink-0 rounded-xl object-cover shadow-lg shadow-brand-600/20"
         />
-        <img
-          src="/images/studdi favicon.png"
-          alt=""
-          className="size-5 shrink-0 rounded-md object-cover ring-1 ring-line"
-        />
         <div className="min-w-0">
           <p className="heading truncate text-base leading-tight text-ink">Studdi</p>
           <p className="text-[0.68rem] font-medium text-muted">Exam reviewer</p>
@@ -220,11 +215,6 @@ export function Layout() {
                 src="/images/studdi favicon.png"
                 alt="Studdi"
                 className="size-8 rounded-lg object-cover"
-              />
-              <img
-                src="/images/studdi favicon.png"
-                alt=""
-                className="size-4 rounded object-cover ring-1 ring-line"
               />
               <span className="heading text-sm">Studdi</span>
             </div>
