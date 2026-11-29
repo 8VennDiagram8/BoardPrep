@@ -9,6 +9,7 @@ import {
   solveQuestion,
   type GenerateQuestionsInput,
 } from './server/gemini.ts'
+import { resolveFromEmail } from './server/resend.ts'
 import { sendSignupVerification } from './server/signup.ts'
 import type { ProgramId } from './src/lib/types.ts'
 
@@ -71,7 +72,7 @@ function geminiApiPlugin() {
               supabaseUrl,
               serviceRoleKey,
               resendApiKey,
-              fromEmail: process.env.RESEND_FROM_EMAIL ?? 'Studdi <onboarding@resend.dev>',
+              fromEmail: resolveFromEmail(process.env.RESEND_FROM_EMAIL),
             },
           )
           send(res, 200, { ok: true })

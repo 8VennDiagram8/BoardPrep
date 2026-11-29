@@ -57,7 +57,7 @@ Every signed-in account has its own data. localStorage keys are suffixed with th
 
 Signup verification emails are sent through [Resend](https://resend.com) from Studdi's own serverless route:
 
-1. Create a Resend API key and **verify a sending domain** (or use `onboarding@resend.dev` for testing).
+1. Create a Resend API key and **verify a sending domain** (or use `onboarding@resend.dev` for testing — Resend then only allows sending to the email that owns the account). `RESEND_FROM_EMAIL` must be exactly `name@example.com` or `Name <name@example.com>` — no quotes, no placeholder domain.
 2. Supabase → **Authentication → URL Configuration** has exactly two fields — set both:
    - **Site URL**: your app origin (`http://localhost:5173` locally, `https://<your-vercel-domain>` in production)
    - **Redirect URLs**: add `http://localhost:5173/auth/callback` and `https://<your-vercel-domain>/auth/callback`

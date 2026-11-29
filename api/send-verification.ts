@@ -1,3 +1,4 @@
+import { resolveFromEmail } from '../server/resend.ts'
 import { sendSignupVerification, type SignupInput } from '../server/signup.ts'
 
 interface RequestLike {
@@ -37,11 +38,18 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
     })
   }
 
+  let fromEmail: string
+  try {
+    fromEmail = resolveFromEmail(env.fromEmail)
+  } catch (cause) {
+    return res.status(500).json({ error: cause instanceof Error ? cause.message : 'Invalid sender email.' })
+  }
+
   const config = {
     supabaseUrl: env.supabaseUrl,
     serviceRoleKey: env.serviceRoleKey,
     resendApiKey: env.resendApiKey,
-    fromEmail: env.fromEmail,
+    fromEmail,
   }
 
   const body = req.body ?? {}
@@ -67,6 +75,11 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
     return res.status(200).json({ ok: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not send the verification email.'
+    if (/from field|invalid `?from`?|verify (your )?domain/i.test(message)) {
+      return res.status(500).json({
+        error: 'RESEND_FROM_EMAIL is invalid or its domain is not verified in Resend.',
+      })
+    }
     const status = /already registered|already exists|duplicate/i.test(message) ? 409 : 502
     return res.status(status).json({ error: message })
   }

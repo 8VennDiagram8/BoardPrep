@@ -1,5 +1,19 @@
 /** Minimal Resend REST client used by the Vercel function and dev middleware. */
 
+/** Normalises `RESEND_FROM_EMAIL` and rejects values Resend would refuse. */
+export function resolveFromEmail(value?: string | null): string {
+  const trimmed = value?.trim().replace(/^["']|["']$/g, '') ?? ''
+  if (!trimmed) return 'Studdi <onboarding@resend.dev>'
+
+  const email = (/<([^<>]+)>/.exec(trimmed)?.[1] ?? trimmed).trim()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error(
+      'RESEND_FROM_EMAIL must look like "name@example.com" or "Studdi <name@example.com>".',
+    )
+  }
+  return trimmed
+}
+
 export interface EmailMessage {
   to: string
   subject: string
