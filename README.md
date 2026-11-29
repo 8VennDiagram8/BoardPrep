@@ -55,13 +55,13 @@ Every signed-in account has its own data. localStorage keys are suffixed with th
 
 ## Email verification with Resend
 
-Signup verification emails are sent through [Resend](https://resend.com) from BoardPrep's own serverless route:
+Signup verification emails are sent through [Resend](https://resend.com) from Studdi's own serverless route:
 
 1. Create a Resend API key and **verify a sending domain** (or use `onboarding@resend.dev` for testing).
-2. In Supabase → **Authentication → Providers → Email**, turn **Confirm email off** — verification is handled by our Resend link, and Supabase's built-in email would otherwise send a duplicate.
-3. In Supabase → **Authentication → URL Configuration**, add your callback URLs:
-   - `http://localhost:5173/auth/callback`
-   - `https://<your-vercel-domain>/auth/callback`
+2. Supabase → **Authentication → URL Configuration** has exactly two fields — set both:
+   - **Site URL**: your app origin (`http://localhost:5173` locally, `https://<your-vercel-domain>` in production)
+   - **Redirect URLs**: add `http://localhost:5173/auth/callback` and `https://<your-vercel-domain>/auth/callback`
+3. Leave **Authentication → Providers → Email → Confirm email** as-is (on is fine). Our server uses the Supabase **admin** `generateLink` endpoint, which creates the user and a one-time link but does **not** send Supabase's own email — so there is no duplicate. The Resend link calls `verifyOtp`, which confirms the email.
 4. Add these **server-only** variables to `.env.local` and Vercel:
 
 ```env
