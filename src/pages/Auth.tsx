@@ -44,7 +44,7 @@ export function Auth() {
       return
     }
     if (mode === 'signup') {
-      setNotice('Account created! Check your email if confirmation is required, then sign in.')
+      setNotice('Account created! Check your email for the verification link, then sign in.')
       setMode('signin')
     } else {
       navigate('/')

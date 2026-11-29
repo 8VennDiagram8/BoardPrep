@@ -9,6 +9,7 @@ import {
   solveQuestion,
   type GenerateQuestionsInput,
 } from './server/gemini.ts'
+import { sendSignupVerification } from './server/signup.ts'
 import type { ProgramId } from './src/lib/types.ts'
 
 interface ImportBody extends Partial<GenerateQuestionsInput> {
@@ -41,6 +42,44 @@ function geminiApiPlugin() {
   return {
     name: 'boardprep-gemini-api',
     configureServer(server: any) {
+      server.middlewares.use('/api/send-verification', async (req: any, res: any) => {
+        if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' })
+        try {
+          const body = await readJson(req) as {
+            email?: string
+            password?: string
+            name?: string
+            redirectTo?: string
+          }
+          const supabaseUrl = process.env.SUPABASE_URL
+          const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+          const resendApiKey = process.env.RESEND_API_KEY
+          if (!supabaseUrl || !serviceRoleKey || !resendApiKey) {
+            return send(res, 500, { error: 'Email verification is not configured on the server.' })
+          }
+          if (!body.email || !body.password || !body.redirectTo) {
+            return send(res, 400, { error: 'Email, password and redirect URL are required.' })
+          }
+          await sendSignupVerification(
+            {
+              email: body.email,
+              password: body.password,
+              name: body.name ?? '',
+              redirectTo: body.redirectTo,
+            },
+            {
+              supabaseUrl,
+              serviceRoleKey,
+              resendApiKey,
+              fromEmail: process.env.RESEND_FROM_EMAIL ?? 'Studdi <onboarding@resend.dev>',
+            },
+          )
+          send(res, 200, { ok: true })
+        } catch (error) {
+          send(res, 400, { error: error instanceof Error ? error.message : 'Could not send the email' })
+        }
+      })
+
       server.middlewares.use('/api/generate-questions', async (req: any, res: any) => {
         if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' })
         try {
@@ -167,8 +206,14 @@ function geminiApiPlugin() {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  if (!process.env.GEMINI_API_KEY && env.GEMINI_API_KEY) {
-    process.env.GEMINI_API_KEY = env.GEMINI_API_KEY
+  for (const key of [
+    'GEMINI_API_KEY',
+    'SUPABASE_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'RESEND_API_KEY',
+    'RESEND_FROM_EMAIL',
+  ]) {
+    if (!process.env[key] && env[key]) process.env[key] = env[key]
   }
 
   return {

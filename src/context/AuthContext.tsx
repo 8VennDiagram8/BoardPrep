@@ -82,12 +82,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = useCallback(async (email: string, password: string, name: string) => {
     if (!supabase) return 'Authentication is unavailable in demo mode.'
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { display_name: name } },
-    })
-    return error?.message ?? null
+    try {
+      const response = await fetch('/api/send-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          password,
+          name,
+          redirectTo: `${window.location.origin}/auth/callback`,
+        }),
+      })
+      const data = (await response.json().catch(() => ({}))) as { error?: string }
+      if (!response.ok) {
+        return data.error ?? 'Could not send the verification email.'
+      }
+      return null
+    } catch {
+      return 'Could not reach the verification service. Please try again.'
+    }
   }, [])
 
   const signOut = useCallback(async () => {

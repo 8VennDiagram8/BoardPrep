@@ -53,6 +53,28 @@ The app falls back to the bundled catalog if Supabase is unreachable, so it stil
 
 Every signed-in account has its own data. localStorage keys are suffixed with the account id (`studdi:settings:<id>`, `studdi:attempts:<id>`, `studdi:known:<id>`, `studdi:custom-questions:<id>`, `studdi:custom-flashcards:<id>`, `studdi:exam-dates:<id>`), and guests get their own generated guest id. In Supabase, `attempts` and user-added `questions` have a `user_id` and RLS policies that expose only the owner's rows. The bundled seed catalog is shared and read-only. Switching accounts on the same browser therefore never mixes progress, preferences, flashcard marks or generated questions.
 
+## Email verification with Resend
+
+Signup verification emails are sent through [Resend](https://resend.com) from BoardPrep's own serverless route:
+
+1. Create a Resend API key and **verify a sending domain** (or use `onboarding@resend.dev` for testing).
+2. In Supabase → **Authentication → Providers → Email**, turn **Confirm email off** — verification is handled by our Resend link, and Supabase's built-in email would otherwise send a duplicate.
+3. In Supabase → **Authentication → URL Configuration**, add your callback URLs:
+   - `http://localhost:5173/auth/callback`
+   - `https://<your-vercel-domain>/auth/callback`
+4. Add these **server-only** variables to `.env.local` and Vercel:
+
+```env
+RESEND_API_KEY=re_your_resend_api_key
+RESEND_FROM_EMAIL=Studdi <no-reply@your-verified-domain.com>
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+```
+
+`SUPABASE_SERVICE_ROLE_KEY` is used only on the server to create a one-time signup link. The user clicks the link in the Resend email, lands on `/auth/callback`, and the app completes verification with Supabase before opening the dashboard.
+
+> Never expose the service role key in a `VITE_` variable or browser code.
+
 ## Question bank tools
 
 Open **Question Bank** in the sidebar. It has three tabs:

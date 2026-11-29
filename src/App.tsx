@@ -3,6 +3,7 @@ import { Layout } from './components/Layout'
 import { AppProvider } from './context/AppContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { Auth } from './pages/Auth'
+import { AuthCallback } from './pages/AuthCallback'
 import { Dashboard } from './pages/Dashboard'
 import { Flashcards } from './pages/Flashcards'
 import { Practice } from './pages/Practice'
@@ -38,6 +39,7 @@ export default function App() {
         <AppProvider>
           <Routes>
             <Route path="/auth" element={<Auth />} />
+            <Route path="/auth/callback" element={<AuthCallback />} />
             <Route
               element={
                 <Protected>
