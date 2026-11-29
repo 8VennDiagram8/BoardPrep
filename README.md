@@ -51,7 +51,7 @@ The app falls back to the bundled catalog if Supabase is unreachable, so it stil
 
 ### Per-account data
 
-Every signed-in account has its own data. localStorage keys are suffixed with the account id (`boardprep:settings:<id>`, `boardprep:attempts:<id>`, `boardprep:known:<id>`, `boardprep:custom-questions:<id>`, `boardprep:custom-flashcards:<id>`, `boardprep:exam-dates:<id>`), and guests get their own generated guest id. In Supabase, `attempts` and user-added `questions` have a `user_id` and RLS policies that expose only the owner's rows. The bundled seed catalog is shared and read-only. Switching accounts on the same browser therefore never mixes progress, preferences, flashcard marks or generated questions.
+Every signed-in account has its own data. localStorage keys are suffixed with the account id (`studdi:settings:<id>`, `studdi:attempts:<id>`, `studdi:known:<id>`, `studdi:custom-questions:<id>`, `studdi:custom-flashcards:<id>`, `studdi:exam-dates:<id>`), and guests get their own generated guest id. In Supabase, `attempts` and user-added `questions` have a `user_id` and RLS policies that expose only the owner's rows. The bundled seed catalog is shared and read-only. Switching accounts on the same browser therefore never mixes progress, preferences, flashcard marks or generated questions.
 
 ## Question bank tools
 
