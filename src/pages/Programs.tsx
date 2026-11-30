@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext'
 import { cn, percent } from '../lib/utils'
 
 export function Programs() {
-  const { catalog, programMastery, questionsForProgram, flashcardsForProgram, subjectsForProgram, isProgramAvailable } = useApp()
+  const { catalog, programMastery, questionsForProgram, flashcardsForProgram, subjectsForProgram, isProgramAvailable, isGuest } = useApp()
 
   return (
     <div>
@@ -71,9 +71,15 @@ export function Programs() {
                     <Link to={`/programs/${program.id}`} className="btn btn-primary">
                       <BookOpen size={16} /> Explore subjects <ArrowRight size={15} />
                     </Link>
-                    <Link to={`/practice?program=${program.id}&mode=mock`} className="btn btn-secondary">
-                      <Clock3 size={16} /> Mock exam
-                    </Link>
+                    {isGuest ? (
+                      <span className="btn btn-secondary cursor-not-allowed opacity-60">
+                        <Lock size={15} /> Mock exam
+                      </span>
+                    ) : (
+                      <Link to={`/practice?program=${program.id}&mode=mock`} className="btn btn-secondary">
+                        <Clock3 size={16} /> Mock exam
+                      </Link>
+                    )}
                     <Link to={`/flashcards?program=${program.id}`} className="btn btn-secondary">
                       <Layers3 size={16} /> Flashcards
                     </Link>

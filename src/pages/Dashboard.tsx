@@ -31,6 +31,7 @@ export function Dashboard() {
     programMastery,
     topicMastery,
     isProgramAvailable,
+    isGuest,
   } = useApp()
 
   const allAnswers = attempts.flatMap((attempt) => attempt.answers)
@@ -92,17 +93,23 @@ export function Dashboard() {
               Choose a program, work through a topic, then test yourself under time pressure. Every
               attempt sharpens your weak spots.
             </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Link to="/practice" className="btn bg-white text-brand-700 hover:bg-white/90">
-                <Play size={16} fill="currentColor" /> Start practicing
-              </Link>
-              <Link
-                to="/practice?mode=mock"
-                className="btn border-white/25 bg-white/10 text-white hover:bg-white/20"
-              >
-                <Clock3 size={16} /> Timed mock exam
-              </Link>
-            </div>
+            {isGuest ? (
+              <div className="mt-5 inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-semibold text-white">
+                <Lock size={15} /> Guest mode — viewing only. Sign in to practice.
+              </div>
+            ) : (
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Link to="/practice" className="btn bg-white text-brand-700 hover:bg-white/90">
+                  <Play size={16} fill="currentColor" /> Start practicing
+                </Link>
+                <Link
+                  to="/practice?mode=mock"
+                  className="btn border-white/25 bg-white/10 text-white hover:bg-white/20"
+                >
+                  <Clock3 size={16} /> Timed mock exam
+                </Link>
+              </div>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-4 rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
             <div className="grid size-12 place-items-center rounded-xl bg-white/15">
@@ -222,9 +229,15 @@ export function Dashboard() {
                     <Link to={`/programs/${item.id}`} className="btn btn-secondary flex-1">
                       Review topics <ArrowRight size={15} />
                     </Link>
-                    <Link to={`/practice?program=${item.id}&mode=mock`} className="btn btn-primary">
-                      <Clock3 size={15} /> Mock exam
-                    </Link>
+                    {isGuest ? (
+                      <span className="btn btn-secondary cursor-not-allowed opacity-60">
+                        <Lock size={14} /> Mock exam
+                      </span>
+                    ) : (
+                      <Link to={`/practice?program=${item.id}&mode=mock`} className="btn btn-primary">
+                        <Clock3 size={15} /> Mock exam
+                      </Link>
+                    )}
                   </div>
                 ) : (
                   <p className="mt-4 flex items-center gap-2 rounded-xl bg-surface-2 p-3 text-xs text-muted">
@@ -246,7 +259,7 @@ export function Dashboard() {
               icon="🎯"
               title="No focus areas yet"
               description="Answer a few questions and we’ll surface the topics that need the most attention."
-              action={<Link to="/practice" className="btn btn-primary">Take a drill <ArrowRight size={15} /></Link>}
+              action={isGuest ? undefined : <Link to="/practice" className="btn btn-primary">Take a drill <ArrowRight size={15} /></Link>}
             />
           ) : (
             <div className="card divide-y divide-line">
@@ -256,7 +269,7 @@ export function Dashboard() {
                 return (
                   <Link
                     key={item.id}
-                    to={`/practice?program=${item.programId}&topic=${item.id}`}
+                    to={isGuest ? `/programs/${item.programId}` : `/practice?program=${item.programId}&topic=${item.id}`}
                     className="flex items-center gap-3 p-4 transition hover:bg-surface-2"
                   >
                     <span className={`size-2 shrink-0 rounded-full ${styles.bar}`} />

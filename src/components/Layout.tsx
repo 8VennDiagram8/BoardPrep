@@ -35,7 +35,7 @@ const mainNav = [
 ]
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { catalog, isProgramAvailable } = useApp()
+  const { catalog, isProgramAvailable, isGuest } = useApp()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
 
@@ -58,8 +58,17 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           Study
         </p>
         <ul className="space-y-1">
-          {mainNav.map(({ to, label, icon: Icon, end }) => (
+          {mainNav.map(({ to, label, icon: Icon, end }) => {
+            const disabled = isGuest && to === '/practice'
+            return (
             <li key={to}>
+              {disabled ? (
+                <div className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted/60">
+                  <Icon size={18} strokeWidth={2} />
+                  {label}
+                  <Lock size={13} className="ml-auto shrink-0" />
+                </div>
+              ) : (
               <NavLink
                 to={to}
                 end={end}
@@ -76,8 +85,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 <Icon size={18} strokeWidth={2} />
                 {label}
               </NavLink>
+              )}
             </li>
-          ))}
+            )
+          })}
         </ul>
 
         <p className="px-3 pb-2 pt-6 text-[0.65rem] font-bold uppercase tracking-[0.16em] text-muted/70">
@@ -183,7 +194,7 @@ export function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [showOnline, setShowOnline] = useState(false)
-  const { examDates, program, catalog, isAdmin } = useApp()
+  const { examDates, program, catalog, isAdmin, isGuest } = useApp()
   const onlineUsers = usePresence()
   const location = useLocation()
 
@@ -334,11 +345,17 @@ export function Layout() {
             <NavLink to="/settings" className="btn btn-ghost hidden size-9 !px-0 sm:inline-flex" title="Settings">
               <Settings2 size={17} />
             </NavLink>
-            <NavLink to="/practice" className="btn btn-primary !px-3 sm:!px-4">
-              <Target size={16} />
-              <span className="hidden sm:inline">Start practice</span>
-              <span className="sm:hidden">Practice</span>
-            </NavLink>
+            {isGuest ? (
+              <span className="flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-muted">
+                <Lock size={14} /> View only
+              </span>
+            ) : (
+              <NavLink to="/practice" className="btn btn-primary !px-3 sm:!px-4">
+                <Target size={16} />
+                <span className="hidden sm:inline">Start practice</span>
+                <span className="sm:hidden">Practice</span>
+              </NavLink>
+            )}
           </div>
         </header>
 

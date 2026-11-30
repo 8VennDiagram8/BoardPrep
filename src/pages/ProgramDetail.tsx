@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ChevronDown, Clock3, Layers3, Play, Target } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, Clock3, Layers3, Lock, Play, Target } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing } from '../components/ui'
@@ -16,6 +16,7 @@ export function ProgramDetail() {
     programMastery,
     topicMastery,
     isProgramAvailable,
+    isGuest,
   } = useApp()
   const [openSubjects, setOpenSubjects] = useState<string[]>([])
 
@@ -66,14 +67,20 @@ export function ProgramDetail() {
         title={selected.shortName}
         description={selected.description}
         actions={
-          <>
-            <Link to={`/practice?program=${selected.id}`} className="btn btn-primary">
-              <Target size={16} /> Practice
-            </Link>
-            <Link to={`/practice?program=${selected.id}&mode=mock`} className="btn btn-secondary">
-              <Clock3 size={16} /> Mock exam
-            </Link>
-          </>
+          isGuest ? (
+            <span className="flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-muted">
+              <Lock size={15} /> Viewing only — sign in to practice
+            </span>
+          ) : (
+            <>
+              <Link to={`/practice?program=${selected.id}`} className="btn btn-primary">
+                <Target size={16} /> Practice
+              </Link>
+              <Link to={`/practice?program=${selected.id}&mode=mock`} className="btn btn-secondary">
+                <Clock3 size={16} /> Mock exam
+              </Link>
+            </>
+          )
         }
       />
 
@@ -180,12 +187,18 @@ export function ProgramDetail() {
                             </div>
                           </div>
                           <div className="flex shrink-0 gap-2">
-                            <Link
-                              to={`/practice?program=${selected.id}&topic=${topic.id}`}
-                              className="btn btn-secondary !px-3 !py-1.5 !text-xs"
-                            >
-                              <Play size={13} /> Practice
-                            </Link>
+                            {isGuest ? (
+                              <span className="btn btn-secondary !px-3 !py-1.5 !text-xs cursor-not-allowed opacity-60">
+                                <Lock size={13} /> Practice
+                              </span>
+                            ) : (
+                              <Link
+                                to={`/practice?program=${selected.id}&topic=${topic.id}`}
+                                className="btn btn-secondary !px-3 !py-1.5 !text-xs"
+                              >
+                                <Play size={13} /> Practice
+                              </Link>
+                            )}
                             <Link
                               to={`/flashcards?program=${selected.id}&topic=${topic.id}`}
                               className="btn btn-secondary !px-3 !py-1.5 !text-xs"

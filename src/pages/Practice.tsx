@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { accentStyles, Badge, ProgressBar } from '../components/ui'
+import { accentStyles, Badge, EmptyState, ProgressBar } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { createId } from '../lib/local'
 import type {
@@ -31,7 +31,7 @@ type SetupMode = 'practice' | 'mock'
 export function Practice() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { catalog, settings, questionsForProgram, program, topic, recordAttempt, isProgramAvailable, availablePrograms } = useApp()
+  const { catalog, settings, questionsForProgram, program, topic, recordAttempt, isProgramAvailable, availablePrograms, isGuest } = useApp()
 
   /* ------------------------------ setup state ----------------------------- */
   const [setupProgram, setSetupProgram] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
@@ -251,6 +251,21 @@ export function Practice() {
     () => Object.values(answers).filter((answer) => answer.correct).length,
     [answers],
   )
+
+  if (isGuest) {
+    return (
+      <EmptyState
+        icon="🔒"
+        title="Practice is unavailable in guest mode"
+        description="Guests can browse programs, topics and flashcards. Create an account to take practice drills and timed mock exams."
+        action={
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/auth')}>
+            Sign in or create an account
+          </button>
+        }
+      />
+    )
+  }
 
   if (!active || !currentQuestion) {
     return (

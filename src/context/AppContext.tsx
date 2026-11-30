@@ -86,6 +86,8 @@ interface AppContextValue {
   availablePrograms: Program[]
   isProgramAvailable: (id: ProgramId | string | undefined) => boolean
   isAdmin: boolean
+  /** Guests can browse content but cannot take practice sessions. */
+  isGuest: boolean
   /** Only this account can open the feedback inbox. */
   feedbackAdmin: boolean
   attempts: Attempt[]
@@ -133,6 +135,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const userId = user?.id ?? 'anonymous'
   const isAdmin = Boolean(user?.isAdmin) || user?.email?.toLowerCase() === 'venjrd@gmail.com'
   const feedbackAdmin = user?.email?.toLowerCase() === 'venjrd@gmail.com'
+  const isGuest = Boolean(user?.isGuest)
   const [catalog, setCatalog] = useState<Catalog>(seedCatalog)
   const [attempts, setAttempts] = useState<Attempt[]>([])
   const [loadingAttempts, setLoadingAttempts] = useState(false)
@@ -417,6 +420,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       availablePrograms,
       isProgramAvailable,
       isAdmin,
+      isGuest,
       feedbackAdmin,
       attempts,
       loadingAttempts,
@@ -455,6 +459,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     user?.isAdmin,
     user?.email,
     isAdmin,
+    isGuest,
     feedbackAdmin,
     attempts,
     loadingAttempts,
