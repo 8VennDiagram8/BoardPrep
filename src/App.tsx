@@ -8,6 +8,7 @@ import { AuthCallback } from './pages/AuthCallback'
 import { Dashboard } from './pages/Dashboard'
 import { Flashcards } from './pages/Flashcards'
 import { Practice } from './pages/Practice'
+import { Organize } from './pages/Organize'
 import { QuestionGenerator } from './pages/QuestionGenerator'
 import { ProgramDetail } from './pages/ProgramDetail'
 import { Programs } from './pages/Programs'
@@ -56,6 +57,7 @@ export default function App() {
               <Route path="/flashcards" element={<Flashcards />} />
               <Route path="/generate" element={<QuestionGenerator />} />
               <Route path="/questions" element={<QuestionGenerator />} />
+              <Route path="/organize" element={<Organize />} />
               <Route path="/progress" element={<Progress />} />
               <Route path="/results/:attemptId" element={<Results />} />
               <Route path="/settings" element={<Settings />} />

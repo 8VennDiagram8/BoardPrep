@@ -14,10 +14,13 @@ import {
   clearAttempts,
   deleteExamDate,
   addFlashcards,
+  deleteTodo,
   getAttempts,
   getCatalog,
   getExamDates,
+  getTodos,
   saveAttempt,
+  saveTodo,
   type ExamDateInput,
 } from '../lib/api'
 import { readLocal, removeLocal, writeLocal } from '../lib/local'
@@ -31,6 +34,7 @@ import type {
   ProgramId,
   Question,
   StudySettings,
+  StudyTask,
   Subject,
   Topic,
 } from '../lib/types'
@@ -79,12 +83,16 @@ interface AppContextValue {
   attempts: Attempt[]
   loadingAttempts: boolean
   examDates: ExamDate[]
+  todos: StudyTask[]
   settings: StudySettings
   updateSettings: (patch: Partial<StudySettings>) => void
   recordAttempt: (attempt: Attempt) => Promise<void>
   clearProgress: () => Promise<void>
   addExamDate: (input: ExamDateInput) => Promise<ExamDate>
   removeExamDate: (id: string) => Promise<void>
+  addTodo: (input: Pick<StudyTask, 'title' | 'notes' | 'date' | 'time' | 'programId'>) => Promise<StudyTask>
+  toggleTodo: (id: string) => Promise<void>
+  removeTodo: (id: string) => Promise<void>
   addQuestions: (questions: Question[]) => Promise<void>
   addFlashcards: (cards: Flashcard[]) => Promise<void>
   refreshCatalog: () => Promise<void>
@@ -110,6 +118,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [attempts, setAttempts] = useState<Attempt[]>([])
   const [loadingAttempts, setLoadingAttempts] = useState(false)
   const [examDates, setExamDates] = useState<ExamDate[]>([])
+  const [todos, setTodos] = useState<StudyTask[]>([])
   const [settings, setSettings] = useState<StudySettings>(() => loadSettings(userId))
   const [settingsOwner, setSettingsOwner] = useState<string | null>(null)
 
@@ -157,6 +166,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let active = true
     void getExamDates(userId).then((items) => {
       if (active) setExamDates(items)
+    })
+    void getTodos(userId).then((items) => {
+      if (active) setTodos(items)
     })
     return () => {
       active = false
@@ -213,6 +225,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
           flashcards: [...current.flashcards, ...cards.filter((card) => !ids.has(card.id))],
         }
       })
+    },
+    [userId],
+  )
+
+  const createTodo = useCallback(
+    async (input: Pick<StudyTask, 'title' | 'notes' | 'date' | 'time' | 'programId'>) => {
+      const task: StudyTask = {
+        ...input,
+        id: `todo-${userId}-${Date.now()}`,
+        done: false,
+        createdAt: new Date().toISOString(),
+      }
+      await saveTodo(task, userId)
+      setTodos((current) => [...current, task])
+      return task
+    },
+    [userId],
+  )
+
+  const toggleTodo = useCallback(
+    async (id: string) => {
+      const task = todos.find((item) => item.id === id)
+      if (!task) return
+      const updated = { ...task, done: !task.done }
+      await saveTodo(updated, userId)
+      setTodos((current) => current.map((item) => (item.id === id ? updated : item)))
+    },
+    [todos, userId],
+  )
+
+  const removeTodo = useCallback(
+    async (id: string) => {
+      await deleteTodo(id, userId)
+      setTodos((current) => current.filter((item) => item.id !== id))
     },
     [userId],
   )
@@ -321,12 +367,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       attempts,
       loadingAttempts,
       examDates,
+      todos,
       settings,
       updateSettings,
       recordAttempt,
       clearProgress,
       addExamDate: createExamDate,
       removeExamDate,
+      addTodo: createTodo,
+      toggleTodo,
+      removeTodo,
       addQuestions: addGeneratedQuestions,
       addFlashcards: addGeneratedFlashcards,
       refreshCatalog,
@@ -350,12 +400,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     attempts,
     loadingAttempts,
     examDates,
+    todos,
     settings,
     updateSettings,
     recordAttempt,
     clearProgress,
     createExamDate,
     removeExamDate,
+    createTodo,
+    toggleTodo,
+    removeTodo,
     addGeneratedQuestions,
     addGeneratedFlashcards,
     refreshCatalog,

@@ -9,6 +9,7 @@ import type {
   Program,
   ProgramId,
   Question,
+  StudyTask,
   Subject,
   Topic,
 } from './types'
@@ -388,6 +389,90 @@ export async function deleteExamDate(id: string, userId: string): Promise<void> 
   if (!supabase) return
   try {
     await supabase.from('exam_dates').delete().eq('id', id).eq('user_id', userId)
+  } catch {
+    /* no-op */
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Study tasks / to-do                                                        */
+/* -------------------------------------------------------------------------- */
+
+function todosKey(userId: string): string {
+  return `todos:${userId}`
+}
+
+function localTodos(userId: string): StudyTask[] {
+  return readLocal<StudyTask[]>(todosKey(userId), [])
+}
+
+function saveLocalTodos(userId: string, tasks: StudyTask[]): void {
+  writeLocal(todosKey(userId), tasks)
+}
+
+function mapTodo(row: DbRow): StudyTask {
+  return {
+    id: row.id as string,
+    title: row.title ?? '',
+    notes: row.notes ?? '',
+    date: row.task_date ?? '',
+    time: row.task_time ?? '',
+    programId: (row.program_id as ProgramId | null) ?? null,
+    done: Boolean(row.done),
+    createdAt: row.created_at ?? '',
+  }
+}
+
+function todoRow(task: StudyTask, userId: string) {
+  return {
+    id: task.id,
+    user_id: userId,
+    title: task.title,
+    notes: task.notes,
+    task_date: task.date,
+    task_time: task.time,
+    program_id: task.programId,
+    done: task.done,
+    created_at: task.createdAt,
+  }
+}
+
+export async function getTodos(userId: string): Promise<StudyTask[]> {
+  const local = localTodos(userId)
+  if (!supabase) return local
+  try {
+    const { data, error } = await supabase
+      .from('todos')
+      .select('*')
+      .eq('user_id', userId)
+      .order('task_date', { ascending: true })
+    if (error || !data) return local
+    return data.map(mapTodo)
+  } catch {
+    return local
+  }
+}
+
+export async function saveTodo(task: StudyTask, userId: string): Promise<void> {
+  const current = localTodos(userId)
+  const next = current.some((item) => item.id === task.id)
+    ? current.map((item) => (item.id === task.id ? task : item))
+    : [...current, task]
+  saveLocalTodos(userId, next)
+
+  if (!supabase) return
+  try {
+    await supabase.from('todos').upsert(todoRow(task, userId))
+  } catch {
+    /* Local copy is already saved. */
+  }
+}
+
+export async function deleteTodo(id: string, userId: string): Promise<void> {
+  saveLocalTodos(userId, localTodos(userId).filter((item) => item.id !== id))
+  if (!supabase) return
+  try {
+    await supabase.from('todos').delete().eq('id', id).eq('user_id', userId)
   } catch {
     /* no-op */
   }

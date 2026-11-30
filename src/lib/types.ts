@@ -106,6 +106,19 @@ export interface ExamDate {
   createdAt: string
 }
 
+export interface StudyTask {
+  id: string
+  title: string
+  notes: string
+  /** Local calendar date, "YYYY-MM-DD". */
+  date: string
+  /** Optional 24h time, "HH:mm". */
+  time: string
+  programId: ProgramId | null
+  done: boolean
+  createdAt: string
+}
+
 export interface UserProfile {
   id: string
   email: string

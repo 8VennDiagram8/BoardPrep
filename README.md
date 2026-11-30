@@ -23,6 +23,7 @@ The catalog is data-driven, so more programs, subjects and topics can be added l
 - Progress analytics: accuracy trend, mastery table, streak and session history
 - Header shows the number of users **online now** via Supabase Realtime presence
 - Guest (demo) mode plus Supabase email/password authentication
+- **Organize** — a to-do list and month calendar; scheduled tasks appear on their date automatically, alongside board exam dates
 - **Board exam countdown** — add your exam date/time in Settings and see a live countdown on the dashboard and in the header
 - Light/dark themes, responsive layout, JSON progress export
 
@@ -39,7 +40,7 @@ Open http://localhost:5173. With no environment variables the app runs in **demo
 
 1. Create a Supabase project.
 2. Run [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) in the SQL editor.
-3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql` and `007_program_accents.sql` and `008_profile_program.sql` in order.
+3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql` and `007_program_accents.sql` and `008_profile_program.sql` and `009_study_tasks.sql` in order.
 4. Run [`supabase/seed.sql`](supabase/seed.sql) to load the starter question bank.
 5. Copy `.env.example` to `.env.local` and fill in your project URL and anon key.
 6. Restart the dev server.
@@ -63,7 +64,7 @@ New accounts choose **one program at signup**. After signing in, only that progr
 
 ### Per-account data
 
-Every signed-in account has its own data. localStorage keys are suffixed with the account id (`studdi:settings:<id>`, `studdi:attempts:<id>`, `studdi:known:<id>`, `studdi:custom-questions:<id>`, `studdi:custom-flashcards:<id>`, `studdi:exam-dates:<id>`), and guests get their own generated guest id. In Supabase, `attempts` and user-added `questions` have a `user_id` and RLS policies that expose only the owner's rows. The bundled seed catalog is shared and read-only. Switching accounts on the same browser therefore never mixes progress, preferences, flashcard marks or generated questions.
+Every signed-in account has its own data. localStorage keys are suffixed with the account id (`studdi:settings:<id>`, `studdi:attempts:<id>`, `studdi:known:<id>`, `studdi:custom-questions:<id>`, `studdi:custom-flashcards:<id>`, `studdi:exam-dates:<id>`, `studdi:todos:<id>`), and guests get their own generated guest id. In Supabase, `attempts` and user-added `questions` have a `user_id` and RLS policies that expose only the owner's rows. The bundled seed catalog is shared and read-only. Switching accounts on the same browser therefore never mixes progress, preferences, flashcard marks or generated questions.
 
 ## Email verification with Brevo
 
