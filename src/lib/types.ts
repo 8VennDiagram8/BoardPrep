@@ -1,6 +1,6 @@
 /** Core domain types shared by the UI, the demo data layer and Supabase. */
 
-export type ProgramId = 'ecele' | 'ectle'
+export type ProgramId = 'ecele' | 'ectle' | 'cele' | 'mele' | 'reele'
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
 
@@ -11,7 +11,7 @@ export interface Program {
   shortName: string
   description: string
   /** Tailwind-compatible accent colour key used for cards and charts. */
-  accent: 'indigo' | 'cyan'
+  accent: 'indigo' | 'cyan' | 'emerald' | 'amber' | 'rose'
   /** Emoji glyph used as a lightweight, dependency-free icon. */
   glyph: string
 }

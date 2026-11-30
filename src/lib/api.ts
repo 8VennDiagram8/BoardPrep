@@ -23,7 +23,9 @@ function mapProgram(row: DbRow): Program {
     name: row.name ?? '',
     shortName: row.short_name ?? '',
     description: row.description ?? '',
-    accent: row.accent === 'cyan' ? 'cyan' : 'indigo',
+    accent: ['indigo', 'cyan', 'emerald', 'amber', 'rose'].includes(row.accent)
+      ? row.accent
+      : 'indigo',
     glyph: row.glyph ?? '📘',
   }
 }

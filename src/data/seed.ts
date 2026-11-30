@@ -30,6 +30,36 @@ export const programs: Program[] = [
     accent: 'cyan',
     glyph: '🔧',
   },
+  {
+    id: 'cele',
+    code: 'CELE',
+    name: 'Civil Engineering Licensure Examination',
+    shortName: 'Civil Engineering',
+    description:
+      'The PRC board exam for Civil Engineers. Review surveying, hydraulics, structures, geotechnics and construction management.',
+    accent: 'emerald',
+    glyph: '🏗️',
+  },
+  {
+    id: 'mele',
+    code: 'MELE',
+    name: 'Mechanical Engineering Licensure Examination',
+    shortName: 'Mechanical Engineering',
+    description:
+      'The PRC board exam for Mechanical Engineers. Master mechanics, thermodynamics, fluids, machine design and industrial systems.',
+    accent: 'amber',
+    glyph: '⚙️',
+  },
+  {
+    id: 'reele',
+    code: 'REELE',
+    name: 'Registered Electrical Engineer Licensure Examination',
+    shortName: 'Electrical Engineering',
+    description:
+      'The PRC board exam for Registered Electrical Engineers. Focus on circuits, machines, power systems, codes and safety.',
+    accent: 'rose',
+    glyph: '⚡',
+  },
 ]
 
 export const subjects: Subject[] = [
@@ -74,6 +104,153 @@ export const subjects: Subject[] = [
     code: 'TECH',
     description: 'Mathematics, circuits, equipment, codes and the Electronics Engineering Law.',
     glyph: '🧰',
+  },
+  // ---------------------------------------------------------------- CELE
+  {
+    id: 'cele-math',
+    programId: 'cele',
+    name: 'Mathematics',
+    code: 'MATH',
+    description: 'Calculus, advanced engineering math and engineering data analysis.',
+    glyph: '∑',
+  },
+  {
+    id: 'cele-survey',
+    programId: 'cele',
+    name: 'Surveying',
+    code: 'SURVEY',
+    description: 'Fundamental and route surveying for civil engineering works.',
+    glyph: '🧭',
+  },
+  {
+    id: 'cele-hydro',
+    programId: 'cele',
+    name: 'Hydraulics & Hydrology',
+    code: 'HYDRO',
+    description: 'Fluid mechanics, pipe flow, open channels and hydrology.',
+    glyph: '💧',
+  },
+  {
+    id: 'cele-struct',
+    programId: 'cele',
+    name: 'Structural Engineering',
+    code: 'STRUCT',
+    description: 'Structural theory and reinforced concrete design.',
+    glyph: '🏢',
+  },
+  {
+    id: 'cele-geotech',
+    programId: 'cele',
+    name: 'Geotechnical Engineering',
+    code: 'GEOTECH',
+    description: 'Soil mechanics and foundation engineering.',
+    glyph: '🪨',
+  },
+  {
+    id: 'cele-conman',
+    programId: 'cele',
+    name: 'Construction & Management',
+    code: 'CONMAN',
+    description: 'Construction methods, estimation and engineering management.',
+    glyph: '📋',
+  },
+  // ---------------------------------------------------------------- MELE
+  {
+    id: 'mele-math',
+    programId: 'mele',
+    name: 'Mathematics',
+    code: 'MATH',
+    description: 'Calculus and engineering data analysis for mechanical engineers.',
+    glyph: '∑',
+  },
+  {
+    id: 'mele-mechanics',
+    programId: 'mele',
+    name: 'Engineering Mechanics',
+    code: 'MECH',
+    description: 'Statics, dynamics and strength of materials.',
+    glyph: '🧱',
+  },
+  {
+    id: 'mele-thermo',
+    programId: 'mele',
+    name: 'Thermodynamics & Refrigeration',
+    code: 'THERMO',
+    description: 'Thermodynamic cycles, refrigeration and air conditioning.',
+    glyph: '🔥',
+  },
+  {
+    id: 'mele-fluid',
+    programId: 'mele',
+    name: 'Fluid Mechanics & Machines',
+    code: 'FLUID',
+    description: 'Fluid flow, pumps and compressors.',
+    glyph: '🌊',
+  },
+  {
+    id: 'mele-design',
+    programId: 'mele',
+    name: 'Machine Design & Heat Transfer',
+    code: 'DESIGN',
+    description: 'Machine elements and heat transfer principles.',
+    glyph: '⚙️',
+  },
+  {
+    id: 'mele-general',
+    programId: 'mele',
+    name: 'Manufacturing & Professional Practice',
+    code: 'GEN',
+    description: 'Manufacturing processes, industrial engineering, economics and ethics.',
+    glyph: '🏭',
+  },
+  // ---------------------------------------------------------------- REELE
+  {
+    id: 'reele-math',
+    programId: 'reele',
+    name: 'Mathematics',
+    code: 'MATH',
+    description: 'Calculus and differential equations for electrical engineers.',
+    glyph: '∑',
+  },
+  {
+    id: 'reele-circuits',
+    programId: 'reele',
+    name: 'Circuit Analysis',
+    code: 'CIRCUIT',
+    description: 'DC and AC circuits and network theorems.',
+    glyph: '🔌',
+  },
+  {
+    id: 'reele-machines',
+    programId: 'reele',
+    name: 'Electrical Machines',
+    code: 'MACHINES',
+    description: 'DC machines, AC machines and transformers.',
+    glyph: '🧲',
+  },
+  {
+    id: 'reele-power',
+    programId: 'reele',
+    name: 'Power Systems & Protection',
+    code: 'POWER',
+    description: 'Transmission, distribution, faults and protective grounding.',
+    glyph: '🔋',
+  },
+  {
+    id: 'reele-codes',
+    programId: 'reele',
+    name: 'Codes, Wiring & Safety',
+    code: 'CODES',
+    description: 'Philippine Electrical Code, wiring design and electrical safety.',
+    glyph: '📐',
+  },
+  {
+    id: 'reele-electronics',
+    programId: 'reele',
+    name: 'Electronics & Digital Systems',
+    code: 'ELEC',
+    description: 'Electronic devices and digital logic.',
+    glyph: '💡',
   },
 ]
 
@@ -129,6 +306,46 @@ const topicSeeds: TopicSeed[] = [
   ['ectle-pec-electronics', 'ectle-technical', 'ectle', 'Philippine Electronics Code volume 1 and volume 2', 'Electronics code provisions and safety standards'],
   ['ectle-pec-electrical', 'ectle-technical', 'ectle', 'Philippine Electrical Code', 'Wiring, grounding and overcurrent protection'],
   ['ectle-ra9292', 'ectle-technical', 'ectle', 'Republic act 9292 Electronics Engineering Law of 2004', 'The Electronics Engineering Law, PRC regulation and ethics'],
+  // CELE
+  ['cele-math-diff', 'cele-math', 'cele', 'Differential Calculus', 'Derivatives and applications to civil works'],
+  ['cele-math-int', 'cele-math', 'cele', 'Integral Calculus', 'Integration and its civil engineering applications'],
+  ['cele-math-data', 'cele-math', 'cele', 'Engineering Data Analysis', 'Statistics and probability for engineers'],
+  ['cele-survey-basic', 'cele-survey', 'cele', 'Fundamentals of Surveying', 'Levels, angles, distances and errors'],
+  ['cele-survey-route', 'cele-survey', 'cele', 'Route & Construction Surveying', 'Horizontal curves, earthworks and setting out'],
+  ['cele-hydro-fluid', 'cele-hydro', 'cele', 'Fluid Mechanics', 'Hydrostatics, pipe flow and pumps'],
+  ['cele-hydro-hydrology', 'cele-hydro', 'cele', 'Hydrology & Open Channels', 'Rainfall, runoff and open-channel flow'],
+  ['cele-struct-theory', 'cele-struct', 'cele', 'Structural Theory', 'Analysis of beams, frames and trusses'],
+  ['cele-struct-rc', 'cele-struct', 'cele', 'Reinforced Concrete Design', 'Flexure, shear and compression members'],
+  ['cele-geo-soil', 'cele-geotech', 'cele', 'Soil Mechanics', 'Soil classification, compaction and shear strength'],
+  ['cele-geo-foundation', 'cele-geotech', 'cele', 'Foundation Engineering', 'Shallow and deep foundations, bearing capacity'],
+  ['cele-con-methods', 'cele-conman', 'cele', 'Construction Methods', 'Equipment, scheduling and quality control'],
+  ['cele-con-econ', 'cele-conman', 'cele', 'Engineering Economics & Management', 'Cost estimation, cash flow and project management'],
+  // MELE
+  ['mele-math-calc', 'mele-math', 'mele', 'Calculus', 'Derivatives and integrals for mechanical systems'],
+  ['mele-math-data', 'mele-math', 'mele', 'Engineering Data Analysis', 'Statistics and experimental data analysis'],
+  ['mele-mech-statics', 'mele-mechanics', 'mele', 'Statics & Dynamics', 'Equilibrium, motion and forces'],
+  ['mele-mech-strength', 'mele-mechanics', 'mele', 'Strength of Materials', 'Stress, strain and failure theories'],
+  ['mele-thermo-basics', 'mele-thermo', 'mele', 'Thermodynamics', 'Laws, cycles and properties of substances'],
+  ['mele-thermo-refrig', 'mele-thermo', 'mele', 'Refrigeration & Air Conditioning', 'Refrigeration cycles and psychrometrics'],
+  ['mele-fluid-flow', 'mele-fluid', 'mele', 'Fluid Mechanics', 'Flow measurement, losses and piping'],
+  ['mele-fluid-machines', 'mele-fluid', 'mele', 'Pumps & Compressors', 'Pump and compressor performance'],
+  ['mele-design-machine', 'mele-design', 'mele', 'Machine Design', 'Shafts, gears, bearings and fasteners'],
+  ['mele-design-heat', 'mele-design', 'mele', 'Heat Transfer', 'Conduction, convection and radiation'],
+  ['mele-gen-manufacturing', 'mele-general', 'mele', 'Manufacturing & Industrial Engineering', 'Metalworking, production and work measurement'],
+  ['mele-gen-prof', 'mele-general', 'mele', 'Engineering Economics & Ethics', 'Cost analysis, management and professional ethics'],
+  // REELE
+  ['reele-math-calc', 'reele-math', 'reele', 'Calculus', 'Derivatives and integrals for electrical systems'],
+  ['reele-math-de', 'reele-math', 'reele', 'Differential Equations', 'ODEs applied to circuits and machines'],
+  ['reele-ckt-dc', 'reele-circuits', 'reele', 'DC Circuits', 'Resistive networks and network theorems'],
+  ['reele-ckt-ac', 'reele-circuits', 'reele', 'AC Circuits', 'Phasors, power factor and resonance'],
+  ['reele-mach-dc', 'reele-machines', 'reele', 'DC Machines', 'DC motors and generators'],
+  ['reele-mach-ac', 'reele-machines', 'reele', 'AC Machines & Transformers', 'Induction motors, synchronous machines and transformers'],
+  ['reele-power-systems', 'reele-power', 'reele', 'Power Systems', 'Transmission, distribution and load flow'],
+  ['reele-power-protection', 'reele-power', 'reele', 'Protection & Grounding', 'Faults, relays, fuses and grounding'],
+  ['reele-codes-pec', 'reele-codes', 'reele', 'Philippine Electrical Code', 'Code provisions for installations'],
+  ['reele-codes-wiring', 'reele-codes', 'reele', 'Wiring Design & Safety', 'Circuit design, overcurrent protection and safety'],
+  ['reele-elec-devices', 'reele-electronics', 'reele', 'Electronic Devices', 'Diodes, transistors and rectifiers'],
+  ['reele-elec-digital', 'reele-electronics', 'reele', 'Digital Logic', 'Logic gates and numbering systems'],
 ]
 
 export const topics: Topic[] = topicSeeds.map(([id, subjectId, programId, name, description]) => ({
@@ -363,6 +580,160 @@ export const questions: Question[] = [
     ['The practice of electronics engineering in the Philippines is regulated by the:', ['PRC', 'DTI', 'DOE', 'NTC'], 0, 'The Professional Regulation Commission licenses and regulates the profession.', 'easy'],
     ['Continuing professional development credits are generally required for:', ['licensure renewal', 'initial employment', 'graduation', 'internship'], 0, 'PRC requires CPD credits as a condition for renewal of professional licenses.', 'medium'],
   ]),
+
+  // ---------------------------------------------------------------- CELE
+  ...questionGroup('cele', 'cele-math', 'cele-math-diff', [
+    ['What is the derivative of f(x) = x³ + 2x?', ['3x² + 2', '3x² + 2x', 'x² + 2', '3x + 2'], 0, 'Apply the power rule: 3x² + 2.', 'easy'],
+    ['The derivative of sin x with respect to x is:', ['−sin x', 'cos x', '−cos x', 'tan x'], 1, 'd(sin x)/dx = cos x.', 'easy'],
+  ]),
+  ...questionGroup('cele', 'cele-math', 'cele-math-int', [
+    ['Evaluate ∫ 2x dx.', ['x² + C', '2 + C', 'x + C', '2x² + C'], 0, 'The antiderivative of 2x is x² + C.', 'easy'],
+    ['A definite integral of a positive function gives the:', ['slope', 'area under the curve', 'average only', 'length'], 1, 'The definite integral equals the area under the curve.', 'easy'],
+  ]),
+  ...questionGroup('cele', 'cele-math', 'cele-math-data', [
+    ['Find the mean of {2, 4, 6, 8}.', ['4', '5', '6', '7'], 1, 'Mean = 20/4 = 5.', 'easy'],
+    ['Standard deviation measures the:', ['central tendency', 'dispersion about the mean', 'sample size only', 'median'], 1, 'It quantifies how spread out values are around the mean.', 'medium'],
+  ]),
+  ...questionGroup('cele', 'cele-survey', 'cele-survey-basic', [
+    ['The instrument used to establish a horizontal line of sight is a:', ['level', 'theodolite only', 'total station only', 'planimeter'], 0, 'A level provides a horizontal line of sight for elevation differences.', 'easy'],
+    ['In a closed leveling loop, the elevation misclosure should ideally be:', ['zero', 'very large', 'equal to the area', 'undefined'], 0, 'A perfect closed loop returns to the starting elevation — zero misclosure.', 'medium'],
+  ]),
+  ...questionGroup('cele', 'cele-survey', 'cele-survey-route', [
+    ['For a simple circular curve, the tangent length T equals:', ['R tan(Δ/2)', 'R sin Δ', '2R tan Δ', 'R / tan(Δ/2)'], 0, 'Tangent length T = R tan(I/2) for a simple curve.', 'medium'],
+    ['Earthwork volume between two cross sections is commonly computed by the:', ['average end area method', 'trapezoidal rule only', 'prismoidal formula only', 'grid method only'], 0, 'The average end area method is standard for road earthworks.', 'medium'],
+  ]),
+  ...questionGroup('cele', 'cele-hydro', 'cele-hydro-fluid', [
+    ['Hydrostatic pressure at depth h is given by:', ['p = ρgh', 'p = ρg/h', 'p = gh/ρ', 'p = ρ/g h'], 0, 'Pressure increases linearly with depth: p = ρgh.', 'easy'],
+    ['The continuity equation for steady incompressible flow is:', ['Q = A V', 'Q = A / V', 'Q = V / A', 'Q = A²V'], 0, 'Discharge equals cross-sectional area times velocity.', 'easy'],
+  ]),
+  ...questionGroup('cele', 'cele-hydro', 'cele-hydro-hydrology', [
+    ['The rational method for peak runoff uses:', ['Q = CiA', 'Q = AV', 'Q = ρgh', 'Q = kAΔT'], 0, 'Rational method: Q = C i A (coefficient × intensity × area).', 'medium'],
+    ['Manning’s equation is used primarily for:', ['open-channel flow', 'pipe pressure loss', 'pump head', 'sediment transport'], 0, 'Manning’s formula relates velocity to hydraulic radius and slope in open channels.', 'medium'],
+  ]),
+  ...questionGroup('cele', 'cele-struct', 'cele-struct-theory', [
+    ['For a simply supported beam with uniform load w, the maximum moment occurs:', ['at midspan', 'at the supports', 'at the quarter point only', 'nowhere'], 0, 'Maximum moment for a uniformly loaded simple beam is wL²/8 at midspan.', 'medium'],
+    ['Members of an ideal truss are treated as:', ['two-force members', 'three-force members', 'beams in shear only', 'rigid frames'], 0, 'Truss members carry axial force only — two-force members.', 'easy'],
+  ]),
+  ...questionGroup('cele', 'cele-struct', 'cele-struct-rc', [
+    ['Reinforcing steel is placed in the tension zone because concrete is:', ['weak in tension', 'weak in compression', 'heavy', 'brittle in shear only'], 0, 'Concrete is strong in compression but weak in tension, so steel takes tension.', 'easy'],
+    ['The modular ratio n in reinforced concrete design is:', ['Es / Ec', 'Ec / Es', 'Es × Ec', 'fy / fc'], 0, 'The modular ratio is the ratio of steel to concrete elastic moduli.', 'medium'],
+  ]),
+  ...questionGroup('cele', 'cele-geotech', 'cele-geo-soil', [
+    ['The optimum moisture content of a soil corresponds to:', ['maximum dry density', 'minimum dry density', 'zero compaction', 'liquid limit'], 0, 'Compaction curves peak at maximum dry density for optimum moisture content.', 'medium'],
+    ['Shear strength of soil is commonly expressed by the Mohr–Coulomb equation with parameters:', ['cohesion and friction angle', 'density and porosity', 'plasticity and liquidity index', 'permeability and void ratio'], 0, 'Shear strength = c + σ tan φ.', 'medium'],
+  ]),
+  ...questionGroup('cele', 'cele-geotech', 'cele-geo-foundation', [
+    ['A mat (raft) foundation is typically used when:', ['soil bearing capacity is low and column loads are heavy', 'soil is very hard', 'only one column exists', 'the water table is high only'], 0, 'A raft spreads heavy loads over a large area when soil capacity is low.', 'medium'],
+    ['Pile foundations transfer loads primarily to:', ['deeper competent strata or through friction', 'the topsoil only', 'the groundwater only', 'the pavement'], 0, 'Piles transfer load by end bearing and/or skin friction.', 'easy'],
+  ]),
+  ...questionGroup('cele', 'cele-conman', 'cele-con-methods', [
+    ['The critical path in CPM is the:', ['longest path determining project duration', 'shortest path', 'path with most resources', 'first activity only'], 0, 'The longest path sets the minimum project duration.', 'medium'],
+    ['A Gantt chart is used to show:', ['activity schedules against time', 'soil profiles', 'beam moments', 'flow networks'], 0, 'Gantt charts are bar charts of scheduled activities.', 'easy'],
+  ]),
+  ...questionGroup('cele', 'cele-conman', 'cele-con-econ', [
+    ['Simple interest I equals:', ['P r t', 'P / rt', 'P + rt', 'r t / P'], 0, 'Simple interest is principal × rate × time.', 'easy'],
+    ['A project with a positive net present value is generally:', ['financially worthwhile', 'always rejected', 'impossible to evaluate', 'the same as zero NPV'], 0, 'Positive NPV means returns exceed the required rate.', 'medium'],
+  ]),
+
+  // ---------------------------------------------------------------- MELE
+  ...questionGroup('mele', 'mele-math', 'mele-math-calc', [
+    ['What is the derivative of f(x) = x³ + 2x?', ['3x² + 2', '3x² + 2x', 'x² + 2', '3x + 2'], 0, 'Power rule gives 3x² + 2.', 'easy'],
+    ['Evaluate ∫ 2x dx.', ['x² + C', '2 + C', 'x + C', '2x² + C'], 0, 'The antiderivative of 2x is x² + C.', 'easy'],
+  ]),
+  ...questionGroup('mele', 'mele-math', 'mele-math-data', [
+    ['The mean of {2, 4, 6, 8} is:', ['4', '5', '6', '7'], 1, 'Mean = 20/4 = 5.', 'easy'],
+    ['A measure of dispersion about the mean is the:', ['standard deviation', 'mode', 'median', 'range only'], 0, 'Standard deviation quantifies spread around the mean.', 'easy'],
+  ]),
+  ...questionGroup('mele', 'mele-mechanics', 'mele-mech-statics', [
+    ['For a body in static equilibrium, the sum of forces must be:', ['zero', 'maximum', 'equal to weight', 'undefined'], 0, 'Equilibrium requires ΣF = 0 and ΣM = 0.', 'easy'],
+    ['Newton’s second law states:', ['F = ma', 'F = m/a', 'F = mv', 'F = m/a²'], 0, 'Net force equals mass times acceleration.', 'easy'],
+  ]),
+  ...questionGroup('mele', 'mele-mechanics', 'mele-mech-strength', [
+    ['Normal stress is defined as:', ['force per unit area', 'area per unit force', 'force times area', 'strain per unit length'], 0, 'σ = F / A.', 'easy'],
+    ['Young’s modulus is the ratio of:', ['stress to strain', 'strain to stress', 'force to area', 'stress to area'], 0, 'E = stress / strain in the elastic region.', 'medium'],
+  ]),
+  ...questionGroup('mele', 'mele-thermo', 'mele-thermo-basics', [
+    ['The first law of thermodynamics for a closed system is:', ['ΔU = Q − W', 'ΔU = Q + W only', 'Q = W only', 'U = PV'], 0, 'Energy balance: change in internal energy equals heat added minus work done.', 'medium'],
+    ['Carnot efficiency is given by:', ['1 − Tc/Th', 'Tc/Th', '1 − Th/Tc', 'Th − Tc'], 0, 'Maximum theoretical efficiency depends only on reservoir temperatures.', 'medium'],
+  ]),
+  ...questionGroup('mele', 'mele-thermo', 'mele-thermo-refrig', [
+    ['The coefficient of performance of a refrigerator is:', ['QL / W', 'W / QL', 'QH / W', 'QL / QH'], 0, 'COP = desired cooling effect divided by work input.', 'medium'],
+    ['The standard vapor-compression refrigeration cycle includes a:', ['compressor, condenser, expansion valve and evaporator', 'boiler and turbine only', 'pump and radiator only', 'fan and filter only'], 0, 'These four components form the basic refrigeration cycle.', 'easy'],
+  ]),
+  ...questionGroup('mele', 'mele-fluid', 'mele-fluid-flow', [
+    ['Bernoulli’s equation expresses conservation of:', ['energy along a streamline', 'mass only', 'momentum only', 'entropy'], 0, 'Bernoulli equates pressure, kinetic and potential energy heads.', 'medium'],
+    ['Reynolds number below roughly 2000 in a pipe indicates:', ['laminar flow', 'turbulent flow', 'supersonic flow', 'no flow'], 0, 'Low Reynolds number corresponds to laminar flow.', 'easy'],
+  ]),
+  ...questionGroup('mele', 'mele-fluid', 'mele-fluid-machines', [
+    ['A centrifugal pump primarily imparts energy to the fluid using a:', ['rotating impeller', 'stationary diffuser only', 'piston only', 'nozzle only'], 0, 'The impeller adds energy by centrifugal action.', 'easy'],
+    ['Pump hydraulic power is proportional to:', ['ρ g Q H', 'Q / H', 'ρ / Q', 'H / ρ'], 0, 'Hydraulic power = ρgQH; shaft power adds efficiency.', 'medium'],
+  ]),
+  ...questionGroup('mele', 'mele-design', 'mele-design-machine', [
+    ['Torsional shear stress in a circular shaft is given by:', ['τ = Tc / J', 'τ = Tc J', 'τ = T / c', 'τ = J / Tc'], 0, 'Torsion formula: τ = Tr/J, maximum at outer radius.', 'medium'],
+    ['Gear ratio is determined by the ratio of:', ['number of teeth (or pitch diameters)', 'gear colours', 'shaft lengths only', 'lubricant viscosity'], 0, 'Speed ratio depends on pitch diameters or tooth counts.', 'easy'],
+  ]),
+  ...questionGroup('mele', 'mele-design', 'mele-design-heat', [
+    ['Fourier’s law of heat conduction states q is proportional to:', ['temperature gradient', 'temperature squared', 'pressure gradient', 'velocity gradient'], 0, 'q = −kA dT/dx.', 'medium'],
+    ['Fins are used to:', ['increase heat transfer surface area', 'reduce surface area', 'insulate completely', 'lower conductivity'], 0, 'Extended surfaces increase convective heat transfer area.', 'easy'],
+  ]),
+  ...questionGroup('mele', 'mele-general', 'mele-gen-manufacturing', [
+    ['Machining is classified as a:', ['material removal process', 'forming process only', 'joining process only', 'casting process only'], 0, 'Machining removes material to achieve shape and finish.', 'easy'],
+    ['ISO 9000 family of standards deals with:', ['quality management systems', 'environmental labels only', 'wiring design', 'patent law'], 0, 'ISO 9000 addresses quality management.', 'easy'],
+  ]),
+  ...questionGroup('mele', 'mele-general', 'mele-gen-prof', [
+    ['The foremost duty in engineering ethics is to protect:', ['public safety, health and welfare', 'profit only', 'the client always', 'the schedule only'], 0, 'Codes of ethics place public welfare first.', 'easy'],
+    ['Simple interest on ₱1,000 at 10% for 2 years is:', ['₱100', '₱200', '₱220', '₱1,200'], 1, 'I = P r t = 1000 × 0.10 × 2 = ₱200.', 'easy'],
+  ]),
+
+  // ---------------------------------------------------------------- REELE
+  ...questionGroup('reele', 'reele-math', 'reele-math-calc', [
+    ['What is the derivative of f(x) = x³ + 2x?', ['3x² + 2', '3x² + 2x', 'x² + 2', '3x + 2'], 0, 'Power rule gives 3x² + 2.', 'easy'],
+    ['Evaluate ∫ 2x dx.', ['x² + C', '2 + C', 'x + C', '2x² + C'], 0, 'The antiderivative of 2x is x² + C.', 'easy'],
+  ]),
+  ...questionGroup('reele', 'reele-math', 'reele-math-de', [
+    ['The order of a differential equation is the:', ['highest derivative present', 'highest power of a variable', 'number of terms', 'number of constants'], 0, 'Order is set by the highest-order derivative.', 'easy'],
+    ['The general solution of dy/dx = ky is:', ['y = Ce^{kx}', 'y = kx + C', 'y = C/k', 'y = k ln x + C'], 0, 'Separating variables gives y = Ce^{kx}.', 'medium'],
+  ]),
+  ...questionGroup('reele', 'reele-circuits', 'reele-ckt-dc', [
+    ['A 12 V source across a 4 Ω resistor gives a current of:', ['2 A', '3 A', '4 A', '48 A'], 1, 'I = V/R = 12/4 = 3 A.', 'easy'],
+    ['Two resistors of 4 Ω and 6 Ω in series have a resistance of:', ['2.4 Ω', '10 Ω', '5 Ω', '24 Ω'], 1, 'Series resistances add: 4 + 6 = 10 Ω.', 'easy'],
+  ]),
+  ...questionGroup('reele', 'reele-circuits', 'reele-ckt-ac', [
+    ['For a sinusoid with peak voltage Vp, the RMS voltage is:', ['Vp/2', 'Vp/√2', 'Vp × √2', 'Vp'], 1, 'Vrms = Vp/√2 ≈ 0.707 Vp.', 'easy'],
+    ['Series resonance occurs when:', ['XL > XC', 'XL < XC', 'XL = XC', 'R = 0'], 2, 'At resonance the reactances cancel: XL = XC.', 'medium'],
+  ]),
+  ...questionGroup('reele', 'reele-machines', 'reele-mach-dc', [
+    ['The back EMF of a DC motor is proportional to:', ['flux × speed', 'flux / speed', 'armature resistance only', 'supply frequency only'], 0, 'E = kΦN for a DC machine.', 'medium'],
+    ['A DC shunt motor has its field winding connected:', ['in parallel with the armature', 'in series with the armature', 'to ground only', 'across a capacitor only'], 0, 'Shunt field is in parallel with the armature.', 'easy'],
+  ]),
+  ...questionGroup('reele', 'reele-machines', 'reele-mach-ac', [
+    ['Synchronous speed of an induction motor is:', ['Ns = 120f / P', 'Ns = 60f / P', 'Ns = 120P / f', 'Ns = f / P'], 0, 'Ns = 120f/P rpm.', 'medium'],
+    ['For an ideal transformer, Vp/Vs equals:', ['Np/Ns', 'Ns/Np', 'Np × Ns', 'Is/Ip only'], 0, 'Voltage ratio equals turns ratio.', 'easy'],
+  ]),
+  ...questionGroup('reele', 'reele-power', 'reele-power-systems', [
+    ['Transmitting power at higher voltage reduces:', ['I²R line losses', 'frequency', 'power factor only', 'conductor cost to zero'], 0, 'Higher voltage lowers current and thus resistive losses.', 'easy'],
+    ['Balanced three-phase real power is:', ['P = √3 VL IL cos φ', 'P = VL IL sin φ', 'P = 3 VL IL', 'P = VL / IL'], 0, 'Three-phase power includes √3 and power factor.', 'medium'],
+  ]),
+  ...questionGroup('reele', 'reele-power', 'reele-power-protection', [
+    ['A fuse primarily protects against:', ['overcurrent', 'overvoltage only', 'low frequency', 'reverse phase sequence'], 0, 'A fuse opens on excessive current.', 'easy'],
+    ['Equipment grounding primarily protects people from:', ['electric shock', 'power factor penalties', 'voltage sag', 'frequency drift'], 0, 'Grounding provides a low-resistance fault path.', 'easy'],
+  ]),
+  ...questionGroup('reele', 'reele-codes', 'reele-codes-pec', [
+    ['The Philippine Electrical Code governs:', ['electrical installations and safety', 'software licensing', 'patent filings', 'road design'], 0, 'The PEC sets installation and safety requirements.', 'easy'],
+    ['Nominal low-voltage mains in the Philippines is approximately:', ['110 V, 50 Hz', '220 V, 60 Hz', '230 V, 50 Hz', '480 V, 60 Hz'], 1, 'Philippine mains is about 220 V at 60 Hz.', 'easy'],
+  ]),
+  ...questionGroup('reele', 'reele-codes', 'reele-codes-wiring', [
+    ['Circuit breakers are sized according to the conductor’s:', ['ampacity', 'colour only', 'length only', 'insulation brand only'], 0, 'Protection must match conductor current-carrying capacity.', 'medium'],
+    ['A GFCI is designed to trip on:', ['small ground-fault currents', 'overvoltage only', 'high frequency only', 'power factor only'], 0, 'GFCIs detect leakage to ground to reduce shock risk.', 'medium'],
+  ]),
+  ...questionGroup('reele', 'reele-electronics', 'reele-elec-devices', [
+    ['A PN junction diode conducts when it is:', ['forward biased', 'reverse biased', 'unbiased', 'always at breakdown'], 0, 'Forward bias lowers the barrier and allows current.', 'easy'],
+    ['A Zener diode is mainly used for:', ['voltage regulation', 'amplification only', 'light emission', 'rectification only'], 0, 'Zener operates in breakdown to hold a reference voltage.', 'easy'],
+  ]),
+  ...questionGroup('reele', 'reele-electronics', 'reele-elec-digital', [
+    ['An AND gate output is HIGH only when:', ['all inputs are HIGH', 'any input is HIGH', 'inputs differ', 'all inputs are LOW'], 0, 'AND requires every input to be HIGH.', 'easy'],
+    ['The binary number 1010 equals decimal:', ['8', '9', '10', '12'], 2, '1010₂ = 8 + 2 = 10.', 'easy'],
+  ]),
 ]
 
 type FlashcardSeed = [front: string, back: string]
@@ -565,6 +936,49 @@ export const flashcards: Flashcard[] = [
     ['RA 9292', 'Electronics Engineering Law of 2004'],
     ['Regulates the profession', 'PRC'],
   ]),
+
+  // CELE
+  ...flashcardGroup('cele', 'cele-math', 'cele-math-diff', [['Derivative of xⁿ', 'n·xⁿ⁻¹'], ['Derivative of sin x', 'cos x']]),
+  ...flashcardGroup('cele', 'cele-math', 'cele-math-int', [['∫ xⁿ dx', 'xⁿ⁺¹/(n+1) + C'], ['Definite integral', 'Area under the curve']]),
+  ...flashcardGroup('cele', 'cele-math', 'cele-math-data', [['Mean', 'Sum divided by count'], ['Standard deviation', 'Spread about the mean']]),
+  ...flashcardGroup('cele', 'cele-survey', 'cele-survey-basic', [['Level instrument', 'Horizontal line of sight'], ['Closed leveling loop', 'Misclosure should be zero']]),
+  ...flashcardGroup('cele', 'cele-survey', 'cele-survey-route', [['Simple curve tangent length', 'T = R tan(Δ/2)'], ['Earthwork between sections', 'Average end area method']]),
+  ...flashcardGroup('cele', 'cele-hydro', 'cele-hydro-fluid', [['Hydrostatic pressure', 'p = ρgh'], ['Continuity equation', 'Q = A V']]),
+  ...flashcardGroup('cele', 'cele-hydro', 'cele-hydro-hydrology', [['Rational method', 'Q = CiA'], ['Manning’s equation', 'Open-channel flow']]),
+  ...flashcardGroup('cele', 'cele-struct', 'cele-struct-theory', [['Max moment, uniform load', 'wL²/8 at midspan'], ['Truss members', 'Two-force members']]),
+  ...flashcardGroup('cele', 'cele-struct', 'cele-struct-rc', [['Steel in tension zone', 'Concrete is weak in tension'], ['Modular ratio', 'n = Es/Ec']]),
+  ...flashcardGroup('cele', 'cele-geotech', 'cele-geo-soil', [['Optimum moisture content', 'Maximum dry density'], ['Mohr–Coulomb strength', 'c + σ tan φ']]),
+  ...flashcardGroup('cele', 'cele-geotech', 'cele-geo-foundation', [['Mat foundation', 'Low bearing capacity, heavy loads'], ['Pile foundation', 'End bearing and skin friction']]),
+  ...flashcardGroup('cele', 'cele-conman', 'cele-con-methods', [['Critical path', 'Longest path, project duration'], ['Gantt chart', 'Activity schedule bars']]),
+  ...flashcardGroup('cele', 'cele-conman', 'cele-con-econ', [['Simple interest', 'I = P r t'], ['Positive NPV', 'Worthwhile investment']]),
+
+  // MELE
+  ...flashcardGroup('mele', 'mele-math', 'mele-math-calc', [['Derivative of xⁿ', 'n·xⁿ⁻¹'], ['∫ xⁿ dx', 'xⁿ⁺¹/(n+1) + C']]),
+  ...flashcardGroup('mele', 'mele-math', 'mele-math-data', [['Mean', 'Sum divided by count'], ['Standard deviation', 'Dispersion about the mean']]),
+  ...flashcardGroup('mele', 'mele-mechanics', 'mele-mech-statics', [['Static equilibrium', 'ΣF = 0 and ΣM = 0'], ['Newton’s second law', 'F = ma']]),
+  ...flashcardGroup('mele', 'mele-mechanics', 'mele-mech-strength', [['Normal stress', 'σ = F/A'], ['Young’s modulus', 'Stress / strain']]),
+  ...flashcardGroup('mele', 'mele-thermo', 'mele-thermo-basics', [['First law', 'ΔU = Q − W'], ['Carnot efficiency', '1 − Tc/Th']]),
+  ...flashcardGroup('mele', 'mele-thermo', 'mele-thermo-refrig', [['Refrigerator COP', 'QL / W'], ['Vapor-compression cycle', 'Compressor, condenser, valve, evaporator']]),
+  ...flashcardGroup('mele', 'mele-fluid', 'mele-fluid-flow', [['Bernoulli equation', 'Energy conservation along streamline'], ['Laminar flow', 'Re < ~2000']]),
+  ...flashcardGroup('mele', 'mele-fluid', 'mele-fluid-machines', [['Centrifugal pump', 'Rotating impeller adds energy'], ['Hydraulic pump power', 'ρ g Q H']]),
+  ...flashcardGroup('mele', 'mele-design', 'mele-design-machine', [['Torsion formula', 'τ = Tc/J'], ['Gear ratio', 'Pitch diameters or tooth counts']]),
+  ...flashcardGroup('mele', 'mele-design', 'mele-design-heat', [['Fourier’s law', 'q = −kA dT/dx'], ['Purpose of fins', 'Increase surface area']]),
+  ...flashcardGroup('mele', 'mele-general', 'mele-gen-manufacturing', [['Machining', 'Material removal process'], ['ISO 9000', 'Quality management systems']]),
+  ...flashcardGroup('mele', 'mele-general', 'mele-gen-prof', [['Engineering ethics priority', 'Public safety, health and welfare'], ['Simple interest', 'I = P r t']]),
+
+  // REELE
+  ...flashcardGroup('reele', 'reele-math', 'reele-math-calc', [['Derivative of xⁿ', 'n·xⁿ⁻¹'], ['∫ xⁿ dx', 'xⁿ⁺¹/(n+1) + C']]),
+  ...flashcardGroup('reele', 'reele-math', 'reele-math-de', [['Order of a DE', 'Highest derivative present'], ['dy/dx = ky solution', 'y = Ce^{kx}']]),
+  ...flashcardGroup('reele', 'reele-circuits', 'reele-ckt-dc', [['Ohm’s law', 'V = I R'], ['Series resistance', 'Add directly']]),
+  ...flashcardGroup('reele', 'reele-circuits', 'reele-ckt-ac', [['RMS of a sinusoid', 'Vp/√2'], ['Series resonance', 'XL = XC']]),
+  ...flashcardGroup('reele', 'reele-machines', 'reele-mach-dc', [['DC back EMF', 'E = kΦN'], ['Shunt motor field', 'Parallel with armature']]),
+  ...flashcardGroup('reele', 'reele-machines', 'reele-mach-ac', [['Synchronous speed', 'Ns = 120f/P'], ['Transformer turns ratio', 'Vp/Vs = Np/Ns']]),
+  ...flashcardGroup('reele', 'reele-power', 'reele-power-systems', [['High-voltage transmission', 'Reduces I²R losses'], ['Three-phase power', '√3 VL IL cos φ']]),
+  ...flashcardGroup('reele', 'reele-power', 'reele-power-protection', [['Fuse purpose', 'Overcurrent protection'], ['Grounding purpose', 'Shock protection']]),
+  ...flashcardGroup('reele', 'reele-codes', 'reele-codes-pec', [['Philippine Electrical Code', 'Installation and safety rules'], ['Philippine mains', '220 V, 60 Hz']]),
+  ...flashcardGroup('reele', 'reele-codes', 'reele-codes-wiring', [['Breaker sizing', 'Conductor ampacity'], ['GFCI', 'Ground-fault shock protection']]),
+  ...flashcardGroup('reele', 'reele-electronics', 'reele-elec-devices', [['Diode conducts when', 'Forward biased'], ['Zener diode', 'Voltage regulation']]),
+  ...flashcardGroup('reele', 'reele-electronics', 'reele-elec-digital', [['AND gate output HIGH when', 'All inputs HIGH'], ['1010₂', '10']]),
 ]
 
 export const seedCatalog: Catalog = {

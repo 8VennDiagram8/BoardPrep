@@ -22,6 +22,30 @@ export const accentStyles = {
     glow: 'from-cyan-500/15',
     border: 'border-cyan-200 dark:border-cyan-800',
   },
+  emerald: {
+    tile: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+    text: 'text-emerald-600 dark:text-emerald-300',
+    bar: 'bg-emerald-500',
+    ring: 'stroke-emerald-500',
+    glow: 'from-emerald-500/15',
+    border: 'border-emerald-200 dark:border-emerald-800',
+  },
+  amber: {
+    tile: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+    text: 'text-amber-600 dark:text-amber-300',
+    bar: 'bg-amber-500',
+    ring: 'stroke-amber-500',
+    glow: 'from-amber-500/15',
+    border: 'border-amber-200 dark:border-amber-800',
+  },
+  rose: {
+    tile: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+    text: 'text-rose-600 dark:text-rose-300',
+    bar: 'bg-rose-500',
+    ring: 'stroke-rose-500',
+    glow: 'from-rose-500/15',
+    border: 'border-rose-200 dark:border-rose-800',
+  },
 } as const
 
 export type Accent = Program['accent']

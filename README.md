@@ -6,6 +6,9 @@ Currently bundled programs:
 
 - **ECELE** — Electronics Engineering Licensure Examination
 - **ECTLE** — Electronics Technician Licensure Examination
+- **CELE** — Civil Engineering Licensure Examination
+- **MELE** — Mechanical Engineering Licensure Examination
+- **REELE** — Registered Electrical Engineer Licensure Examination
 
 The catalog is data-driven, so more programs, subjects and topics can be added later.
 
@@ -35,7 +38,7 @@ Open http://localhost:5173. With no environment variables the app runs in **demo
 
 1. Create a Supabase project.
 2. Run [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) in the SQL editor.
-3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql` and `006_flashcard_ownership.sql` in order.
+3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql` and `007_program_accents.sql` in order.
 4. Run [`supabase/seed.sql`](supabase/seed.sql) to load the starter question bank.
 5. Copy `.env.example` to `.env.local` and fill in your project URL and anon key.
 6. Restart the dev server.
