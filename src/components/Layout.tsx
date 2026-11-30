@@ -164,8 +164,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
-  const [showOnline, setShowOnline] = useState(false)
-  const { examDates, program, catalog } = useApp()
+  const { examDates, program } = useApp()
   const onlineUsers = usePresence()
   const location = useLocation()
 
@@ -253,48 +252,18 @@ export function Layout() {
                 </span>
               </NavLink>
             )}
-            <div className="relative hidden md:block">
-              <button
-                type="button"
-                onClick={() => setShowOnline((value) => !value)}
-                className="flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs font-semibold hover:border-brand-300"
-                title="See who is online"
-              >
-                <span className="relative flex size-2">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-                </span>
-                <Users size={15} className="text-brand-500" />
-                <span className="text-muted">Online</span>
-                <span className="tabular-nums text-ink">{onlineUsers.length}</span>
-              </button>
-              {showOnline && (
-                <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-line bg-surface p-3 shadow-xl">
-                  <p className="mb-2 text-[0.65rem] font-bold uppercase tracking-wider text-muted">
-                    Online now · {onlineUsers.length}
-                  </p>
-                  <div className="scrollbar-thin max-h-64 space-y-1 overflow-y-auto">
-                    {onlineUsers.map((online) => (
-                      <div key={online.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5">
-                        <Avatar name={online.name} size={28} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold text-ink">
-                            {online.name}
-                            {online.isAdmin && <span className="ml-1 text-[0.6rem] font-bold text-brand-600">ADMIN</span>}
-                          </p>
-                          <p className="truncate text-[0.65rem] text-muted">
-                            {online.isGuest
-                              ? 'Guest'
-                              : catalog.programs.find((p) => p.id === online.programId)?.code ?? 'All programs'}
-                          </p>
-                        </div>
-                        <span className="size-2 shrink-0 rounded-full bg-emerald-500" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+            <span
+              className="hidden items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs font-semibold md:inline-flex"
+              title="Users currently online"
+            >
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+              </span>
+              <Users size={15} className="text-brand-500" />
+              <span className="text-muted">Online</span>
+              <span className="tabular-nums text-ink">{onlineUsers.length}</span>
+            </span>
             <ThemeToggle />
             <NavLink to="/settings" className="btn btn-ghost hidden size-9 !px-0 sm:inline-flex" title="Settings">
               <Settings2 size={17} />
