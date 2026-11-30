@@ -80,9 +80,15 @@ export function Programs() {
                         <Clock3 size={16} /> Mock exam
                       </Link>
                     )}
-                    <Link to={`/flashcards?program=${program.id}`} className="btn btn-secondary">
-                      <Layers3 size={16} /> Flashcards
-                    </Link>
+                    {isGuest ? (
+                      <span className="btn btn-secondary cursor-not-allowed opacity-60">
+                        <Lock size={15} /> Flashcards
+                      </span>
+                    ) : (
+                      <Link to={`/flashcards?program=${program.id}`} className="btn btn-secondary">
+                        <Layers3 size={16} /> Flashcards
+                      </Link>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-5 flex items-center gap-2 rounded-xl bg-surface-2 p-3 text-xs text-muted">

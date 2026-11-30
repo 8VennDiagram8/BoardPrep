@@ -59,7 +59,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </p>
         <ul className="space-y-1">
           {mainNav.map(({ to, label, icon: Icon, end }) => {
-            const disabled = isGuest && to === '/practice'
+            const disabled = isGuest && ['/practice', '/flashcards', '/questions'].includes(to)
             return (
             <li key={to}>
               {disabled ? (

@@ -22,7 +22,7 @@ The catalog is data-driven, so more programs, subjects and topics can be added l
 - **Question bank tools** — generate questions with AI, extract them from uploaded PDFs, or type them manually — all with answers and solutions
 - Progress analytics: accuracy trend, mastery table, streak and session history
 - Header shows the number of users **online now** via Supabase Realtime presence
-- Guest (demo) mode is **viewing only** — guests can browse programs, topics and flashcards but cannot take practice drills or mock exams
+- Guest (demo) mode is **viewing only** — guests can browse programs and topics but cannot take practice drills or mock exams, use flashcards, or access the question bank
 - Supabase email/password authentication
 - **Organize** — a to-do list and month calendar; scheduled tasks appear on their date automatically, alongside board exam dates
 - **Feedback** — send feedback, bug reports, reviews (with rating) and suggestions; `venjrd@gmail.com` gets an inbox to triage and resolve them

@@ -199,12 +199,18 @@ export function ProgramDetail() {
                                 <Play size={13} /> Practice
                               </Link>
                             )}
-                            <Link
-                              to={`/flashcards?program=${selected.id}&topic=${topic.id}`}
-                              className="btn btn-secondary !px-3 !py-1.5 !text-xs"
-                            >
-                              <Layers3 size={13} /> Cards
-                            </Link>
+                            {isGuest ? (
+                              <span className="btn btn-secondary !px-3 !py-1.5 !text-xs cursor-not-allowed opacity-60">
+                                <Lock size={13} /> Cards
+                              </span>
+                            ) : (
+                              <Link
+                                to={`/flashcards?program=${selected.id}&topic=${topic.id}`}
+                                className="btn btn-secondary !px-3 !py-1.5 !text-xs"
+                              >
+                                <Layers3 size={13} /> Cards
+                              </Link>
+                            )}
                           </div>
                         </div>
                       )

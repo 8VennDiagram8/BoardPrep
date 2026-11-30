@@ -876,12 +876,24 @@ function ManualPanel() {
 /* -------------------------------------------------------------------------- */
 
 export function QuestionGenerator() {
+  const { isGuest } = useApp()
   const [tab, setTab] = useState<Tab>('generate')
   const tabs: Array<{ id: Tab; label: string; icon: typeof WandSparkles }> = [
     { id: 'generate', label: 'Generate', icon: WandSparkles },
     { id: 'pdf', label: 'Import PDF', icon: FileUp },
     { id: 'manual', label: 'Type manually', icon: PencilLine },
   ]
+
+  if (isGuest) {
+    return (
+      <EmptyState
+        icon="🔒"
+        title="Question bank is unavailable in guest mode"
+        description="Guests can browse programs and topics. Create an account to generate, import and save questions."
+        action={<Link to="/auth" className="btn btn-primary">Sign in or create an account</Link>}
+      />
+    )
+  }
 
   return (
     <div>

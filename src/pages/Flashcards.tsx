@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -601,12 +601,24 @@ function ManualPanel() {
 type Tab = 'study' | 'generate' | 'manual'
 
 export function Flashcards() {
+  const { isGuest } = useApp()
   const [tab, setTab] = useState<Tab>('study')
   const tabs: Array<{ id: Tab; label: string; icon: typeof Sparkles }> = [
     { id: 'study', label: 'Study deck', icon: RotateCcw },
     { id: 'generate', label: 'Generate', icon: WandSparkles },
     { id: 'manual', label: 'Type manually', icon: PencilLine },
   ]
+
+  if (isGuest) {
+    return (
+      <EmptyState
+        icon="🔒"
+        title="Flashcards are unavailable in guest mode"
+        description="Guests can browse programs and topics. Create an account to study and build flashcard decks."
+        action={<Link to="/auth" className="btn btn-primary">Sign in or create an account</Link>}
+      />
+    )
+  }
 
   return (
     <div>
