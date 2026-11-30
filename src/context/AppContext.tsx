@@ -132,7 +132,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const userId = user?.id ?? 'anonymous'
   const isAdmin = Boolean(user?.isAdmin) || user?.email?.toLowerCase() === 'venjrd@gmail.com'
-  const feedbackAdmin = user?.email?.toLowerCase() === 'studdi.official@gmail.com'
+  const feedbackAdmin = user?.email?.toLowerCase() === 'venjrd@gmail.com'
   const [catalog, setCatalog] = useState<Catalog>(seedCatalog)
   const [attempts, setAttempts] = useState<Attempt[]>([])
   const [loadingAttempts, setLoadingAttempts] = useState(false)
