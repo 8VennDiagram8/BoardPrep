@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpenCheck, Check, Layers3, ShieldCheck, Timer } from 'lucide-react'
+import { ArrowRight, BookOpenCheck, Check, Layers3, Timer } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -63,21 +63,13 @@ export function Auth() {
             alt="Studdi logo"
             className="size-11 rounded-2xl object-cover shadow-lg"
           />
-          <img
-            src="/images/studdi favicon.png"
-            alt=""
-            className="size-6 rounded-md object-cover ring-1 ring-white/20"
-          />
           <div>
             <p className="heading text-lg">Studdi</p>
-            <p className="text-xs text-slate-400">Engineering board exam reviewer</p>
+            <p className="text-xs text-slate-400">Board Exam Reviewer</p>
           </div>
         </div>
 
         <div className="relative max-w-lg">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-brand-200">
-            <ShieldCheck size={14} /> ECELE · ECTLE ready
-          </p>
           <h1 className="heading text-4xl leading-tight xl:text-5xl">
             Pass the board exam, <span className="text-brand-300">one question at a time.</span>
           </h1>
@@ -117,11 +109,6 @@ export function Auth() {
               src="/images/studdi favicon.png"
               alt="Studdi logo"
               className="size-10 rounded-xl object-cover"
-            />
-            <img
-              src="/images/studdi favicon.png"
-              alt=""
-              className="size-5 rounded object-cover ring-1 ring-line"
             />
             <span className="heading text-lg">Studdi</span>
           </div>
