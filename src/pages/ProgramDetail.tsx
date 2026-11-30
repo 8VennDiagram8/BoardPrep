@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing } from '../components/ui'
 import { useApp } from '../context/AppContext'
+import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
 import { percent } from '../lib/utils'
 
 export function ProgramDetail() {
@@ -68,7 +69,10 @@ export function ProgramDetail() {
         description={selected.description}
         actions={
           isGuest ? (
-            <span className="flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-muted">
+            <span
+              title={GUEST_LOCKED_MESSAGE}
+              className="flex items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-muted"
+            >
               <Lock size={15} /> Viewing only — sign in to practice
             </span>
           ) : (
@@ -188,7 +192,10 @@ export function ProgramDetail() {
                           </div>
                           <div className="flex shrink-0 gap-2">
                             {isGuest ? (
-                              <span className="btn btn-secondary !px-3 !py-1.5 !text-xs cursor-not-allowed opacity-60">
+                              <span
+                                title={GUEST_LOCKED_MESSAGE}
+                                className="btn btn-secondary !px-3 !py-1.5 !text-xs cursor-not-allowed opacity-60"
+                              >
                                 <Lock size={13} /> Practice
                               </span>
                             ) : (
@@ -200,7 +207,10 @@ export function ProgramDetail() {
                               </Link>
                             )}
                             {isGuest ? (
-                              <span className="btn btn-secondary !px-3 !py-1.5 !text-xs cursor-not-allowed opacity-60">
+                              <span
+                                title={GUEST_LOCKED_MESSAGE}
+                                className="btn btn-secondary !px-3 !py-1.5 !text-xs cursor-not-allowed opacity-60"
+                              >
                                 <Lock size={13} /> Cards
                               </span>
                             ) : (

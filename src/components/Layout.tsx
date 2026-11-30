@@ -9,7 +9,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
-  PanelLeftClose,
+  Quote,
   Settings2,
   Target,
   Users,
@@ -21,6 +21,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { usePresence } from '../context/PresenceContext'
+import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
+import { dailyQuote } from '../lib/quotes'
 import { cn } from '../lib/utils'
 import { Avatar, ThemeToggle, accentStyles } from './ui'
 
@@ -63,7 +65,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             return (
             <li key={to}>
               {disabled ? (
-                <div className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted/60">
+                <div
+                  title={GUEST_LOCKED_MESSAGE}
+                  className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted/60"
+                >
                   <Icon size={18} strokeWidth={2} />
                   {label}
                   <Lock size={13} className="ml-auto shrink-0" />
@@ -263,9 +268,9 @@ export function Layout() {
               />
               <span className="heading text-sm">Studdi</span>
             </div>
-            <span className="hidden items-center gap-2 text-xs font-medium text-muted lg:flex">
-              <PanelLeftClose size={15} />
-              Stay consistent — a little practice every day adds up.
+            <span className="hidden items-center gap-2 text-xs font-medium italic text-muted lg:flex">
+              <Quote size={15} className="shrink-0 text-brand-500" />
+              {dailyQuote().text}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -346,7 +351,10 @@ export function Layout() {
               <Settings2 size={17} />
             </NavLink>
             {isGuest ? (
-              <span className="flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-muted">
+              <span
+                title={GUEST_LOCKED_MESSAGE}
+                className="flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-muted"
+              >
                 <Lock size={14} /> View only
               </span>
             ) : (

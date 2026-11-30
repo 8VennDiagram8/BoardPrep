@@ -17,6 +17,7 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { ExamCountdown } from '../components/ExamCountdown'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing, StatCard } from '../components/ui'
+import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
 import { cn, formatDate, formatDuration, greeting, percent } from '../lib/utils'
 
 export function Dashboard() {
@@ -94,7 +95,10 @@ export function Dashboard() {
               attempt sharpens your weak spots.
             </p>
             {isGuest ? (
-              <div className="mt-5 inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-semibold text-white">
+              <div
+                title={GUEST_LOCKED_MESSAGE}
+                className="mt-5 inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-semibold text-white"
+              >
                 <Lock size={15} /> Guest mode — viewing only. Sign in to practice.
               </div>
             ) : (
@@ -230,7 +234,10 @@ export function Dashboard() {
                       Review topics <ArrowRight size={15} />
                     </Link>
                     {isGuest ? (
-                      <span className="btn btn-secondary cursor-not-allowed opacity-60">
+                      <span
+                        title={GUEST_LOCKED_MESSAGE}
+                        className="btn btn-secondary cursor-not-allowed opacity-60"
+                      >
                         <Lock size={14} /> Mock exam
                       </span>
                     ) : (

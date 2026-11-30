@@ -2,6 +2,7 @@ import { ArrowRight, BookOpen, Clock3, Layers3, ListChecks, Lock } from 'lucide-
 import { Link } from 'react-router-dom'
 import { accentStyles, Badge, PageHeader, ProgressBar } from '../components/ui'
 import { useApp } from '../context/AppContext'
+import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
 import { cn, percent } from '../lib/utils'
 
 export function Programs() {
@@ -72,7 +73,10 @@ export function Programs() {
                       <BookOpen size={16} /> Explore subjects <ArrowRight size={15} />
                     </Link>
                     {isGuest ? (
-                      <span className="btn btn-secondary cursor-not-allowed opacity-60">
+                      <span
+                        title={GUEST_LOCKED_MESSAGE}
+                        className="btn btn-secondary cursor-not-allowed opacity-60"
+                      >
                         <Lock size={15} /> Mock exam
                       </span>
                     ) : (
@@ -81,7 +85,10 @@ export function Programs() {
                       </Link>
                     )}
                     {isGuest ? (
-                      <span className="btn btn-secondary cursor-not-allowed opacity-60">
+                      <span
+                        title={GUEST_LOCKED_MESSAGE}
+                        className="btn btn-secondary cursor-not-allowed opacity-60"
+                      >
                         <Lock size={15} /> Flashcards
                       </span>
                     ) : (
