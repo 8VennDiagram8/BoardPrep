@@ -10,6 +10,7 @@ import {
   PanelLeftClose,
   Settings2,
   Target,
+  Users,
   WandSparkles,
   X,
 } from 'lucide-react'
@@ -17,6 +18,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
+import { fetchActiveUsers } from '../lib/users'
 import { cn } from '../lib/utils'
 import { Avatar, ThemeToggle, accentStyles } from './ui'
 
@@ -162,6 +164,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+  const [activeUsers, setActiveUsers] = useState(1)
   const { examDates, program } = useApp()
   const location = useLocation()
 
@@ -172,6 +175,19 @@ export function Layout() {
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(interval)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const load = () => void fetchActiveUsers().then((count) => {
+      if (active) setActiveUsers(count)
+    })
+    load()
+    const interval = window.setInterval(load, 60_000)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
   }, [])
 
   const nextExam = examDates
@@ -249,6 +265,14 @@ export function Layout() {
                 </span>
               </NavLink>
             )}
+            <span
+              className="hidden items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs font-semibold md:inline-flex"
+              title="Users active in the last 7 days"
+            >
+              <Users size={15} className="text-brand-500" />
+              <span className="text-muted">Active</span>
+              <span className="tabular-nums text-ink">{activeUsers}</span>
+            </span>
             <ThemeToggle />
             <NavLink to="/settings" className="btn btn-ghost hidden size-9 !px-0 sm:inline-flex" title="Settings">
               <Settings2 size={17} />

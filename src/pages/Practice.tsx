@@ -66,11 +66,11 @@ export function Practice() {
     (question) => selectedTopics.length === 0 || selectedTopics.includes(question.topicId),
   )
   const maxQuestions = Math.max(1, availableQuestions.length)
-  const effectiveCount = Math.min(setupCount, maxQuestions)
+  const effectiveCount = Math.min(50, setupCount, maxQuestions)
 
   /* ------------------------------ session start --------------------------- */
   const startSession = useCallback(
-    (programId: ProgramId, mode: AttemptMode, topicIds: string[]) => {
+    (programId: ProgramId, mode: AttemptMode, topicIds: string[], requestedCount: number) => {
       if (!isProgramAvailable(programId)) return
       const programQuestions = questionsForProgram(programId)
       const pool = topicIds.length === 0
@@ -79,8 +79,8 @@ export function Practice() {
       if (pool.length === 0) return
 
       const selected = mode === 'mock'
-        ? pickRandom(pool, Math.min(settings.examMinutes * 2, pool.length))
-        : pickRandom(pool, Math.min(10, pool.length))
+        ? pickRandom(pool, Math.min(100, settings.examMinutes * 2, pool.length))
+        : pickRandom(pool, Math.min(50, requestedCount, pool.length))
 
       const onlyTopic = topicIds.length === 1 ? topicIds[0] : null
       const selectedSubjects = new Set(topicIds.map((id) => topic(id)?.subjectId).filter(Boolean))
@@ -128,7 +128,7 @@ export function Practice() {
     const topicIds = resolvedTopic ? [resolvedTopic] : []
     setSelectedTopics(topicIds)
     setTopicSubjectFilter('all')
-    startSession(programId, isMock ? 'mock' : 'practice', topicIds)
+    startSession(programId, isMock ? 'mock' : 'practice', topicIds, 10)
   }, [searchParams, catalog, startSession, isProgramAvailable])
 
   /* --------------------------------- timer -------------------------------- */
@@ -438,8 +438,8 @@ export function Practice() {
                   <input
                     type="range"
                     min={3}
-                    max={Math.max(3, Math.min(30, maxQuestions))}
-                    value={Math.min(setupCount, Math.max(3, maxQuestions))}
+                    max={Math.max(3, Math.min(50, maxQuestions))}
+                    value={Math.min(50, setupCount, Math.max(3, maxQuestions))}
                     onChange={(event) => setSetupCount(Number(event.target.value))}
                     className="w-full accent-brand-600"
                   />
@@ -479,7 +479,7 @@ export function Practice() {
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Items</dt>
                 <dd className="font-semibold">
-                  {setupMode === 'mock' ? Math.min(settings.examMinutes * 2, maxQuestions) : effectiveCount}
+                  {setupMode === 'mock' ? Math.min(100, settings.examMinutes * 2, maxQuestions) : effectiveCount}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
@@ -492,7 +492,7 @@ export function Practice() {
               type="button"
               className="btn btn-primary mt-6 w-full"
               disabled={availableQuestions.length === 0}
-              onClick={() => startSession(setupProgram, setupMode, selectedTopics)}
+              onClick={() => startSession(setupProgram, setupMode, selectedTopics, setupCount)}
             >
               <Target size={17} /> Start session
             </button>
