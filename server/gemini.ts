@@ -7,6 +7,83 @@
 import type { Difficulty, Flashcard, ProgramId, Question } from '../src/lib/types.ts'
 
 export const GEMINI_MODEL = 'gemini-3.6-flash'
+export const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const
+
+class ModelOverloadedError extends Error {}
+
+function isOverload(status: number, message: string): boolean {
+  return (
+    status === 429 ||
+    status === 503 ||
+    /high demand|overloaded|resource exhausted|capacity|too many requests|try again later|temporarily unavailable|rate limit/i.test(
+      message,
+    )
+  )
+}
+
+async function callModel(
+  model: string,
+  parts: GeminiPart[],
+  apiKey: string,
+  responseSchema: Record<string, unknown>,
+  maxOutputTokens: number,
+): Promise<string> {
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema,
+          thinkingConfig: { thinkingLevel: 'LOW' },
+          maxOutputTokens,
+        },
+      }),
+      signal: AbortSignal.timeout(120_000),
+    },
+  )
+
+  const raw = (await response.json().catch(() => ({}))) as Record<string, unknown>
+  if (!response.ok) {
+    const message =
+      (raw.error as { message?: string } | undefined)?.message ??
+      `The AI service returned HTTP ${response.status}.`
+    if (isOverload(response.status, message)) throw new ModelOverloadedError(message)
+    throw new Error(message)
+  }
+
+  const candidates = raw.candidates as Array<{ content?: { parts?: Array<{ text?: string }> } }> | undefined
+  const text = candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('') ?? ''
+  if (!text) throw new Error('The AI service returned an empty response. Please try again.')
+  return text
+}
+
+/** Tries 3.6 Flash first, then the cheaper lite models if Google is overloaded. */
+async function requestWithFallback<T>(
+  parts: GeminiPart[],
+  apiKey: string,
+  schema: Record<string, unknown>,
+  maxOutputTokens: number,
+  parse: (text: string) => T,
+): Promise<T> {
+  const models: readonly string[] = [GEMINI_MODEL, ...FALLBACK_MODELS]
+  for (let index = 0; index < models.length; index += 1) {
+    const model = models[index]
+    try {
+      return parse(await callModel(model, parts, apiKey, schema, maxOutputTokens))
+    } catch (error) {
+      if (!(error instanceof ModelOverloadedError) || index === models.length - 1) throw error
+      console.warn(`[Studdi] ${model} is overloaded — trying ${models[index + 1]}.`)
+    }
+  }
+  throw new Error('The AI service is at capacity. Please try again shortly.')
+}
 
 export interface TopicCandidate {
   id: string
@@ -229,58 +306,27 @@ async function callGemini(
   input: GenerateQuestionsInput,
   maxCount?: number,
 ): Promise<Question[]> {
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema,
-          thinkingConfig: { thinkingLevel: 'LOW' },
-          maxOutputTokens: 32768,
-        },
-      }),
-      signal: AbortSignal.timeout(120_000),
-    },
-  )
+  return requestWithFallback(parts, apiKey, responseSchema, 32768, (text) => {
+    let parsed: { questions?: GeminiQuestion[] }
+    try {
+      parsed = JSON.parse(stripCodeFence(text)) as { questions?: GeminiQuestion[] }
+    } catch {
+      throw new Error('The AI service returned a response that could not be parsed. Please try again.')
+    }
 
-  const raw = (await response.json().catch(() => ({}))) as Record<string, unknown>
-  if (!response.ok) {
-    const message =
-      (raw.error as { message?: string } | undefined)?.message ??
-      `The AI service returned HTTP ${response.status}.`
-    throw new Error(message)
-  }
+    const topicCandidates = input.autoDetectTopic ? (input.topics ?? []).slice(0, 100) : []
+    const fallbackTopicId = input.topicId || topicCandidates[0]?.id || ''
+    const items = Array.isArray(parsed.questions) ? parsed.questions : []
+    const questions = items
+      .map((item) => toQuestion(item, input, topicCandidates, fallbackTopicId))
+      .filter((item): item is Question => item !== null)
 
-  const candidates = raw.candidates as Array<{ content?: { parts?: Array<{ text?: string }> } }> | undefined
-  const text = candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('') ?? ''
-  if (!text) throw new Error('The AI service returned an empty response. Please try again.')
-
-  let parsed: { questions?: GeminiQuestion[] }
-  try {
-    parsed = JSON.parse(stripCodeFence(text)) as { questions?: GeminiQuestion[] }
-  } catch {
-    throw new Error('The AI service returned a response that could not be parsed. Please try again.')
-  }
-
-  const topicCandidates = input.autoDetectTopic ? (input.topics ?? []).slice(0, 100) : []
-  const fallbackTopicId = input.topicId || topicCandidates[0]?.id || ''
-  const items = Array.isArray(parsed.questions) ? parsed.questions : []
-  const questions = items
-    .map((item) => toQuestion(item, input, topicCandidates, fallbackTopicId))
-    .filter((item): item is Question => item !== null)
-
-  const limited = maxCount === undefined ? questions : questions.slice(0, maxCount)
-  if (limited.length === 0) {
-    throw new Error('No valid questions were found. Please try again.')
-  }
-  return limited
+    const limited = maxCount === undefined ? questions : questions.slice(0, maxCount)
+    if (limited.length === 0) {
+      throw new Error('No valid questions were found. Please try again.')
+    }
+    return limited
+  })
 }
 
 /** Keeps only usable topic candidates supplied by the client. */
@@ -376,39 +422,7 @@ export async function generateFlashcards(
     'Return ONLY a JSON object matching the response schema. No extra commentary.',
   ].join('\n')
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: flashcardSchema,
-          thinkingConfig: { thinkingLevel: 'LOW' },
-          maxOutputTokens: 16384,
-        },
-      }),
-      signal: AbortSignal.timeout(120_000),
-    },
-  )
-
-  const raw = (await response.json().catch(() => ({}))) as Record<string, unknown>
-  if (!response.ok) {
-    const message =
-      (raw.error as { message?: string } | undefined)?.message ??
-      `The AI service returned HTTP ${response.status}.`
-    throw new Error(message)
-  }
-
-  const candidates = raw.candidates as Array<{ content?: { parts?: Array<{ text?: string }> } }> | undefined
-  const text = candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('') ?? ''
-  if (!text) throw new Error('The AI service returned an empty response. Please try again.')
-
+  return requestWithFallback([{ text: prompt }], apiKey, flashcardSchema, 16384, (text) => {
   let parsed: { flashcards?: Array<{ front?: unknown; back?: unknown; topicId?: unknown }> }
   try {
     parsed = JSON.parse(stripCodeFence(text)) as typeof parsed
@@ -441,6 +455,7 @@ export async function generateFlashcards(
 
   if (cards.length === 0) throw new Error('No valid flashcards were generated. Please try again.')
   return cards
+  })
 }
 
 /** Solves a manually entered multiple-choice question. */
@@ -488,39 +503,7 @@ export async function solveQuestion(
     'Return ONLY a JSON object matching the response schema.',
   ].join('\n')
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: solveSchema,
-          thinkingConfig: { thinkingLevel: 'LOW' },
-          maxOutputTokens: 4096,
-        },
-      }),
-      signal: AbortSignal.timeout(60_000),
-    },
-  )
-
-  const raw = (await response.json().catch(() => ({}))) as Record<string, unknown>
-  if (!response.ok) {
-    const message =
-      (raw.error as { message?: string } | undefined)?.message ??
-      `The AI service returned HTTP ${response.status}.`
-    throw new Error(message)
-  }
-
-  const candidates = raw.candidates as Array<{ content?: { parts?: Array<{ text?: string }> } }> | undefined
-  const text = candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('') ?? ''
-  if (!text) throw new Error('The AI service returned an empty response. Please try again.')
-
+  return requestWithFallback([{ text: prompt }], apiKey, solveSchema, 4096, (text) => {
   let parsed: { answerIndex?: unknown; explanation?: unknown; difficulty?: unknown }
   try {
     parsed = JSON.parse(stripCodeFence(text)) as typeof parsed
@@ -539,6 +522,7 @@ export async function solveQuestion(
     explanation,
     difficulty: normaliseDifficulty(parsed.difficulty),
   }
+  })
 }
 
 /** Extracts questions and answers from a base64-encoded PDF. */
