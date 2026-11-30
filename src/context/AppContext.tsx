@@ -72,6 +72,10 @@ export interface ProgramMastery {
 
 interface AppContextValue {
   catalog: Catalog
+  /** Programs this account may use (admin and guests get all). */
+  availablePrograms: Program[]
+  isProgramAvailable: (id: ProgramId | string | undefined) => boolean
+  isAdmin: boolean
   attempts: Attempt[]
   loadingAttempts: boolean
   examDates: ExamDate[]
@@ -232,6 +236,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<AppContextValue>(() => {
+    const isAdmin =
+      Boolean(user?.isAdmin) || user?.email?.toLowerCase() === 'venjrd@gmail.com'
+    const assignedProgram = user?.programId ?? null
+    const isProgramAvailable = (id: ProgramId | string | undefined) =>
+      isAdmin || !assignedProgram || id === assignedProgram
+    const availablePrograms = catalog.programs.filter((item) => isProgramAvailable(item.id))
+
     const program = (id: ProgramId | string | undefined) =>
       catalog.programs.find((item) => item.id === id)
     const subject = (id: string | undefined) =>
@@ -304,6 +315,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     return {
       catalog,
+      availablePrograms,
+      isProgramAvailable,
+      isAdmin,
       attempts,
       loadingAttempts,
       examDates,
@@ -330,6 +344,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [
     catalog,
+    user?.programId,
+    user?.isAdmin,
+    user?.email,
     attempts,
     loadingAttempts,
     examDates,

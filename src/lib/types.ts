@@ -111,6 +111,9 @@ export interface UserProfile {
   email: string
   name: string
   isGuest: boolean
+  /** Program chosen at signup. Null means no restriction (guests / admin). */
+  programId?: ProgramId | null
+  isAdmin?: boolean
 }
 
 export interface StudySettings {

@@ -1,17 +1,21 @@
 import { ArrowRight, BookOpenCheck, Check, Layers3, Timer } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
+import { cn } from '../lib/utils'
 
 type Mode = 'signin' | 'signup'
 
 export function Auth() {
   const { user, loading, isDemoMode, signIn, signUp, continueAsGuest } = useAuth()
+  const { catalog } = useApp()
   const navigate = useNavigate()
   const [mode, setMode] = useState<Mode>('signin')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [signupProgram, setSignupProgram] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -33,11 +37,15 @@ export function Auth() {
     event.preventDefault()
     setError(null)
     setNotice(null)
+    if (mode === 'signup' && !signupProgram) {
+      setError('Choose the program you want to review.')
+      return
+    }
     setBusy(true)
     const message =
       mode === 'signin'
         ? await signIn(email, password)
-        : await signUp(email, password, name || email.split('@')[0])
+        : await signUp(email, password, name || email.split('@')[0], signupProgram)
     setBusy(false)
     if (message) {
       setError(message)
@@ -145,6 +153,7 @@ export function Auth() {
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             {mode === 'signup' && (
+              <>
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-muted">Full name</span>
                 <input
@@ -156,6 +165,38 @@ export function Auth() {
                   required
                 />
               </label>
+              <div>
+                <span className="mb-2 block text-xs font-semibold text-muted">
+                  Choose your program <span className="text-rose-500">*</span>
+                </span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {catalog.programs.map((program) => {
+                    const selected = signupProgram === program.id
+                    return (
+                      <button
+                        key={program.id}
+                        type="button"
+                        onClick={() => setSignupProgram(program.id)}
+                        className={cn(
+                          'rounded-xl border p-2.5 text-left text-xs transition',
+                          selected
+                            ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-500/15 dark:bg-brand-500/10'
+                            : 'border-line bg-surface-2 hover:border-brand-300',
+                        )}
+                      >
+                        <span className="block font-bold text-ink">{program.code}</span>
+                        <span className="mt-0.5 block truncate text-[0.65rem] text-muted">
+                          {program.shortName}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="mt-2 text-[0.7rem] leading-relaxed text-muted">
+                  This will be the only program available on your account.
+                </p>
+              </div>
+              </>
             )}
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-muted">Email address</span>

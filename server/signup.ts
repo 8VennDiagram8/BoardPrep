@@ -5,6 +5,7 @@ export interface SignupInput {
   email: string
   password: string
   name: string
+  programId: string
   redirectTo: string
 }
 
@@ -25,7 +26,7 @@ export async function sendSignupVerification(input: SignupInput, env: SignupEnv)
     type: 'signup',
     email: input.email,
     password: input.password,
-    options: { data: { display_name: input.name } },
+    options: { data: { display_name: input.name, program_id: input.programId } },
   })
 
   if (error) throw error

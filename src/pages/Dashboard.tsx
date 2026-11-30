@@ -5,6 +5,7 @@ import {
   CalendarDays,
   ChevronRight,
   Clock3,
+  Lock,
   Play,
   Sparkles,
   Target,
@@ -16,7 +17,7 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { ExamCountdown } from '../components/ExamCountdown'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing, StatCard } from '../components/ui'
-import { formatDate, formatDuration, greeting, percent } from '../lib/utils'
+import { cn, formatDate, formatDuration, greeting, percent } from '../lib/utils'
 
 export function Dashboard() {
   const { user } = useAuth()
@@ -29,6 +30,7 @@ export function Dashboard() {
     topic,
     programMastery,
     topicMastery,
+    isProgramAvailable,
   } = useApp()
 
   const allAnswers = attempts.flatMap((attempt) => attempt.answers)
@@ -183,8 +185,9 @@ export function Dashboard() {
             const questionCount = catalog.questions.filter((q) => q.programId === item.id).length
             const cardCount = catalog.flashcards.filter((f) => f.programId === item.id).length
             const progress = percent(mastery.topicsTouched, mastery.topicsTotal)
+            const unlocked = isProgramAvailable(item.id)
             return (
-              <div key={item.id} className="card animate-fade-up p-5">
+              <div key={item.id} className={cn('card animate-fade-up p-5', !unlocked && 'opacity-70')}>
                 <div className="flex items-start gap-4">
                   <span className={`grid size-12 shrink-0 place-items-center rounded-2xl text-2xl ${styles.tile}`}>
                     {item.glyph}
@@ -192,7 +195,8 @@ export function Dashboard() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`text-xs font-bold tracking-wider ${styles.text}`}>{item.code}</span>
-                      {item.id === 'ecele' && <Badge tone="brand">Most popular</Badge>}
+                      {item.id === 'ecele' && unlocked && <Badge tone="brand">Most popular</Badge>}
+                      {!unlocked && <Badge tone="neutral"><Lock size={11} /> Locked</Badge>}
                     </div>
                     <h3 className="heading mt-1 text-base leading-snug">{item.shortName}</h3>
                     <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{item.description}</p>
@@ -213,14 +217,20 @@ export function Dashboard() {
                     <p className="text-[0.65rem] text-muted">Flashcards</p>
                   </div>
                 </div>
-                <div className="mt-4 flex items-center gap-2">
-                  <Link to={`/programs/${item.id}`} className="btn btn-secondary flex-1">
-                    Review topics <ArrowRight size={15} />
-                  </Link>
-                  <Link to={`/practice?program=${item.id}&mode=mock`} className="btn btn-primary">
-                    <Clock3 size={15} /> Mock exam
-                  </Link>
-                </div>
+                {unlocked ? (
+                  <div className="mt-4 flex items-center gap-2">
+                    <Link to={`/programs/${item.id}`} className="btn btn-secondary flex-1">
+                      Review topics <ArrowRight size={15} />
+                    </Link>
+                    <Link to={`/practice?program=${item.id}&mode=mock`} className="btn btn-primary">
+                      <Clock3 size={15} /> Mock exam
+                    </Link>
+                  </div>
+                ) : (
+                  <p className="mt-4 flex items-center gap-2 rounded-xl bg-surface-2 p-3 text-xs text-muted">
+                    <Lock size={13} /> Locked for your account
+                  </p>
+                )}
               </div>
             )
           })}

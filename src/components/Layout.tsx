@@ -4,6 +4,7 @@ import {
   BookOpen,
   GraduationCap,
   Layers3,
+  Lock,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -29,7 +30,7 @@ const mainNav = [
 ]
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { catalog } = useApp()
+  const { catalog, isProgramAvailable } = useApp()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
 
@@ -80,25 +81,36 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <ul className="space-y-1">
           {catalog.programs.map((program) => {
             const styles = accentStyles[program.accent]
+            const unlocked = isProgramAvailable(program.id)
             return (
               <li key={program.id}>
-                <NavLink
-                  to={`/programs/${program.id}`}
-                  onClick={onNavigate}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors',
-                      isActive
-                        ? 'bg-surface-2 text-ink'
-                        : 'text-muted hover:bg-surface-2 hover:text-ink',
-                    )
-                  }
-                >
-                  <span className={cn('grid size-7 place-items-center rounded-lg text-sm', styles.tile)}>
-                    {program.glyph}
-                  </span>
-                  <span className="truncate">{program.code}</span>
-                </NavLink>
+                {unlocked ? (
+                  <NavLink
+                    to={`/programs/${program.id}`}
+                    onClick={onNavigate}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors',
+                        isActive
+                          ? 'bg-surface-2 text-ink'
+                          : 'text-muted hover:bg-surface-2 hover:text-ink',
+                      )
+                    }
+                  >
+                    <span className={cn('grid size-7 place-items-center rounded-lg text-sm', styles.tile)}>
+                      {program.glyph}
+                    </span>
+                    <span className="truncate">{program.code}</span>
+                  </NavLink>
+                ) : (
+                  <div className="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted/60">
+                    <span className={cn('grid size-7 place-items-center rounded-lg text-sm opacity-50', styles.tile)}>
+                      {program.glyph}
+                    </span>
+                    <span className="truncate">{program.code}</span>
+                    <Lock size={13} className="ml-auto shrink-0" />
+                  </div>
+                )}
               </li>
             )
           })}

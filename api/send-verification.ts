@@ -67,10 +67,20 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
   if (!validUrl(body.redirectTo)) {
     return res.status(400).json({ error: 'A valid redirect URL is required.' })
   }
+  const allowedPrograms = ['ecele', 'ectle', 'cele', 'mele', 'reele']
+  if (!allowedPrograms.includes(body.programId ?? '')) {
+    return res.status(400).json({ error: 'Choose a valid program.' })
+  }
 
   try {
     await sendSignupVerification(
-      { email, password, name: name || email.split('@')[0], redirectTo: body.redirectTo },
+      {
+        email,
+        password,
+        name: name || email.split('@')[0],
+        programId: body.programId!,
+        redirectTo: body.redirectTo,
+      },
       config,
     )
     return res.status(200).json({ ok: true })

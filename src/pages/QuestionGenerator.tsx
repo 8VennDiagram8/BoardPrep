@@ -53,7 +53,7 @@ function TopicPicker({
   programId, subjectId, topicId, onProgram, onSubject, onTopic,
   showTopic = true, topicCounts, allSubjectsLabel,
 }: TopicPickerProps) {
-  const { catalog, subjectsForProgram, topicsForSubject } = useApp()
+  const { subjectsForProgram, topicsForSubject, availablePrograms } = useApp()
   const subjects = subjectsForProgram(programId)
   const topics = topicsForSubject(subjectId)
 
@@ -62,7 +62,7 @@ function TopicPicker({
       <label className="mb-4 block">
         <span className="mb-1.5 block text-xs font-semibold text-muted">Board / program</span>
         <select className="input" value={programId} onChange={(event) => onProgram(event.target.value as ProgramId)}>
-          {catalog.programs.map((item) => (
+          {availablePrograms.map((item) => (
             <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
           ))}
         </select>
@@ -230,11 +230,11 @@ function LoadingCard({ message }: { message: string }) {
 /* -------------------------------------------------------------------------- */
 
 function GeneratePanel() {
-  const { catalog, subjectsForProgram, topicsForSubject } = useApp()
+  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms } = useApp()
   const { user } = useAuth()
   const { generate } = useJobs()
-  const [programId, setProgramId] = useState<ProgramId>('ecele')
-  const [subjectId, setSubjectId] = useState(() => subjectsForProgram('ecele')[0]?.id ?? '')
+  const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
+  const [subjectId, setSubjectId] = useState(() => subjectsForProgram(availablePrograms[0]?.id ?? 'ecele')[0]?.id ?? '')
   const [topicId, setTopicId] = useState('')
   const [scope, setScope] = useState<Scope>('topic')
   const [difficulty, setDifficulty] = useState<'mixed' | Difficulty>('mixed')
@@ -396,11 +396,11 @@ function GeneratePanel() {
 const MAX_PDF_BYTES = 20 * 1024 * 1024
 
 function PdfImportPanel() {
-  const { catalog, subjectsForProgram, topicsForSubject } = useApp()
+  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms } = useApp()
   const { user } = useAuth()
   const { pdf } = useJobs()
-  const [programId, setProgramId] = useState<ProgramId>('ecele')
-  const [subjectId, setSubjectId] = useState(() => subjectsForProgram('ecele')[0]?.id ?? '')
+  const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
+  const [subjectId, setSubjectId] = useState(() => subjectsForProgram(availablePrograms[0]?.id ?? 'ecele')[0]?.id ?? '')
   const [topicId, setTopicId] = useState('')
   const [autoDetect, setAutoDetect] = useState(true)
   const [pagesPerBatch, setPagesPerBatch] = useState(5)
@@ -670,9 +670,9 @@ function PdfImportPanel() {
 const emptyOptions = ['', '', '', '']
 
 function ManualPanel() {
-  const { catalog, subjectsForProgram, topicsForSubject, addQuestions } = useApp()
-  const [programId, setProgramId] = useState<ProgramId>('ecele')
-  const [subjectId, setSubjectId] = useState(() => subjectsForProgram('ecele')[0]?.id ?? '')
+  const { catalog, subjectsForProgram, topicsForSubject, addQuestions, availablePrograms } = useApp()
+  const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
+  const [subjectId, setSubjectId] = useState(() => subjectsForProgram(availablePrograms[0]?.id ?? 'ecele')[0]?.id ?? '')
   const [topicId, setTopicId] = useState('')
   const [prompt, setPrompt] = useState('')
   const [options, setOptions] = useState<string[]>(emptyOptions)

@@ -50,6 +50,7 @@ function geminiApiPlugin() {
             email?: string
             password?: string
             name?: string
+            programId?: string
             redirectTo?: string
           }
           const supabaseUrl = process.env.SUPABASE_URL
@@ -58,14 +59,15 @@ function geminiApiPlugin() {
           if (!supabaseUrl || !serviceRoleKey || !brevoApiKey) {
             return send(res, 500, { error: 'Email verification is not configured on the server.' })
           }
-          if (!body.email || !body.password || !body.redirectTo) {
-            return send(res, 400, { error: 'Email, password and redirect URL are required.' })
+          if (!body.email || !body.password || !body.redirectTo || !body.programId) {
+            return send(res, 400, { error: 'Email, password, program and redirect URL are required.' })
           }
           await sendSignupVerification(
             {
               email: body.email,
               password: body.password,
               name: body.name ?? '',
+              programId: body.programId,
               redirectTo: body.redirectTo,
             },
             {

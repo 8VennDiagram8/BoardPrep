@@ -43,13 +43,14 @@ export function Settings() {
     attempts,
     clearProgress,
     catalog,
+    availablePrograms,
     examDates,
     addExamDate,
     removeExamDate,
   } = useApp()
   const [name, setName] = useState(user?.name ?? '')
   const [saved, setSaved] = useState(false)
-  const [examProgram, setExamProgram] = useState<ProgramId>('ecele')
+  const [examProgram, setExamProgram] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
   const [examLabel, setExamLabel] = useState('')
   const [examDate, setExamDate] = useState('')
   const [examError, setExamError] = useState<string | null>(null)
@@ -152,7 +153,7 @@ export function Settings() {
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-muted">Program</span>
               <select className="input" value={examProgram} onChange={(event) => setExamProgram(event.target.value as ProgramId)}>
-                {catalog.programs.map((item) => (
+                {availablePrograms.map((item) => (
                   <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
                 ))}
               </select>

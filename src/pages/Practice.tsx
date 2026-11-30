@@ -5,6 +5,7 @@ import {
   CircleHelp,
   Clock3,
   Flag,
+  Lock,
   RotateCcw,
   Send,
   Sparkles,
@@ -30,10 +31,10 @@ type SetupMode = 'practice' | 'mock'
 export function Practice() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { catalog, settings, questionsForProgram, program, topic, recordAttempt } = useApp()
+  const { catalog, settings, questionsForProgram, program, topic, recordAttempt, isProgramAvailable, availablePrograms } = useApp()
 
   /* ------------------------------ setup state ----------------------------- */
-  const [setupProgram, setSetupProgram] = useState<ProgramId>('ecele')
+  const [setupProgram, setSetupProgram] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
   const [setupMode, setSetupMode] = useState<SetupMode>('practice')
   const [selectedTopics, setSelectedTopics] = useState<string[]>([])
   const [topicSubjectFilter, setTopicSubjectFilter] = useState('all')
@@ -70,6 +71,7 @@ export function Practice() {
   /* ------------------------------ session start --------------------------- */
   const startSession = useCallback(
     (programId: ProgramId, mode: AttemptMode, topicIds: string[]) => {
+      if (!isProgramAvailable(programId)) return
       const programQuestions = questionsForProgram(programId)
       const pool = topicIds.length === 0
         ? programQuestions
@@ -97,7 +99,7 @@ export function Practice() {
       questionStartRef.current = Date.now()
       window.scrollTo({ top: 0, behavior: 'smooth' })
     },
-    [questionsForProgram, settings.examMinutes, topic],
+    [questionsForProgram, settings.examMinutes, topic, isProgramAvailable],
   )
 
   // Honour deep links such as /practice?program=ecele&topic=ecele-elecs-dc
@@ -114,7 +116,7 @@ export function Practice() {
     const programId = programParam && catalog.programs.some((item) => item.id === programParam)
       ? (programParam as ProgramId)
       : catalog.programs[0]?.id
-    if (!programId) return
+    if (!programId || !isProgramAvailable(programId)) return
 
     const resolvedTopic = topicParam && catalog.topics.some((item) => item.id === topicParam)
       ? topicParam
@@ -127,7 +129,7 @@ export function Practice() {
     setSelectedTopics(topicIds)
     setTopicSubjectFilter('all')
     startSession(programId, isMock ? 'mock' : 'practice', topicIds)
-  }, [searchParams, catalog, startSession])
+  }, [searchParams, catalog, startSession, isProgramAvailable])
 
   /* --------------------------------- timer -------------------------------- */
   useEffect(() => {
@@ -272,10 +274,12 @@ export function Practice() {
                 {catalog.programs.map((item) => {
                   const styles = accentStyles[item.accent]
                   const selected = setupProgram === item.id
+                  const unlocked = isProgramAvailable(item.id)
                   return (
                     <button
                       key={item.id}
                       type="button"
+                      disabled={!unlocked}
                       onClick={() => {
                         setSetupProgram(item.id)
                         setSelectedTopics([])
@@ -283,6 +287,7 @@ export function Practice() {
                       }}
                       className={cn(
                         'flex items-center gap-3 rounded-xl border p-4 text-left transition',
+                        !unlocked && 'cursor-not-allowed opacity-50',
                         selected
                           ? 'border-brand-500 bg-brand-50/60 ring-2 ring-brand-500/15 dark:bg-brand-500/10'
                           : 'border-line bg-surface-2 hover:border-brand-300',
@@ -296,6 +301,7 @@ export function Practice() {
                         <span className="block truncate text-sm font-semibold">{item.shortName}</span>
                       </span>
                       {selected && <Check size={17} className="ml-auto shrink-0 text-brand-600" />}
+                      {!unlocked && <Lock size={14} className="ml-auto shrink-0 text-muted" />}
                     </button>
                   )
                 })}

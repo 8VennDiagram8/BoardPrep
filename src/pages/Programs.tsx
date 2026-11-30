@@ -1,11 +1,11 @@
-import { ArrowRight, BookOpen, Clock3, Layers3, ListChecks } from 'lucide-react'
+import { ArrowRight, BookOpen, Clock3, Layers3, ListChecks, Lock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { accentStyles, Badge, PageHeader, ProgressBar } from '../components/ui'
 import { useApp } from '../context/AppContext'
-import { percent } from '../lib/utils'
+import { cn, percent } from '../lib/utils'
 
 export function Programs() {
-  const { catalog, programMastery, questionsForProgram, flashcardsForProgram, subjectsForProgram } = useApp()
+  const { catalog, programMastery, questionsForProgram, flashcardsForProgram, subjectsForProgram, isProgramAvailable } = useApp()
 
   return (
     <div>
@@ -20,8 +20,9 @@ export function Programs() {
           const styles = accentStyles[program.accent]
           const mastery = programMastery(program.id)
           const progress = percent(mastery.topicsTouched, mastery.topicsTotal)
+          const unlocked = isProgramAvailable(program.id)
           return (
-            <div key={program.id} className="card group animate-fade-up overflow-hidden">
+            <div key={program.id} className={cn('card group animate-fade-up overflow-hidden', !unlocked && 'opacity-70')}>
               <div className={`h-1.5 w-full ${styles.bar}`} />
               <div className="p-6">
                 <div className="flex items-start gap-4">
@@ -32,6 +33,9 @@ export function Programs() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="heading text-xl">{program.code}</h2>
                       <Badge tone="brand">{subjectsForProgram(program.id).length} subjects</Badge>
+                      {!unlocked && (
+                        <Badge tone="neutral"><Lock size={11} /> Locked</Badge>
+                      )}
                     </div>
                     <p className="mt-1 text-sm font-medium text-ink/90">{program.shortName}</p>
                   </div>
@@ -62,17 +66,23 @@ export function Programs() {
                   <ProgressBar value={progress} barClassName={styles.bar} />
                 </div>
 
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <Link to={`/programs/${program.id}`} className="btn btn-primary">
-                    <BookOpen size={16} /> Explore subjects <ArrowRight size={15} />
-                  </Link>
-                  <Link to={`/practice?program=${program.id}&mode=mock`} className="btn btn-secondary">
-                    <Clock3 size={16} /> Mock exam
-                  </Link>
-                  <Link to={`/flashcards?program=${program.id}`} className="btn btn-secondary">
-                    <Layers3 size={16} /> Flashcards
-                  </Link>
-                </div>
+                {unlocked ? (
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <Link to={`/programs/${program.id}`} className="btn btn-primary">
+                      <BookOpen size={16} /> Explore subjects <ArrowRight size={15} />
+                    </Link>
+                    <Link to={`/practice?program=${program.id}&mode=mock`} className="btn btn-secondary">
+                      <Clock3 size={16} /> Mock exam
+                    </Link>
+                    <Link to={`/flashcards?program=${program.id}`} className="btn btn-secondary">
+                      <Layers3 size={16} /> Flashcards
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="mt-5 flex items-center gap-2 rounded-xl bg-surface-2 p-3 text-xs text-muted">
+                    <Lock size={14} /> This program is locked for your account.
+                  </div>
+                )}
               </div>
             </div>
           )

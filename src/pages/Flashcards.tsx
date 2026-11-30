@@ -31,15 +31,15 @@ import type { Flashcard, ProgramId } from '../lib/types'
 import { cn, shuffle } from '../lib/utils'
 
 function StudyPanel() {
-  const { catalog, topic, program: getProgram } = useApp()
+  const { catalog, topic, program: getProgram, availablePrograms } = useApp()
   const { user } = useAuth()
   const [searchParams] = useSearchParams()
 
   const paramProgram = searchParams.get('program')
   const paramTopic = searchParams.get('topic')
-  const initialProgram = catalog.programs.some((item) => item.id === paramProgram)
+  const initialProgram = availablePrograms.some((item) => item.id === paramProgram)
     ? (paramProgram as ProgramId)
-    : (catalog.programs[0]?.id ?? 'ecele')
+    : (availablePrograms[0]?.id ?? 'ecele')
 
   const [programId, setProgramId] = useState<ProgramId>(initialProgram)
   const [topicFilter, setTopicFilter] = useState(paramTopic ?? '')
@@ -56,11 +56,11 @@ function StudyPanel() {
   }, [ownerId])
 
   useEffect(() => {
-    if (paramProgram && catalog.programs.some((item) => item.id === paramProgram)) {
+    if (paramProgram && availablePrograms.some((item) => item.id === paramProgram)) {
       setProgramId(paramProgram as ProgramId)
     }
     setTopicFilter(paramTopic ?? '')
-  }, [paramProgram, paramTopic, catalog.programs])
+  }, [paramProgram, paramTopic, availablePrograms])
 
   const programCards = useMemo(
     () => catalog.flashcards.filter((item) => item.programId === programId),
@@ -141,7 +141,7 @@ function StudyPanel() {
           value={programId}
           onChange={(event) => setProgramId(event.target.value as ProgramId)}
         >
-          {catalog.programs.map((item) => (
+          {availablePrograms.map((item) => (
             <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
           ))}
         </select>
@@ -245,11 +245,11 @@ function StudyPanel() {
 type CardScope = 'topic' | 'subject' | 'program'
 
 function GeneratePanel() {
-  const { catalog } = useApp()
+  const { catalog, availablePrograms } = useApp()
   const { user } = useAuth()
   const { flashcards: job } = useJobs()
-  const [programId, setProgramId] = useState<ProgramId>('ecele')
-  const [subjectId, setSubjectId] = useState(() => catalog.subjects.find((item) => item.programId === 'ecele')?.id ?? '')
+  const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
+  const [subjectId, setSubjectId] = useState(() => catalog.subjects.find((item) => item.programId === (availablePrograms[0]?.id ?? 'ecele'))?.id ?? '')
   const [topicId, setTopicId] = useState('')
   const [scope, setScope] = useState<CardScope>('topic')
   const [perTopic, setPerTopic] = useState(5)
@@ -299,7 +299,7 @@ function GeneratePanel() {
         <label className="mb-4 block">
           <span className="mb-1.5 block text-xs font-semibold text-muted">Board / program</span>
           <select className="input" value={programId} onChange={(event) => handleProgram(event.target.value as ProgramId)}>
-            {catalog.programs.map((item) => (
+            {availablePrograms.map((item) => (
               <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
             ))}
           </select>
@@ -440,9 +440,9 @@ function GeneratePanel() {
 /* -------------------------------------------------------------------------- */
 
 function ManualPanel() {
-  const { catalog, addFlashcards } = useApp()
-  const [programId, setProgramId] = useState<ProgramId>('ecele')
-  const [subjectId, setSubjectId] = useState(() => catalog.subjects.find((item) => item.programId === 'ecele')?.id ?? '')
+  const { catalog, addFlashcards, availablePrograms } = useApp()
+  const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
+  const [subjectId, setSubjectId] = useState(() => catalog.subjects.find((item) => item.programId === (availablePrograms[0]?.id ?? 'ecele'))?.id ?? '')
   const [topicId, setTopicId] = useState('')
   const [front, setFront] = useState('')
   const [back, setBack] = useState('')
@@ -506,7 +506,7 @@ function ManualPanel() {
         <label className="mb-4 block">
           <span className="mb-1.5 block text-xs font-semibold text-muted">Board / program</span>
           <select className="input" value={programId} onChange={(event) => handleProgram(event.target.value as ProgramId)}>
-            {catalog.programs.map((item) => (
+            {availablePrograms.map((item) => (
               <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
             ))}
           </select>

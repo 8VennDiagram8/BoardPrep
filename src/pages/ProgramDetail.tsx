@@ -15,6 +15,7 @@ export function ProgramDetail() {
     questionsForTopic,
     programMastery,
     topicMastery,
+    isProgramAvailable,
   } = useApp()
   const [openSubjects, setOpenSubjects] = useState<string[]>([])
 
@@ -25,6 +26,17 @@ export function ProgramDetail() {
         icon="🔍"
         title="Program not found"
         description="That program isn’t in the catalog yet."
+        action={<Link to="/programs" className="btn btn-primary">Back to programs</Link>}
+      />
+    )
+  }
+
+  if (!isProgramAvailable(selected.id)) {
+    return (
+      <EmptyState
+        icon="🔒"
+        title="Program locked"
+        description="This program is not included in your account. Contact the administrator if you need access."
         action={<Link to="/programs" className="btn btn-primary">Back to programs</Link>}
       />
     )

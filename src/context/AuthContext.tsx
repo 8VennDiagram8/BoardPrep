@@ -17,7 +17,7 @@ interface AuthContextValue {
   loading: boolean
   isDemoMode: boolean
   signIn: (email: string, password: string) => Promise<string | null>
-  signUp: (email: string, password: string, name: string) => Promise<string | null>
+  signUp: (email: string, password: string, name: string, programId: string) => Promise<string | null>
   signOut: () => Promise<void>
   continueAsGuest: (name?: string) => void
   updateName: (name: string) => void
@@ -26,19 +26,40 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 const GUEST_KEY = 'guest-profile'
+const ADMIN_EMAIL = 'venjrd@gmail.com'
 
-function profileFromSession(session: Session | null): UserProfile | null {
+async function profileFromSession(session: Session | null): Promise<UserProfile | null> {
   if (!session?.user) return null
   const metadata = session.user.user_metadata ?? {}
+  const email = session.user.email ?? ''
   const name =
     typeof metadata.display_name === 'string' && metadata.display_name.trim()
       ? metadata.display_name.trim()
-      : (session.user.email ?? 'Engineer').split('@')[0]
+      : email.split('@')[0]
+
+  let programId: string | null =
+    typeof metadata.program_id === 'string' ? metadata.program_id : null
+  let isAdmin = email.toLowerCase() === ADMIN_EMAIL
+
+  if (supabase) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('program_id, is_admin')
+      .eq('id', session.user.id)
+      .maybeSingle()
+    if (data) {
+      programId = data.program_id ?? programId
+      isAdmin = Boolean(data.is_admin) || isAdmin
+    }
+  }
+
   return {
     id: session.user.id,
-    email: session.user.email ?? '',
+    email,
     name,
     isGuest: false,
+    programId: programId as UserProfile['programId'],
+    isAdmin,
   }
 }
 
@@ -56,16 +77,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let active = true
 
-    supabase.auth.getSession().then(({ data }) => {
+    void supabase.auth.getSession().then(async ({ data }) => {
+      const next = await profileFromSession(data.session)
       if (!active) return
-      setUser(profileFromSession(data.session))
+      setUser(next)
       setLoading(false)
     })
 
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return
-      setUser(profileFromSession(session))
-      setLoading(false)
+      void profileFromSession(session).then((next) => {
+        if (!active) return
+        setUser(next)
+        setLoading(false)
+      })
     })
 
     return () => {
@@ -80,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return error?.message ?? null
   }, [])
 
-  const signUp = useCallback(async (email: string, password: string, name: string) => {
+  const signUp = useCallback(async (email: string, password: string, name: string, programId: string) => {
     if (!supabase) return 'Authentication is unavailable in demo mode.'
     try {
       const response = await fetch('/api/send-verification', {
@@ -90,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email,
           password,
           name,
+          programId,
           redirectTo: `${window.location.origin}/auth/callback`,
         }),
       })
@@ -115,6 +140,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: '',
       name: name.trim() || 'Guest Engineer',
       isGuest: true,
+      programId: null,
+      isAdmin: false,
     }
     writeLocal(GUEST_KEY, profile)
     setUser(profile)

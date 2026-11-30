@@ -38,7 +38,7 @@ Open http://localhost:5173. With no environment variables the app runs in **demo
 
 1. Create a Supabase project.
 2. Run [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) in the SQL editor.
-3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql` and `007_program_accents.sql` in order.
+3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql` and `007_program_accents.sql` and `008_profile_program.sql` in order.
 4. Run [`supabase/seed.sql`](supabase/seed.sql) to load the starter question bank.
 5. Copy `.env.example` to `.env.local` and fill in your project URL and anon key.
 6. Restart the dev server.
@@ -51,6 +51,14 @@ VITE_SUPABASE_ANON_KEY=your-anon-public-key
 The app falls back to the bundled catalog if Supabase is unreachable, so it still works offline.
 
 > Change the content in `src/data/seed.ts`, then run `npm run seed:generate` to regenerate `supabase/seed.sql`.
+
+### Program access
+
+New accounts choose **one program at signup**. After signing in, only that program is available — the others appear locked throughout the dashboard, program browser, practice, question bank, flashcards and exam dates. Guests in demo mode can explore all programs.
+
+`venjrd@gmail.com` is the admin account and always has access to all programs. Run migration `008_profile_program.sql` to store the chosen program on `profiles` and flag the admin.
+
+> This is UI-level program scoping, not a security boundary — the bundled catalog is intentionally public read-only.
 
 ### Per-account data
 
