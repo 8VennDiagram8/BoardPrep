@@ -30,7 +30,6 @@ const mainNav = [
   { to: '/practice', label: 'Practice', icon: Target, end: false },
   { to: '/flashcards', label: 'Flashcards', icon: Layers3, end: false },
   { to: '/organize', label: 'Organize', icon: CalendarDays, end: false },
-  { to: '/feedback', label: 'Feedback', icon: MessageSquare, end: false },
   { to: '/questions', label: 'Question Bank', icon: WandSparkles, end: false },
   { to: '/progress', label: 'Progress', icon: GraduationCap, end: false },
 ]
@@ -138,6 +137,21 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         >
           <Settings2 size={18} />
           Settings
+        </NavLink>
+        <NavLink
+          to="/feedback"
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            cn(
+              'mb-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors',
+              isActive
+                ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
+                : 'text-muted hover:bg-surface-2 hover:text-ink',
+            )
+          }
+        >
+          <MessageSquare size={18} />
+          Feedback
         </NavLink>
         <div className="flex items-center gap-2.5 rounded-xl bg-surface-2 p-2.5">
           <Avatar name={user?.name ?? 'Guest'} size={34} />

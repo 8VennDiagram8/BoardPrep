@@ -27,7 +27,7 @@ const STATUS_TONES: Record<FeedbackStatus, 'warning' | 'brand' | 'success'> = {
 }
 
 export function Feedback() {
-  const { feedback, sendFeedback, setFeedbackStatus, availablePrograms, isAdmin, catalog } = useApp()
+  const { feedback, sendFeedback, setFeedbackStatus, availablePrograms, feedbackAdmin, catalog } = useApp()
   const [tab, setTab] = useState<'send' | 'inbox'>('send')
   const [type, setType] = useState<FeedbackType>('feedback')
   const [subject, setSubject] = useState('')
@@ -79,7 +79,7 @@ export function Feedback() {
         >
           <Send size={15} /> Send feedback
         </button>
-        {isAdmin && (
+        {feedbackAdmin && (
           <button
             type="button"
             onClick={() => setTab('inbox')}
@@ -244,7 +244,7 @@ export function Feedback() {
                   <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3 text-[0.7rem] text-muted">
                     <span>{item.userName}</span>
                     <span>{item.userEmail}</span>
-                    {isAdmin && (
+                    {feedbackAdmin && (
                       <select
                         className="input ml-auto !w-auto !py-1 !text-xs"
                         value={item.status}

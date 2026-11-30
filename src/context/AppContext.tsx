@@ -86,6 +86,8 @@ interface AppContextValue {
   availablePrograms: Program[]
   isProgramAvailable: (id: ProgramId | string | undefined) => boolean
   isAdmin: boolean
+  /** Only this account can open the feedback inbox. */
+  feedbackAdmin: boolean
   attempts: Attempt[]
   loadingAttempts: boolean
   examDates: ExamDate[]
@@ -130,6 +132,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const userId = user?.id ?? 'anonymous'
   const isAdmin = Boolean(user?.isAdmin) || user?.email?.toLowerCase() === 'venjrd@gmail.com'
+  const feedbackAdmin = user?.email?.toLowerCase() === 'studdi.official@gmail.com'
   const [catalog, setCatalog] = useState<Catalog>(seedCatalog)
   const [attempts, setAttempts] = useState<Attempt[]>([])
   const [loadingAttempts, setLoadingAttempts] = useState(false)
@@ -147,7 +150,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [userId, isAdmin])
+  }, [userId, feedbackAdmin])
 
   // Preferences are stored per account, not shared across the browser.
   useEffect(() => {
@@ -187,7 +190,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void getTodos(userId).then((items) => {
       if (active) setTodos(items)
     })
-    void getFeedback(userId, isAdmin).then((items) => {
+    void getFeedback(userId, feedbackAdmin).then((items) => {
       if (active) setFeedback(items)
     })
     return () => {
@@ -309,10 +312,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setFeedbackStatus = useCallback(
     async (id: string, status: FeedbackStatus) => {
-      await updateFeedbackStatus(id, status, userId, isAdmin)
+      await updateFeedbackStatus(id, status, userId, feedbackAdmin)
       setFeedback((current) => current.map((item) => (item.id === id ? { ...item, status } : item)))
     },
-    [userId, isAdmin],
+    [userId, feedbackAdmin],
   )
 
   const refreshCatalog = useCallback(async () => {
@@ -414,6 +417,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       availablePrograms,
       isProgramAvailable,
       isAdmin,
+      feedbackAdmin,
       attempts,
       loadingAttempts,
       examDates,
@@ -451,6 +455,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     user?.isAdmin,
     user?.email,
     isAdmin,
+    feedbackAdmin,
     attempts,
     loadingAttempts,
     examDates,
