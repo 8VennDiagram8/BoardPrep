@@ -78,7 +78,7 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
     const message = error instanceof Error ? error.message : 'Could not send the verification email.'
     if (/sender|from field|invalid `?from`?|domain|not verified|unauthorized|api key/i.test(message)) {
       return res.status(500).json({
-        error: 'Email delivery failed. Check BREVO_API_KEY and BREVO_FROM_EMAIL (the sender must be verified in Brevo).',
+        error: 'Email delivery failed. Check BREVO_API_KEY and BREVO_FROM_EMAIL (the sender must be registered in Brevo).',
       })
     }
     const status = /already registered|already exists|duplicate/i.test(message) ? 409 : 502

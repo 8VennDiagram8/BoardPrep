@@ -57,7 +57,7 @@ Every signed-in account has its own data. localStorage keys are suffixed with th
 
 Signup verification emails are sent through [Brevo](https://www.brevo.com) from Studdi's own serverless route:
 
-1. Create a Brevo API key and **verify a sender domain** in Brevo (Settings → Senders & Domains). `BREVO_FROM_EMAIL` must be an address on that verified domain, written as `name@example.com` or `Studdi <name@example.com>`. `BREVO_FROM_NAME` sets the display name (default: `Studdi`).
+1. Create a Brevo API key and **register the sender address** in Brevo (Settings → Senders & Domains → Add a sender). No custom domain is needed — `studdi.official@gmail.com` works if it's registered in your Brevo account. `BREVO_FROM_EMAIL` accepts `name@example.com` or `Studdi <name@example.com>`; `BREVO_FROM_NAME` sets the display name (default: `Studdi`).
 2. Supabase → **Authentication → URL Configuration** has exactly two fields — set both:
    - **Site URL**: your app origin (`http://localhost:5173` locally, `https://<your-vercel-domain>` in production)
    - **Redirect URLs**: add `http://localhost:5173/auth/callback` and `https://<your-vercel-domain>/auth/callback`
@@ -66,7 +66,7 @@ Signup verification emails are sent through [Brevo](https://www.brevo.com) from 
 
 ```env
 BREVO_API_KEY=your_brevo_api_key
-BREVO_FROM_EMAIL=no-reply@your-verified-domain.com
+BREVO_FROM_EMAIL=studdi.official@gmail.com
 BREVO_FROM_NAME=Studdi
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key

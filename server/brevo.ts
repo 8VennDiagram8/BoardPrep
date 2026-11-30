@@ -8,7 +8,7 @@ export interface EmailSender {
 /** Parses `BREVO_FROM_EMAIL` into the name/email pair Brevo expects. */
 export function resolveSender(value?: string | null, fallbackName = 'Studdi'): EmailSender {
   const trimmed = value?.trim().replace(/^["']|["']$/g, '') ?? ''
-  if (!trimmed) return { name: fallbackName, email: 'onboarding@brevo.com' }
+  if (!trimmed) return { name: fallbackName, email: 'studdi.official@gmail.com' }
 
   const match = /^\s*([^<>]*?)\s*<([^<>]+)>\s*$/.exec(trimmed)
   const email = (match ? match[2] : trimmed).trim()
