@@ -119,6 +119,23 @@ export interface StudyTask {
   createdAt: string
 }
 
+export type FeedbackType = 'feedback' | 'bug' | 'review' | 'suggestion'
+export type FeedbackStatus = 'open' | 'in-progress' | 'resolved'
+
+export interface FeedbackItem {
+  id: string
+  userId: string
+  userName: string
+  userEmail: string
+  type: FeedbackType
+  subject: string
+  message: string
+  rating: number | null
+  programId: ProgramId | null
+  status: FeedbackStatus
+  createdAt: string
+}
+
 export interface UserProfile {
   id: string
   email: string

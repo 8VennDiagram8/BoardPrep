@@ -5,6 +5,8 @@ import type {
   Attempt,
   Catalog,
   ExamDate,
+  FeedbackItem,
+  FeedbackStatus,
   Flashcard,
   Program,
   ProgramId,
@@ -473,6 +475,113 @@ export async function deleteTodo(id: string, userId: string): Promise<void> {
   if (!supabase) return
   try {
     await supabase.from('todos').delete().eq('id', id).eq('user_id', userId)
+  } catch {
+    /* no-op */
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Feedback                                                                   */
+/* -------------------------------------------------------------------------- */
+
+function feedbackKey(userId: string): string {
+  return `feedback:${userId}`
+}
+
+function localFeedback(userId: string): FeedbackItem[] {
+  return readLocal<FeedbackItem[]>(feedbackKey(userId), [])
+}
+
+function allLocalFeedback(): FeedbackItem[] {
+  const items: FeedbackItem[] = []
+  try {
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index)
+      if (!key?.startsWith('studdi:feedback:')) continue
+      const raw = window.localStorage.getItem(key)
+      if (raw) items.push(...(JSON.parse(raw) as FeedbackItem[]))
+    }
+  } catch {
+    /* no-op */
+  }
+  return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+function mapFeedback(row: DbRow): FeedbackItem {
+  return {
+    id: row.id as string,
+    userId: row.user_id ?? '',
+    userName: row.user_name ?? '',
+    userEmail: row.user_email ?? '',
+    type: row.type ?? 'feedback',
+    subject: row.subject ?? '',
+    message: row.message ?? '',
+    rating: row.rating ?? null,
+    programId: (row.program_id as ProgramId | null) ?? null,
+    status: row.status ?? 'open',
+    createdAt: row.created_at ?? '',
+  }
+}
+
+function feedbackRow(item: FeedbackItem) {
+  return {
+    id: item.id,
+    user_id: item.userId,
+    user_name: item.userName,
+    user_email: item.userEmail,
+    type: item.type,
+    subject: item.subject,
+    message: item.message,
+    rating: item.rating,
+    program_id: item.programId,
+    status: item.status,
+    created_at: item.createdAt,
+  }
+}
+
+export async function getFeedback(userId: string, isAdmin: boolean): Promise<FeedbackItem[]> {
+  if (!supabase) return isAdmin ? allLocalFeedback() : localFeedback(userId)
+  try {
+    let query = supabase.from('feedback').select('*')
+    if (!isAdmin) query = query.eq('user_id', userId)
+    const { data, error } = await query.order('created_at', { ascending: false })
+    if (error || !data) return isAdmin ? allLocalFeedback() : localFeedback(userId)
+    return data.map(mapFeedback)
+  } catch {
+    return isAdmin ? allLocalFeedback() : localFeedback(userId)
+  }
+}
+
+export async function submitFeedback(item: FeedbackItem): Promise<void> {
+  writeLocal(feedbackKey(item.userId), [item, ...localFeedback(item.userId)].slice(0, 200))
+  if (!supabase) return
+  try {
+    await supabase.from('feedback').insert(feedbackRow(item))
+  } catch {
+    /* Local copy is already saved. */
+  }
+}
+
+export async function updateFeedbackStatus(
+  id: string,
+  status: FeedbackStatus,
+  userId: string,
+  isAdmin: boolean,
+): Promise<void> {
+  const updateLocal = (items: FeedbackItem[]) =>
+    items.map((item) => (item.id === id ? { ...item, status } : item))
+  writeLocal(feedbackKey(userId), updateLocal(localFeedback(userId)))
+  if (isAdmin) {
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index)
+      if (!key?.startsWith('studdi:feedback:') || key === feedbackKey(userId)) continue
+      const raw = window.localStorage.getItem(key)
+      if (raw) writeLocal(key.slice('studdi:'.length), updateLocal(JSON.parse(raw) as FeedbackItem[]))
+    }
+  }
+  if (!supabase) return
+  try {
+    await supabase.from('feedback').update({ status }).eq('id', id)
   } catch {
     /* no-op */
   }

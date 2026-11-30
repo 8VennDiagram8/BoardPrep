@@ -18,9 +18,12 @@ import {
   getAttempts,
   getCatalog,
   getExamDates,
+  getFeedback,
   getTodos,
   saveAttempt,
   saveTodo,
+  submitFeedback,
+  updateFeedbackStatus,
   type ExamDateInput,
 } from '../lib/api'
 import { readLocal, removeLocal, writeLocal } from '../lib/local'
@@ -29,6 +32,9 @@ import type {
   Attempt,
   Catalog,
   ExamDate,
+  FeedbackItem,
+  FeedbackStatus,
+  FeedbackType,
   Flashcard,
   Program,
   ProgramId,
@@ -84,6 +90,7 @@ interface AppContextValue {
   loadingAttempts: boolean
   examDates: ExamDate[]
   todos: StudyTask[]
+  feedback: FeedbackItem[]
   settings: StudySettings
   updateSettings: (patch: Partial<StudySettings>) => void
   recordAttempt: (attempt: Attempt) => Promise<void>
@@ -93,6 +100,14 @@ interface AppContextValue {
   addTodo: (input: Pick<StudyTask, 'title' | 'notes' | 'date' | 'time' | 'programId'>) => Promise<StudyTask>
   toggleTodo: (id: string) => Promise<void>
   removeTodo: (id: string) => Promise<void>
+  sendFeedback: (input: {
+    type: FeedbackType
+    subject: string
+    message: string
+    rating: number | null
+    programId: ProgramId | null
+  }) => Promise<FeedbackItem>
+  setFeedbackStatus: (id: string, status: FeedbackStatus) => Promise<void>
   addQuestions: (questions: Question[]) => Promise<void>
   addFlashcards: (cards: Flashcard[]) => Promise<void>
   refreshCatalog: () => Promise<void>
@@ -114,11 +129,13 @@ const AppContext = createContext<AppContextValue | null>(null)
 export function AppProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const userId = user?.id ?? 'anonymous'
+  const isAdmin = Boolean(user?.isAdmin) || user?.email?.toLowerCase() === 'venjrd@gmail.com'
   const [catalog, setCatalog] = useState<Catalog>(seedCatalog)
   const [attempts, setAttempts] = useState<Attempt[]>([])
   const [loadingAttempts, setLoadingAttempts] = useState(false)
   const [examDates, setExamDates] = useState<ExamDate[]>([])
   const [todos, setTodos] = useState<StudyTask[]>([])
+  const [feedback, setFeedback] = useState<FeedbackItem[]>([])
   const [settings, setSettings] = useState<StudySettings>(() => loadSettings(userId))
   const [settingsOwner, setSettingsOwner] = useState<string | null>(null)
 
@@ -130,7 +147,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false
     }
-  }, [userId])
+  }, [userId, isAdmin])
 
   // Preferences are stored per account, not shared across the browser.
   useEffect(() => {
@@ -169,6 +186,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
     void getTodos(userId).then((items) => {
       if (active) setTodos(items)
+    })
+    void getFeedback(userId, isAdmin).then((items) => {
+      if (active) setFeedback(items)
     })
     return () => {
       active = false
@@ -263,6 +283,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [userId],
   )
 
+  const sendFeedback = useCallback(
+    async (input: {
+      type: FeedbackType
+      subject: string
+      message: string
+      rating: number | null
+      programId: ProgramId | null
+    }) => {
+      const item: FeedbackItem = {
+        ...input,
+        id: `feedback-${userId}-${Date.now()}`,
+        userId,
+        userName: user?.name ?? 'Engineer',
+        userEmail: user?.email ?? '',
+        status: 'open',
+        createdAt: new Date().toISOString(),
+      }
+      await submitFeedback(item)
+      setFeedback((current) => [item, ...current])
+      return item
+    },
+    [userId, user?.name, user?.email],
+  )
+
+  const setFeedbackStatus = useCallback(
+    async (id: string, status: FeedbackStatus) => {
+      await updateFeedbackStatus(id, status, userId, isAdmin)
+      setFeedback((current) => current.map((item) => (item.id === id ? { ...item, status } : item)))
+    },
+    [userId, isAdmin],
+  )
+
   const refreshCatalog = useCallback(async () => {
     setCatalog(await getCatalog(userId))
   }, [userId])
@@ -282,8 +334,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<AppContextValue>(() => {
-    const isAdmin =
-      Boolean(user?.isAdmin) || user?.email?.toLowerCase() === 'venjrd@gmail.com'
     const assignedProgram = user?.programId ?? null
     const isProgramAvailable = (id: ProgramId | string | undefined) =>
       isAdmin || !assignedProgram || id === assignedProgram
@@ -368,6 +418,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       loadingAttempts,
       examDates,
       todos,
+      feedback,
       settings,
       updateSettings,
       recordAttempt,
@@ -377,6 +428,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addTodo: createTodo,
       toggleTodo,
       removeTodo,
+      sendFeedback,
+      setFeedbackStatus,
       addQuestions: addGeneratedQuestions,
       addFlashcards: addGeneratedFlashcards,
       refreshCatalog,
@@ -397,10 +450,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     user?.programId,
     user?.isAdmin,
     user?.email,
+    isAdmin,
     attempts,
     loadingAttempts,
     examDates,
     todos,
+    feedback,
     settings,
     updateSettings,
     recordAttempt,
@@ -410,6 +465,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     createTodo,
     toggleTodo,
     removeTodo,
+    sendFeedback,
+    setFeedbackStatus,
     addGeneratedQuestions,
     addGeneratedFlashcards,
     refreshCatalog,
