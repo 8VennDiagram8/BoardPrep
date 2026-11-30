@@ -73,6 +73,7 @@ Every signed-in account has its own data. localStorage keys are suffixed with th
 Signup verification emails are sent through [Brevo](https://www.brevo.com) from Studdi's own serverless route:
 
 1. Create a Brevo API key and **register the sender address** in Brevo (Settings → Senders & Domains → Add a sender). No custom domain is needed — `studdi.official@gmail.com` works if it's registered in your Brevo account. `BREVO_FROM_EMAIL` accepts `name@example.com` or `Studdi <name@example.com>`; `BREVO_FROM_NAME` sets the display name (default: `Studdi`).
+   - If Brevo reports an *unrecognised IP address*, disable IP restrictions in **Brevo → Security → Authorised IPs**. Vercel serverless functions use changing outbound IPs, so a fixed whitelist usually won't work.
 2. Supabase → **Authentication → URL Configuration** has exactly two fields — set both:
    - **Site URL**: your app origin (`http://localhost:5173` locally, `https://<your-vercel-domain>` in production)
    - **Redirect URLs**: add `http://localhost:5173/auth/callback` and `https://<your-vercel-domain>/auth/callback`

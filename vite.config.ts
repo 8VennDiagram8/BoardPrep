@@ -82,7 +82,13 @@ function geminiApiPlugin() {
           )
           send(res, 200, { ok: true })
         } catch (error) {
-          send(res, 400, { error: error instanceof Error ? error.message : 'Could not send the email' })
+          const message = error instanceof Error ? error.message : 'Could not send the email'
+          if (/unrecogni[sz]ed ip|authorised_ips|authorized_ips|not authori[sz]ed|ip address/i.test(message)) {
+            return send(res, 403, {
+              error: 'Brevo is blocking this IP. Turn off IP restrictions in Brevo (Security → Authorised IPs) or add your IP.',
+            })
+          }
+          send(res, 400, { error: message })
         }
       })
 

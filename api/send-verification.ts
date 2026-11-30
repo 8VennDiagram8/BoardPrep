@@ -86,6 +86,11 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
     return res.status(200).json({ ok: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not send the verification email.'
+    if (/unrecogni[sz]ed ip|authorised_ips|authorized_ips|not authori[sz]ed|ip address/i.test(message)) {
+      return res.status(403).json({
+        error: 'Brevo is blocking this server because its IP is not whitelisted. Turn off IP restrictions in Brevo (Security → Authorised IPs) or add the outbound IP.',
+      })
+    }
     if (/sender|from field|invalid `?from`?|domain|not verified|unauthorized|api key/i.test(message)) {
       return res.status(500).json({
         error: 'Email delivery failed. Check BREVO_API_KEY and BREVO_FROM_EMAIL (the sender must be registered in Brevo).',
