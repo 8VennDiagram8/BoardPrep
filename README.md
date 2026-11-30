@@ -21,7 +21,7 @@ The catalog is data-driven, so more programs, subjects and topics can be added l
 - Flashcards with flip, shuffle, known/review-again tracking, plus AI-generated and manually typed **concept-only** cards
 - **Question bank tools** — generate questions with AI, extract them from uploaded PDFs, or type them manually — all with answers and solutions
 - Progress analytics: accuracy trend, mastery table, streak and session history
-- Header shows the number of active users (distinct users with a session in the last 7 days)
+- Header shows who is **online now** via Supabase Realtime presence — click the chip to see names, program and admin status
 - Guest (demo) mode plus Supabase email/password authentication
 - **Board exam countdown** — add your exam date/time in Settings and see a live countdown on the dashboard and in the header
 - Light/dark themes, responsive layout, JSON progress export

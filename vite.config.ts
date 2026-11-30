@@ -9,7 +9,6 @@ import {
   solveQuestion,
   type GenerateQuestionsInput,
 } from './server/gemini.ts'
-import { getActiveUsers } from './server/active-users.ts'
 import { resolveSender } from './server/brevo.ts'
 import { sendSignupVerification } from './server/signup.ts'
 import type { ProgramId } from './src/lib/types.ts'
@@ -44,18 +43,6 @@ function geminiApiPlugin() {
   return {
     name: 'boardprep-gemini-api',
     configureServer(server: any) {
-      server.middlewares.use('/api/active-users', async (_req: any, res: any) => {
-        const url = process.env.SUPABASE_URL
-        const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-        if (!url || !key) return send(res, 200, { count: 1 })
-        try {
-          const count = await getActiveUsers(url, key)
-          send(res, 200, { count })
-        } catch {
-          send(res, 200, { count: 1 })
-        }
-      })
-
       server.middlewares.use('/api/send-verification', async (req: any, res: any) => {
         if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' })
         try {
