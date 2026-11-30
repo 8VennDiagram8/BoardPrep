@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { sendEmail, verificationEmail } from './resend.ts'
+import { sendEmail, verificationEmail, type EmailSender } from './brevo.ts'
 
 export interface SignupInput {
   email: string
@@ -11,11 +11,11 @@ export interface SignupInput {
 export interface SignupEnv {
   supabaseUrl: string
   serviceRoleKey: string
-  resendApiKey: string
-  fromEmail: string
+  brevoApiKey: string
+  sender: EmailSender
 }
 
-/** Creates the user in Supabase and emails a verification link through Resend. */
+/** Creates the user in Supabase and emails a verification link through Brevo. */
 export async function sendSignupVerification(input: SignupInput, env: SignupEnv): Promise<void> {
   const admin = createClient(env.supabaseUrl, env.serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -38,11 +38,12 @@ export async function sendSignupVerification(input: SignupInput, env: SignupEnv)
     await sendEmail(
       {
         to: input.email,
+        toName: input.name,
         subject: 'Verify your Studdi account',
         html: verificationEmail(input.name, link),
       },
-      env.resendApiKey,
-      env.fromEmail,
+      env.brevoApiKey,
+      env.sender,
     )
   } catch (cause) {
     // Don't leave an unverified orphan account if delivery fails.

@@ -53,25 +53,28 @@ The app falls back to the bundled catalog if Supabase is unreachable, so it stil
 
 Every signed-in account has its own data. localStorage keys are suffixed with the account id (`studdi:settings:<id>`, `studdi:attempts:<id>`, `studdi:known:<id>`, `studdi:custom-questions:<id>`, `studdi:custom-flashcards:<id>`, `studdi:exam-dates:<id>`), and guests get their own generated guest id. In Supabase, `attempts` and user-added `questions` have a `user_id` and RLS policies that expose only the owner's rows. The bundled seed catalog is shared and read-only. Switching accounts on the same browser therefore never mixes progress, preferences, flashcard marks or generated questions.
 
-## Email verification with Resend
+## Email verification with Brevo
 
-Signup verification emails are sent through [Resend](https://resend.com) from Studdi's own serverless route:
+Signup verification emails are sent through [Brevo](https://www.brevo.com) from Studdi's own serverless route:
 
-1. Create a Resend API key and **verify a sending domain** (or use `onboarding@resend.dev` for testing — Resend then only allows sending to the email that owns the account). `RESEND_FROM_EMAIL` must be exactly `name@example.com` or `Name <name@example.com>` — no quotes, no placeholder domain.
+1. Create a Brevo API key and **verify a sender domain** in Brevo (Settings → Senders & Domains). `BREVO_FROM_EMAIL` must be an address on that verified domain, written as `name@example.com` or `Studdi <name@example.com>`. `BREVO_FROM_NAME` sets the display name (default: `Studdi`).
 2. Supabase → **Authentication → URL Configuration** has exactly two fields — set both:
    - **Site URL**: your app origin (`http://localhost:5173` locally, `https://<your-vercel-domain>` in production)
    - **Redirect URLs**: add `http://localhost:5173/auth/callback` and `https://<your-vercel-domain>/auth/callback`
-3. Leave **Authentication → Providers → Email → Confirm email** as-is (on is fine). Our server uses the Supabase **admin** `generateLink` endpoint, which creates the user and a one-time link but does **not** send Supabase's own email — so there is no duplicate. The Resend link calls `verifyOtp`, which confirms the email.
+3. Leave **Authentication → Providers → Email → Confirm email** as-is (on is fine). Our server uses the Supabase **admin** `generateLink` endpoint, which creates the user and a one-time link but does **not** send Supabase's own email — so there is no duplicate. The Brevo email link calls `verifyOtp`, which confirms the email.
 4. Add these **server-only** variables to `.env.local` and Vercel:
 
 ```env
-RESEND_API_KEY=re_your_resend_api_key
-RESEND_FROM_EMAIL=Studdi <no-reply@your-verified-domain.com>
+BREVO_API_KEY=your_brevo_api_key
+BREVO_FROM_EMAIL=no-reply@your-verified-domain.com
+BREVO_FROM_NAME=Studdi
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 ```
 
-`SUPABASE_SERVICE_ROLE_KEY` is used only on the server to create a one-time signup link. The user clicks the link in the Resend email, lands on `/auth/callback`, and the app completes verification with Supabase before opening the dashboard.
+`SUPABASE_SERVICE_ROLE_KEY` is used only on the server to create a one-time signup link. The user clicks the link in the Brevo email, lands on `/auth/callback`, and the app completes verification with Supabase before opening the dashboard.
+
+> If you previously used Resend, delete `RESEND_API_KEY` / `RESEND_FROM_EMAIL` and add the Brevo variables above, then redeploy.
 
 > Never expose the service role key in a `VITE_` variable or browser code.
 

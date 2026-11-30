@@ -1,21 +1,30 @@
-/** Minimal Resend REST client used by the Vercel function and dev middleware. */
+/** Minimal Brevo REST client used by the Vercel function and dev middleware. */
 
-/** Normalises `RESEND_FROM_EMAIL` and rejects values Resend would refuse. */
-export function resolveFromEmail(value?: string | null): string {
+export interface EmailSender {
+  name: string
+  email: string
+}
+
+/** Parses `BREVO_FROM_EMAIL` into the name/email pair Brevo expects. */
+export function resolveSender(value?: string | null, fallbackName = 'Studdi'): EmailSender {
   const trimmed = value?.trim().replace(/^["']|["']$/g, '') ?? ''
-  if (!trimmed) return 'Studdi <onboarding@resend.dev>'
+  if (!trimmed) return { name: fallbackName, email: 'onboarding@brevo.com' }
 
-  const email = (/<([^<>]+)>/.exec(trimmed)?.[1] ?? trimmed).trim()
+  const match = /^\s*([^<>]*?)\s*<([^<>]+)>\s*$/.exec(trimmed)
+  const email = (match ? match[2] : trimmed).trim()
+  const name = (match?.[1]?.trim() || fallbackName)
+
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error(
-      `RESEND_FROM_EMAIL must look like "name@example.com" or "Studdi <name@example.com>". Received: "${trimmed.slice(0, 80)}"`,
+      `BREVO_FROM_EMAIL must look like "name@example.com" or "Studdi <name@example.com>". Received: "${trimmed.slice(0, 80)}"`,
     )
   }
-  return trimmed
+  return { name, email }
 }
 
 export interface EmailMessage {
   to: string
+  toName?: string
   subject: string
   html: string
 }
@@ -23,26 +32,26 @@ export interface EmailMessage {
 export async function sendEmail(
   message: EmailMessage,
   apiKey: string,
-  from: string,
+  sender: EmailSender,
 ): Promise<void> {
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
+      'api-key': apiKey,
     },
     body: JSON.stringify({
-      from,
-      to: [message.to],
+      sender,
+      to: [{ email: message.to, name: message.toName || message.to }],
       subject: message.subject,
-      html: message.html,
+      htmlContent: message.html,
     }),
     signal: AbortSignal.timeout(30_000),
   })
 
   const data = (await response.json().catch(() => ({}))) as { message?: string }
   if (!response.ok) {
-    throw new Error(data.message ?? `Resend returned HTTP ${response.status}.`)
+    throw new Error(data.message ?? `Brevo returned HTTP ${response.status}.`)
   }
 }
 

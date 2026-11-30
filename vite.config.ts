@@ -9,7 +9,7 @@ import {
   solveQuestion,
   type GenerateQuestionsInput,
 } from './server/gemini.ts'
-import { resolveFromEmail } from './server/resend.ts'
+import { resolveSender } from './server/brevo.ts'
 import { sendSignupVerification } from './server/signup.ts'
 import type { ProgramId } from './src/lib/types.ts'
 
@@ -54,8 +54,8 @@ function geminiApiPlugin() {
           }
           const supabaseUrl = process.env.SUPABASE_URL
           const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-          const resendApiKey = process.env.RESEND_API_KEY
-          if (!supabaseUrl || !serviceRoleKey || !resendApiKey) {
+          const brevoApiKey = process.env.BREVO_API_KEY
+          if (!supabaseUrl || !serviceRoleKey || !brevoApiKey) {
             return send(res, 500, { error: 'Email verification is not configured on the server.' })
           }
           if (!body.email || !body.password || !body.redirectTo) {
@@ -71,8 +71,11 @@ function geminiApiPlugin() {
             {
               supabaseUrl,
               serviceRoleKey,
-              resendApiKey,
-              fromEmail: resolveFromEmail(process.env.RESEND_FROM_EMAIL),
+              brevoApiKey,
+              sender: resolveSender(
+                process.env.BREVO_FROM_EMAIL,
+                process.env.BREVO_FROM_NAME ?? 'Studdi',
+              ),
             },
           )
           send(res, 200, { ok: true })
@@ -211,8 +214,9 @@ export default defineConfig(({ mode }) => {
     'GEMINI_API_KEY',
     'SUPABASE_URL',
     'SUPABASE_SERVICE_ROLE_KEY',
-    'RESEND_API_KEY',
-    'RESEND_FROM_EMAIL',
+    'BREVO_API_KEY',
+    'BREVO_FROM_EMAIL',
+    'BREVO_FROM_NAME',
   ]) {
     if (!process.env[key] && env[key]) process.env[key] = env[key]
   }

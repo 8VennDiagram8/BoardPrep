@@ -1,4 +1,4 @@
-import { resolveFromEmail } from '../server/resend.ts'
+import { resolveSender } from '../server/brevo.ts'
 import { sendSignupVerification, type SignupInput } from '../server/signup.ts'
 
 interface RequestLike {
@@ -29,18 +29,19 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
   const env = {
     supabaseUrl: process.env.SUPABASE_URL,
     serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-    resendApiKey: process.env.RESEND_API_KEY,
-    fromEmail: process.env.RESEND_FROM_EMAIL ?? 'Studdi <onboarding@resend.dev>',
+    brevoApiKey: process.env.BREVO_API_KEY,
+    fromEmail: process.env.BREVO_FROM_EMAIL,
+    fromName: process.env.BREVO_FROM_NAME ?? 'Studdi',
   }
-  if (!env.supabaseUrl || !env.serviceRoleKey || !env.resendApiKey) {
+  if (!env.supabaseUrl || !env.serviceRoleKey || !env.brevoApiKey) {
     return res.status(500).json({
       error: 'Email verification is not configured on the server. Contact the administrator.',
     })
   }
 
-  let fromEmail: string
+  let sender
   try {
-    fromEmail = resolveFromEmail(env.fromEmail)
+    sender = resolveSender(env.fromEmail, env.fromName)
   } catch (cause) {
     return res.status(500).json({ error: cause instanceof Error ? cause.message : 'Invalid sender email.' })
   }
@@ -48,8 +49,8 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
   const config = {
     supabaseUrl: env.supabaseUrl,
     serviceRoleKey: env.serviceRoleKey,
-    resendApiKey: env.resendApiKey,
-    fromEmail,
+    brevoApiKey: env.brevoApiKey,
+    sender,
   }
 
   const body = req.body ?? {}
@@ -75,9 +76,9 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
     return res.status(200).json({ ok: true })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not send the verification email.'
-    if (/from field|invalid `?from`?|verify (your )?domain/i.test(message)) {
+    if (/sender|from field|invalid `?from`?|domain|not verified|unauthorized|api key/i.test(message)) {
       return res.status(500).json({
-        error: 'RESEND_FROM_EMAIL is invalid or its domain is not verified in Resend.',
+        error: 'Email delivery failed. Check BREVO_API_KEY and BREVO_FROM_EMAIL (the sender must be verified in Brevo).',
       })
     }
     const status = /already registered|already exists|duplicate/i.test(message) ? 409 : 502
