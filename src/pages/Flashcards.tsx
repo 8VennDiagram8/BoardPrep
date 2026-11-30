@@ -603,6 +603,7 @@ type Tab = 'study' | 'generate' | 'manual'
 export function Flashcards() {
   const { isGuest } = useApp()
   const [tab, setTab] = useState<Tab>('study')
+  const [tabKey, setTabKey] = useState(0)
   const tabs: Array<{ id: Tab; label: string; icon: typeof Sparkles }> = [
     { id: 'study', label: 'Study deck', icon: RotateCcw },
     { id: 'generate', label: 'Generate', icon: WandSparkles },
@@ -632,16 +633,19 @@ export function Flashcards() {
           <button
             key={id}
             type="button"
-            onClick={() => setTab(id)}
+            onClick={() => {
+              setTab(id)
+              setTabKey((value) => value + 1)
+            }}
             className={cn('btn !text-xs', tab === id ? 'btn-primary' : 'btn-secondary')}
           >
             <Icon size={15} /> {label}
           </button>
         ))}
       </div>
-      {tab === 'study' && <StudyPanel />}
-      {tab === 'generate' && <GeneratePanel />}
-      {tab === 'manual' && <ManualPanel />}
+      {tab === 'study' && <StudyPanel key={`study-${tabKey}`} />}
+      {tab === 'generate' && <GeneratePanel key={`generate-${tabKey}`} />}
+      {tab === 'manual' && <ManualPanel key={`manual-${tabKey}`} />}
     </div>
   )
 }

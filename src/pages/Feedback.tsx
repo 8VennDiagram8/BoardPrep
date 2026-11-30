@@ -29,6 +29,7 @@ const STATUS_TONES: Record<FeedbackStatus, 'warning' | 'brand' | 'success'> = {
 export function Feedback() {
   const { feedback, sendFeedback, setFeedbackStatus, availablePrograms, feedbackAdmin, catalog } = useApp()
   const [tab, setTab] = useState<'send' | 'inbox'>('send')
+  const [tabKey, setTabKey] = useState(0)
   const [type, setType] = useState<FeedbackType>('feedback')
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
@@ -74,7 +75,10 @@ export function Feedback() {
       <div className="mb-6 flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => setTab('send')}
+          onClick={() => {
+            setTab('send')
+            setTabKey((value) => value + 1)
+          }}
           className={cn('btn !text-xs', tab === 'send' ? 'btn-primary' : 'btn-secondary')}
         >
           <Send size={15} /> Send feedback
@@ -82,7 +86,10 @@ export function Feedback() {
         {feedbackAdmin && (
           <button
             type="button"
-            onClick={() => setTab('inbox')}
+            onClick={() => {
+              setTab('inbox')
+              setTabKey((value) => value + 1)
+            }}
             className={cn('btn !text-xs', tab === 'inbox' ? 'btn-primary' : 'btn-secondary')}
           >
             <MessageSquare size={15} /> Admin inbox ({feedback.length})
@@ -91,7 +98,7 @@ export function Feedback() {
       </div>
 
       {tab === 'send' ? (
-        <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+        <div key={`send-${tabKey}`} className="grid gap-6 lg:grid-cols-[340px_1fr]">
           <section className="card h-fit p-5">
             <h2 className="heading mb-4 text-base">What is this about?</h2>
             <div className="space-y-2">
@@ -200,7 +207,7 @@ export function Feedback() {
           </section>
         </div>
       ) : (
-        <section className="card p-5">
+        <section key={`inbox-${tabKey}`} className="card p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="heading text-base">All messages</h2>
             <select

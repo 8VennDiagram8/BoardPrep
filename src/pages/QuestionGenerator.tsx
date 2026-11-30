@@ -878,6 +878,7 @@ function ManualPanel() {
 export function QuestionGenerator() {
   const { isGuest } = useApp()
   const [tab, setTab] = useState<Tab>('generate')
+  const [tabKey, setTabKey] = useState(0)
   const tabs: Array<{ id: Tab; label: string; icon: typeof WandSparkles }> = [
     { id: 'generate', label: 'Generate', icon: WandSparkles },
     { id: 'pdf', label: 'Import PDF', icon: FileUp },
@@ -907,16 +908,19 @@ export function QuestionGenerator() {
           <button
             key={id}
             type="button"
-            onClick={() => setTab(id)}
+            onClick={() => {
+              setTab(id)
+              setTabKey((value) => value + 1)
+            }}
             className={cn('btn !text-xs', tab === id ? 'btn-primary' : 'btn-secondary')}
           >
             <Icon size={15} /> {label}
           </button>
         ))}
       </div>
-      {tab === 'generate' && <GeneratePanel />}
-      {tab === 'pdf' && <PdfImportPanel />}
-      {tab === 'manual' && <ManualPanel />}
+      {tab === 'generate' && <GeneratePanel key={`generate-${tabKey}`} />}
+      {tab === 'pdf' && <PdfImportPanel key={`pdf-${tabKey}`} />}
+      {tab === 'manual' && <ManualPanel key={`manual-${tabKey}`} />}
     </div>
   )
 }
