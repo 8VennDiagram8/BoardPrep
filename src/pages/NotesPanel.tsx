@@ -1,4 +1,4 @@
-﻿import {
+import {
   AlertCircle,
   ArrowLeft,
   Check,
@@ -266,7 +266,7 @@ export function NotesPanel() {
                 <span className="min-w-0">
                   <span className="block text-sm font-bold">{subject.name}</span>
                   <span className="mt-0.5 block text-xs text-muted">
-                    {catalog.topics.filter((item) => item.subjectId === subject.id).length} topics Â· {subjectNoteCount(subject.id)} notes
+                    {catalog.topics.filter((item) => item.subjectId === subject.id).length} topics · {subjectNoteCount(subject.id)} notes
                   </span>
                 </span>
               </button>
@@ -300,7 +300,7 @@ export function NotesPanel() {
           <div className="mb-5 flex flex-wrap items-center gap-2">
             <button type="button" className="btn btn-primary !text-xs" onClick={() => void fetchConcepts()} disabled={busy || bankQuestions.length === 0}>
               {busy ? <LoaderCircle size={14} className="animate-spin" /> : <WandSparkles size={14} />}
-              {busy ? 'Fetching conceptsâ€¦' : 'Fetch concepts from bank'}
+              {busy ? 'Fetching concepts…' : 'Fetch concepts from bank'}
             </button>
             <button type="button" className="btn btn-secondary !text-xs" onClick={startBlank}>
               <Plus size={14} /> New note
@@ -309,7 +309,7 @@ export function NotesPanel() {
           </div>
 
           {categoryNotes.length === 0 ? (
-            <EmptyState icon="ðŸ“" title="No notes in this topic" description="Fetch concepts from the question bank or create a blank note." />
+            <EmptyState icon="📝" title="No notes in this topic" description="Fetch concepts from the question bank or create a blank note." />
           ) : (
             <div className="space-y-4">
               {categoryNotes.map((note) => (
@@ -344,7 +344,7 @@ export function NotesPanel() {
                         {note.blocks.filter((block) => block.type === 'text').map((block) => (
                           <p key={block.id} className="text-sm leading-relaxed text-ink/90">
                             {block.content}
-                            {block.caption && <span className="ml-2 text-xs text-muted">â€” {block.caption}</span>}
+                            {block.caption && <span className="ml-2 text-xs text-muted">— {block.caption}</span>}
                           </p>
                         ))}
                       </div>
