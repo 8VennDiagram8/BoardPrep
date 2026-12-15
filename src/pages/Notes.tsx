@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { EmptyState, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
-import { NotesPanel } from './QuestionBankExtras'
+import { NotesPanel } from './NotesPanel'
 
 export function Notes() {
   const { isGuest } = useApp()

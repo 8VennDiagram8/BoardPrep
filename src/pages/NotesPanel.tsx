@@ -1,0 +1,518 @@
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  FileImage,
+  Folder,
+  FolderOpen,
+  LoaderCircle,
+  Plus,
+  Sigma,
+  Sparkles,
+  Trash2,
+  Type,
+  WandSparkles,
+} from 'lucide-react'
+import { useState, type ChangeEvent } from 'react'
+import { Badge, EmptyState } from '../components/ui'
+import { useApp } from '../context/AppContext'
+import { useAuth } from '../context/AuthContext'
+import { requestGeneratedNote } from '../lib/gemini'
+import { createId } from '../lib/local'
+import type { NoteBlock, NoteBlockType, ProgramId, StudyNote } from '../lib/types'
+import { cn } from '../lib/utils'
+
+type Level =
+  | { kind: 'subjects' }
+  | { kind: 'topics'; subjectId: string }
+  | { kind: 'notes'; subjectId: string; topicId: string }
+
+function newBlock(type: NoteBlockType): NoteBlock {
+  return { id: `block-${createId()}`, type, content: '', caption: '' }
+}
+
+export function NotesPanel() {
+  const { catalog, notes, storeNote, removeNote, availablePrograms } = useApp()
+  const { user } = useAuth()
+  const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
+  const [level, setLevel] = useState<Level>({ kind: 'subjects' })
+  const [draft, setDraft] = useState<StudyNote | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const subjects = catalog.subjects.filter((item) => item.programId === programId)
+  const activeSubjectId = level.kind === 'subjects' ? '' : level.subjectId
+  const activeTopicId = level.kind === 'notes' ? level.topicId : ''
+  const topics = catalog.topics.filter((item) => item.subjectId === activeSubjectId)
+  const categoryNotes = notes.filter((item) =>
+    item.programId === programId &&
+    item.subjectId === activeSubjectId &&
+    item.topicId === activeTopicId,
+  )
+  const bankQuestions = catalog.questions.filter((item) =>
+    item.programId === programId &&
+    item.subjectId === activeSubjectId &&
+    item.topicId === activeTopicId,
+  )
+
+  function changeProgram(next: ProgramId) {
+    setProgramId(next)
+    setLevel({ kind: 'subjects' })
+    setDraft(null)
+  }
+
+  function subjectNoteCount(subjectId: string) {
+    return notes.filter((item) => item.programId === programId && item.subjectId === subjectId).length
+  }
+
+  function topicNoteCount(topicId: string) {
+    return notes.filter((item) =>
+      item.programId === programId && item.subjectId === activeSubjectId && item.topicId === topicId,
+    ).length
+  }
+
+  async function fetchConcepts() {
+    setError(null)
+    if (bankQuestions.length === 0) {
+      setError('No questions in this topic to build notes from.')
+      return
+    }
+    setBusy(true)
+    try {
+      const generated = await requestGeneratedNote({
+        programName: catalog.programs.find((item) => item.id === programId)?.name ?? programId,
+        subjectName: catalog.subjects.find((item) => item.id === activeSubjectId)?.name ?? 'Subject',
+        topicName: catalog.topics.find((item) => item.id === activeTopicId)?.name ?? 'Topic',
+        questions: bankQuestions.map((item) => ({ prompt: item.prompt, explanation: item.explanation })),
+      })
+      setDraft({
+        id: `note-${createId()}`,
+        userId: user?.id ?? 'anonymous',
+        programId,
+        subjectId: activeSubjectId,
+        topicId: activeTopicId,
+        title: generated.title,
+        blocks: generated.blocks.map((block) => ({ ...block, id: `block-${createId()}` })),
+        verified: false,
+        source: 'generated',
+        createdAt: new Date().toISOString(),
+      })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not fetch concepts.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function startBlank() {
+    setError(null)
+    setDraft({
+      id: `note-${createId()}`,
+      userId: user?.id ?? 'anonymous',
+      programId,
+      subjectId: activeSubjectId,
+      topicId: activeTopicId,
+      title: '',
+      blocks: [newBlock('text')],
+      verified: true,
+      source: 'manual',
+      createdAt: new Date().toISOString(),
+    })
+  }
+
+  function updateDraft(patch: Partial<StudyNote>) {
+    setDraft((current) => (current ? { ...current, ...patch } : current))
+  }
+
+  function updateBlock(id: string, patch: Partial<NoteBlock>) {
+    setDraft((current) => current
+      ? { ...current, blocks: current.blocks.map((block) => block.id === id ? { ...block, ...patch } : block) }
+      : current)
+  }
+
+  function addBlock(type: NoteBlockType) {
+    setDraft((current) => current ? { ...current, blocks: [...current.blocks, newBlock(type)] } : current)
+  }
+
+  function removeBlock(id: string) {
+    setDraft((current) => current
+      ? { ...current, blocks: current.blocks.filter((block) => block.id !== id) }
+      : current)
+  }
+
+  async function uploadImage(blockId: string, event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    if (file.size > 1.5 * 1024 * 1024) {
+      setError('Image is too large. Use an image under 1.5 MB.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => updateBlock(blockId, { content: String(reader.result ?? '') })
+    reader.readAsDataURL(file)
+  }
+
+  async function save() {
+    if (!draft) return
+    if (!draft.title.trim()) { setError('Give the note a title.'); return }
+    if (!draft.verified) { setError('Review and verify the note before saving.'); return }
+    if (draft.blocks.some((block) => !block.content.trim())) {
+      setError('Fill in or remove empty blocks.')
+      return
+    }
+    setError(null)
+    await storeNote({ ...draft, title: draft.title.trim() })
+    setDraft(null)
+  }
+
+  const breadcrumb = (
+    <div className="mb-5 flex flex-wrap items-center gap-2">
+      <select
+        className="input !w-auto !py-1.5 !text-xs"
+        value={programId}
+        onChange={(event) => changeProgram(event.target.value as ProgramId)}
+      >
+        {availablePrograms.map((item) => <option key={item.id} value={item.id}>{item.code}</option>)}
+      </select>
+      {level.kind !== 'subjects' && (
+        <>
+          <span className="text-muted">/</span>
+          <button
+            type="button"
+            className="btn btn-ghost !text-xs"
+            onClick={() => setLevel({ kind: 'subjects' })}
+          >
+            <Folder size={14} /> {catalog.subjects.find((item) => item.id === activeSubjectId)?.name}
+          </button>
+        </>
+      )}
+      {level.kind === 'notes' && (
+        <>
+          <span className="text-muted">/</span>
+          <button
+            type="button"
+            className="btn btn-ghost !text-xs"
+            onClick={() => setLevel({ kind: 'topics', subjectId: activeSubjectId })}
+          >
+            <Folder size={14} /> {catalog.topics.find((item) => item.id === activeTopicId)?.name ?? 'Topic'}
+          </button>
+        </>
+      )}
+      {level.kind !== 'subjects' && (
+        <button
+          type="button"
+          className="btn btn-secondary ml-auto !text-xs"
+          onClick={() => setLevel(level.kind === 'notes'
+            ? { kind: 'topics', subjectId: activeSubjectId }
+            : { kind: 'subjects' })}
+        >
+          <ArrowLeft size={14} /> Back
+        </button>
+      )}
+    </div>
+  )
+
+  if (error) {
+    return (
+      <div>
+        {breadcrumb}
+        <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-500/10 dark:text-rose-300">
+          <AlertCircle size={16} className="mt-0.5 shrink-0" /> {error}
+          <button type="button" className="ml-auto font-bold underline" onClick={() => setError(null)}>Dismiss</button>
+        </div>
+        {draft && <NoteEditor />}
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      {breadcrumb}
+
+      {draft ? (
+        <NoteEditor />
+      ) : level.kind === 'subjects' ? (
+        <div>
+          <h2 className="heading mb-4 text-lg">Subject folders</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {subjects.map((subject) => (
+              <button
+                key={subject.id}
+                type="button"
+                onClick={() => setLevel({ kind: 'topics', subjectId: subject.id })}
+                className="card flex items-center gap-4 p-5 text-left transition hover:-translate-y-0.5 hover:border-brand-300"
+              >
+                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300">
+                  <FolderOpen size={24} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold">{subject.name}</span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    {catalog.topics.filter((item) => item.subjectId === subject.id).length} topics · {subjectNoteCount(subject.id)} notes
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : level.kind === 'topics' ? (
+        <div>
+          <h2 className="heading mb-4 text-lg">Topic folders</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {topics.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setLevel({ kind: 'notes', subjectId: activeSubjectId, topicId: item.id })}
+                className="card flex items-center gap-4 p-5 text-left transition hover:-translate-y-0.5 hover:border-brand-300"
+              >
+                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+                  <Folder size={24} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold">{item.name}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{topicNoteCount(item.id)} notes</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <button type="button" className="btn btn-primary !text-xs" onClick={() => void fetchConcepts()} disabled={busy || bankQuestions.length === 0}>
+              {busy ? <LoaderCircle size={14} className="animate-spin" /> : <WandSparkles size={14} />}
+              {busy ? 'Fetching concepts…' : 'Fetch concepts from bank'}
+            </button>
+            <button type="button" className="btn btn-secondary !text-xs" onClick={startBlank}>
+              <Plus size={14} /> New note
+            </button>
+            <Badge tone="neutral">{bankQuestions.length} source questions</Badge>
+          </div>
+
+          {categoryNotes.length === 0 ? (
+            <EmptyState icon="📝" title="No notes in this topic" description="Fetch concepts from the question bank or create a blank note." />
+          ) : (
+            <div className="space-y-4">
+              {categoryNotes.map((note) => (
+                <article key={note.id} className="card overflow-hidden">
+                  <div className="grid md:grid-cols-[1fr_260px]">
+                    <div className="p-5">
+                      <div className="mb-4 flex flex-wrap items-center gap-2">
+                        <h3 className="heading text-base">{note.title}</h3>
+                        <Badge tone={note.verified ? 'success' : 'warning'}>
+                          {note.verified ? <Check size={11} /> : null} {note.verified ? 'Verified' : 'Unverified'}
+                        </Badge>
+                        <Badge tone="neutral">{note.source}</Badge>
+                        <button
+                          type="button"
+                          className="btn btn-ghost ml-auto size-7 !px-0"
+                          onClick={() => setDraft(note)}
+                          title="Edit note"
+                        >
+                          <Type size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost size-7 !px-0"
+                          onClick={() => void removeNote(note.id)}
+                          title="Delete note"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+
+                      <div className="space-y-2">
+                        {note.blocks.filter((block) => block.type === 'text').map((block) => (
+                          <p key={block.id} className="text-sm leading-relaxed text-ink/90">
+                            {block.content}
+                            {block.caption && <span className="ml-2 text-xs text-muted">— {block.caption}</span>}
+                          </p>
+                        ))}
+                      </div>
+
+                      {note.blocks.some((block) => block.type === 'equation') && (
+                        <div className="mt-4 border-t border-line pt-3">
+                          <p className="mb-2 text-[0.65rem] font-bold uppercase tracking-wider text-muted">Formulas</p>
+                          <div className="space-y-2">
+                            {note.blocks.filter((block) => block.type === 'equation').map((block) => (
+                              <div key={block.id} className="rounded-lg bg-surface-2 p-3 font-mono text-sm tracking-wide">
+                                {block.content}
+                                {block.caption && <p className="mt-1 font-sans text-xs text-muted">{block.caption}</p>}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="border-t border-line bg-surface-2 p-4 md:border-l md:border-t-0">
+                      <p className="mb-2 flex items-center gap-1.5 text-[0.65rem] font-bold uppercase tracking-wider text-muted">
+                        <FileImage size={13} /> Images
+                      </p>
+                      {note.blocks.filter((block) => block.type === 'image').length === 0 ? (
+                        <p className="text-xs text-muted">No images in this note.</p>
+                      ) : (
+                        <div className="space-y-3">
+                          {note.blocks.filter((block) => block.type === 'image').map((block) => (
+                            <div key={block.id}>
+                              {block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content) ? (
+                                <img src={block.content} alt={block.caption || 'Note image'} className="max-h-52 w-full rounded-lg border border-line object-contain" />
+                              ) : (
+                                <p className="rounded-lg border border-line bg-surface p-3 text-xs text-muted">{block.content}</p>
+                              )}
+                              {block.caption && <p className="mt-1 text-[0.7rem] text-muted">{block.caption}</p>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+    </div>
+  )
+
+  function NoteEditor() {
+    if (!draft) return null
+    const textBlocks = draft.blocks.filter((block) => block.type === 'text')
+    const equationBlocks = draft.blocks.filter((block) => block.type === 'equation')
+    const imageBlocks = draft.blocks.filter((block) => block.type === 'image')
+
+    function blockField(block: NoteBlock, type: NoteBlockType) {
+      return (
+        <div key={block.id} className="rounded-lg border border-line bg-surface-2 p-3">
+          <div className="mb-2 flex items-center gap-2">
+            {type === 'equation' ? <Sigma size={14} className="text-brand-500" /> : <Type size={14} className="text-brand-500" />}
+            <span className="text-[0.7rem] font-semibold capitalize">{type}</span>
+            <button type="button" className="btn btn-ghost ml-auto size-6 !px-0" onClick={() => removeBlock(block.id)} title="Remove block">
+              <Trash2 size={12} />
+            </button>
+          </div>
+          <textarea
+            className={cn('input min-h-16 resize-y', type === 'equation' && 'font-mono text-sm')}
+            value={block.content}
+            onChange={(event) => updateBlock(block.id, { content: event.target.value })}
+            placeholder={type === 'equation' ? 'e.g. Vrms = Vp / √2' : 'Concept or explanation…'}
+          />
+          <input
+            className="input mt-2 !py-1 !text-xs"
+            value={block.caption ?? ''}
+            onChange={(event) => updateBlock(block.id, { caption: event.target.value })}
+            placeholder="Caption (optional)"
+          />
+        </div>
+      )
+    }
+
+    return (
+      <section className="card overflow-hidden">
+        <div className="grid md:grid-cols-[1fr_300px]">
+          <div className="p-5">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <Badge tone={draft.source === 'generated' ? 'brand' : 'neutral'}>
+                <Sparkles size={11} /> {draft.source === 'generated' ? 'AI fetched' : 'Manual'}
+              </Badge>
+              {draft.source === 'generated' && (
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={draft.verified}
+                    onChange={(event) => updateDraft({ verified: event.target.checked })}
+                    className="size-4 accent-brand-600"
+                  />
+                  I verified this content
+                </label>
+              )}
+            </div>
+            <input
+              className="input mb-4 !text-base !font-semibold"
+              value={draft.title}
+              onChange={(event) => updateDraft({ title: event.target.value })}
+              placeholder="Note title"
+            />
+
+            <div className="mb-4">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted">Text</p>
+                <button type="button" className="btn btn-ghost !text-xs" onClick={() => addBlock('text')}>
+                  <Plus size={12} /> Add text
+                </button>
+              </div>
+              <div className="space-y-2">
+                {textBlocks.length === 0 ? <p className="text-xs text-muted">No text blocks.</p> : textBlocks.map((block) => blockField(block, 'text'))}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted">Formulas</p>
+                <button type="button" className="btn btn-ghost !text-xs" onClick={() => addBlock('equation')}>
+                  <Plus size={12} /> Add formula
+                </button>
+              </div>
+              <div className="space-y-2">
+                {equationBlocks.length === 0 ? <p className="text-xs text-muted">No formula blocks.</p> : equationBlocks.map((block) => blockField(block, 'equation'))}
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center gap-2 border-t border-line pt-4">
+              <button type="button" className="btn btn-secondary" onClick={() => setDraft(null)}>Cancel</button>
+              <button type="button" className="btn btn-primary ml-auto" onClick={() => void save()} disabled={!draft.verified}>
+                <Check size={15} /> Save note
+              </button>
+            </div>
+          </div>
+
+          <div className="border-t border-line bg-surface-2 p-5 md:border-l md:border-t-0">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted">Images</p>
+              <button type="button" className="btn btn-ghost !text-xs" onClick={() => addBlock('image')}>
+                <Plus size={12} /> Add image
+              </button>
+            </div>
+            {imageBlocks.length === 0 ? (
+              <p className="text-xs text-muted">No image blocks. Add one if a diagram helps.</p>
+            ) : (
+              <div className="space-y-3">
+                {imageBlocks.map((block) => (
+                  <div key={block.id} className="rounded-lg border border-line bg-surface p-3">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(event) => void uploadImage(block.id, event)}
+                      className="input !py-1.5 !text-xs"
+                    />
+                    <input
+                      className="input mt-2 !py-1.5 !text-xs"
+                      value={block.content.startsWith('data:') ? '' : block.content}
+                      onChange={(event) => updateBlock(block.id, { content: event.target.value })}
+                      placeholder="Or paste an image URL / description"
+                    />
+                    {(block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content)) && (
+                      <img src={block.content} alt={block.caption || 'Note image'} className="mt-2 max-h-40 w-full rounded-lg object-contain" />
+                    )}
+                    <input
+                      className="input mt-2 !py-1 !text-xs"
+                      value={block.caption ?? ''}
+                      onChange={(event) => updateBlock(block.id, { caption: event.target.value })}
+                      placeholder="Caption (optional)"
+                    />
+                    <button type="button" className="btn btn-ghost mt-2 !text-xs" onClick={() => removeBlock(block.id)}>
+                      <Trash2 size={12} /> Remove image
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    )
+  }
+}
