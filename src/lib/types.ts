@@ -136,6 +136,12 @@ export interface StudyNote {
   topicId: string
   title: string
   blocks: NoteBlock[]
+  /** Optional subtopic label used for organization and filtering. */
+  label: string
+  /** Hex colour corresponding to the label. */
+  labelColor: string
+  /** Drag-order position within a topic. */
+  position: number
   verified: boolean
   source: 'generated' | 'manual'
   createdAt: string

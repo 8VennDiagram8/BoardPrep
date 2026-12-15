@@ -24,6 +24,7 @@ import {
   getTodos,
   saveAttempt,
   saveNote,
+  saveNoteOrder,
   saveTodo,
   submitFeedback,
   updateFeedbackStatus,
@@ -119,6 +120,7 @@ interface AppContextValue {
   setFeedbackStatus: (id: string, status: FeedbackStatus) => Promise<void>
   storeNote: (note: StudyNote) => Promise<void>
   removeNote: (id: string) => Promise<void>
+  reorderNotes: (ids: string[]) => Promise<void>
   addQuestions: (questions: Question[]) => Promise<void>
   addFlashcards: (cards: Flashcard[]) => Promise<void>
   refreshCatalog: () => Promise<void>
@@ -352,6 +354,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [userId],
   )
 
+  const reorderNotes = useCallback(
+    async (ids: string[]) => {
+      await saveNoteOrder(ids, userId)
+      setNotes((current) => {
+        const map = new Map(current.map((item) => [item.id, item]))
+        return ids
+          .map((id, index) => {
+            const note = map.get(id)
+            return note ? { ...note, position: index } : null
+          })
+          .filter((item): item is StudyNote => item !== null)
+      })
+    },
+    [userId],
+  )
+
   const refreshCatalog = useCallback(async () => {
     setCatalog(await getCatalog(userId))
   }, [userId])
@@ -472,6 +490,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setFeedbackStatus,
       storeNote,
       removeNote,
+      reorderNotes,
       addQuestions: addGeneratedQuestions,
       addFlashcards: addGeneratedFlashcards,
       refreshCatalog,
@@ -514,6 +533,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setFeedbackStatus,
     storeNote,
     removeNote,
+    reorderNotes,
     addGeneratedQuestions,
     addGeneratedFlashcards,
     refreshCatalog,

@@ -502,6 +502,9 @@ function mapNote(row: DbRow): StudyNote {
     topicId: row.topic_id ?? '',
     title: row.title ?? '',
     blocks: Array.isArray(row.blocks) ? row.blocks : [],
+    label: row.label ?? '',
+    labelColor: row.label_color ?? '#6366f1',
+    position: Number(row.position ?? 0),
     verified: Boolean(row.verified),
     source: row.source === 'generated' ? 'generated' : 'manual',
     createdAt: row.created_at ?? '',
@@ -517,25 +520,63 @@ function noteRow(note: StudyNote) {
     topic_id: note.topicId,
     title: note.title,
     blocks: note.blocks,
+    label: note.label ?? '',
+    label_color: note.labelColor ?? '#6366f1',
+    position: note.position ?? 0,
     verified: note.verified,
     source: note.source,
     created_at: note.createdAt,
   }
 }
 
+function noteOrderKey(userId: string): string {
+  return `notes-order:${userId}`
+}
+
+export function getLocalNoteOrder(userId: string): string[] {
+  return readLocal<string[]>(noteOrderKey(userId), [])
+}
+
+function sortByOrder(userId: string, notes: StudyNote[]): StudyNote[] {
+  const order = getLocalNoteOrder(userId)
+  return [...notes].sort((a, b) => {
+    const ai = order.indexOf(a.id)
+    const bi = order.indexOf(b.id)
+    if (ai !== -1 || bi !== -1) {
+      if (ai === -1) return 1
+      if (bi === -1) return -1
+      return ai - bi
+    }
+    return a.position - b.position || b.createdAt.localeCompare(a.createdAt)
+  })
+}
+
 export async function getNotes(userId: string): Promise<StudyNote[]> {
-  const local = localNotes(userId)
+  const local = sortByOrder(userId, localNotes(userId))
   if (!supabase) return local
   try {
     const { data, error } = await supabase
       .from('notes')
       .select('*')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false })
+      .order('position', { ascending: true })
     if (error || !data) return local
-    return data.map(mapNote)
+    return sortByOrder(userId, data.map(mapNote))
   } catch {
     return local
+  }
+}
+
+export async function saveNoteOrder(order: string[], userId: string): Promise<void> {
+  writeLocal(noteOrderKey(userId), order)
+  const client = supabase
+  if (!client) return
+  try {
+    await Promise.all(order.map((id, index) =>
+      client.from('notes').update({ position: index }).eq('id', id).eq('user_id', userId),
+    ))
+  } catch {
+    /* Local order is already saved. */
   }
 }
 

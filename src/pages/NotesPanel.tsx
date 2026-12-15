@@ -31,12 +31,23 @@ function newBlock(type: NoteBlockType): NoteBlock {
   return { id: `block-${createId()}`, type, content: '', caption: '' }
 }
 
+const LABEL_COLORS = [
+  '#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#a855f7',
+]
+
+const FORMULA_KEYS = [
+  '²', '³', 'ⁿ', '₀', '₁', '₂', 'ₙ', '√', '×', '÷', '≈', '≠', '≤', '≥', '±',
+  'Ω', 'μ', 'φ', 'Δ', 'Σ', '∫', 'π', 'θ', 'λ', 'ρ', '°', '→', '/', '()', 'ᵏˣ',
+]
+
 export function NotesPanel() {
-  const { catalog, notes, storeNote, removeNote, availablePrograms } = useApp()
+  const { catalog, notes, storeNote, removeNote, reorderNotes, availablePrograms } = useApp()
   const { user } = useAuth()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
   const [level, setLevel] = useState<Level>({ kind: 'subjects' })
   const [draft, setDraft] = useState<StudyNote | null>(null)
+  const [labelFilter, setLabelFilter] = useState('all')
+  const [draggingId, setDraggingId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -44,11 +55,25 @@ export function NotesPanel() {
   const activeSubjectId = level.kind === 'subjects' ? '' : level.subjectId
   const activeTopicId = level.kind === 'notes' ? level.topicId : ''
   const topics = catalog.topics.filter((item) => item.subjectId === activeSubjectId)
-  const categoryNotes = notes.filter((item) =>
+  const topicNotes = notes.filter((item) =>
     item.programId === programId &&
     item.subjectId === activeSubjectId &&
     item.topicId === activeTopicId,
   )
+  const usedLabels = Array.from(new Set(topicNotes.map((item) => item.label).filter(Boolean)))
+  const categoryNotes = labelFilter === 'all'
+    ? topicNotes
+    : topicNotes.filter((item) => item.label === labelFilter)
+
+  async function moveNote(draggedId: string, targetId: string) {
+    if (draggedId === targetId) return
+    const ids = topicNotes.map((item) => item.id)
+    const from = ids.indexOf(draggedId)
+    const to = ids.indexOf(targetId)
+    if (from === -1 || to === -1) return
+    ids.splice(to, 0, ...ids.splice(from, 1))
+    await reorderNotes(ids)
+  }
   const bankQuestions = catalog.questions.filter((item) =>
     item.programId === programId &&
     item.subjectId === activeSubjectId &&
@@ -93,6 +118,9 @@ export function NotesPanel() {
         topicId: activeTopicId,
         title: generated.title,
         blocks: generated.blocks.map((block) => ({ ...block, id: `block-${createId()}` })),
+        label: catalog.topics.find((item) => item.id === activeTopicId)?.name ?? '',
+        labelColor: LABEL_COLORS[0],
+        position: notes.filter((item) => item.topicId === activeTopicId).length,
         verified: false,
         source: 'generated',
         createdAt: new Date().toISOString(),
@@ -114,6 +142,9 @@ export function NotesPanel() {
       topicId: activeTopicId,
       title: '',
       blocks: [newBlock('text')],
+      label: '',
+      labelColor: LABEL_COLORS[0],
+      position: notes.filter((item) => item.topicId === activeTopicId).length,
       verified: true,
       source: 'manual',
       createdAt: new Date().toISOString(),
@@ -281,7 +312,10 @@ export function NotesPanel() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setLevel({ kind: 'notes', subjectId: activeSubjectId, topicId: item.id })}
+                onClick={() => {
+                  setLevel({ kind: 'notes', subjectId: activeSubjectId, topicId: item.id })
+                  setLabelFilter('all')
+                }}
                 className="card flex items-center gap-4 p-5 text-left transition hover:-translate-y-0.5 hover:border-brand-300"
               >
                 <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
@@ -308,16 +342,73 @@ export function NotesPanel() {
             <Badge tone="neutral">{bankQuestions.length} source questions</Badge>
           </div>
 
+          {usedLabels.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <span className="text-[0.7rem] font-semibold text-muted">Filter by label:</span>
+              <button
+                type="button"
+                onClick={() => setLabelFilter('all')}
+                className={cn(
+                  'chip',
+                  labelFilter === 'all' && 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/10',
+                )}
+              >
+                All
+              </button>
+              {usedLabels.map((label) => {
+                const note = topicNotes.find((item) => item.label === label)
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setLabelFilter(label)}
+                    className={cn(
+                      'chip',
+                      labelFilter === label && 'ring-2 ring-brand-500/30',
+                    )}
+                    style={{ borderColor: note?.labelColor, color: note?.labelColor }}
+                  >
+                    <span className="size-2 rounded-full" style={{ backgroundColor: note?.labelColor }} />
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
           {categoryNotes.length === 0 ? (
             <EmptyState icon="📝" title="No notes in this topic" description="Fetch concepts from the question bank or create a blank note." />
           ) : (
-            <div className="space-y-4">
+            <div className="mx-auto max-w-4xl space-y-4">
               {categoryNotes.map((note) => (
-                <article key={note.id} className="card overflow-hidden">
+                <article
+                  key={note.id}
+                  draggable={labelFilter === 'all'}
+                  onDragStart={() => setDraggingId(note.id)}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={() => {
+                    if (draggingId) void moveNote(draggingId, note.id)
+                    setDraggingId(null)
+                  }}
+                  onDragEnd={() => setDraggingId(null)}
+                  className={cn(
+                    'card cursor-grab overflow-hidden transition active:cursor-grabbing',
+                    draggingId === note.id && 'opacity-50 ring-2 ring-brand-400',
+                  )}
+                >
                   <div className="grid md:grid-cols-[1fr_260px]">
                     <div className="p-5">
                       <div className="mb-4 flex flex-wrap items-center gap-2">
                         <h3 className="heading text-base">{note.title}</h3>
+                        {note.label && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.7rem] font-semibold"
+                            style={{ borderColor: note.labelColor, color: note.labelColor }}
+                          >
+                            <span className="size-2 rounded-full" style={{ backgroundColor: note.labelColor }} />
+                            {note.label}
+                          </span>
+                        )}
                         <Badge tone={note.verified ? 'success' : 'warning'}>
                           {note.verified ? <Check size={11} /> : null} {note.verified ? 'Verified' : 'Unverified'}
                         </Badge>
@@ -423,6 +514,19 @@ function NoteEditor({
   const equationBlocks = draft.blocks.filter((block) => block.type === 'equation')
   const imageBlocks = draft.blocks.filter((block) => block.type === 'image')
 
+  function insertAtCursor(blockId: string, value: string) {
+    const element = document.getElementById(`note-block-${blockId}`) as HTMLTextAreaElement | null
+    const block = draft.blocks.find((item) => item.id === blockId)
+    if (!element || !block) return
+    const start = element.selectionStart ?? block.content.length
+    const end = element.selectionEnd ?? start
+    onBlock(blockId, { content: block.content.slice(0, start) + value + block.content.slice(end) })
+    requestAnimationFrame(() => {
+      element.focus()
+      element.setSelectionRange(start + value.length, start + value.length)
+    })
+  }
+
   function blockField(block: NoteBlock, type: 'text' | 'equation') {
     return (
       <div key={block.id} className="rounded-lg border border-line bg-surface-2 p-3">
@@ -434,11 +538,30 @@ function NoteEditor({
           </button>
         </div>
         <textarea
+          id={`note-block-${block.id}`}
           className={cn('input min-h-16 resize-y', type === 'equation' && 'font-mono text-sm')}
           value={block.content}
           onChange={(event) => onBlock(block.id, { content: event.target.value })}
           placeholder={type === 'equation' ? 'e.g. Vrms = Vp / √2' : 'Concept or explanation…'}
         />
+        {type === 'equation' && (
+          <div className="mt-2 rounded-lg border border-line bg-surface p-2">
+            <p className="mb-1.5 text-[0.65rem] font-semibold text-muted">Insert symbol / notation</p>
+            <div className="flex flex-wrap gap-1">
+              {FORMULA_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => insertAtCursor(block.id, key)}
+                  className="min-w-7 rounded-md border border-line bg-surface-2 px-1.5 py-1 font-mono text-xs hover:border-brand-400"
+                  title={`Insert ${key}`}
+                >
+                  {key}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <input
           className="input mt-2 !py-1 !text-xs"
           value={block.caption ?? ''}
@@ -470,11 +593,37 @@ function NoteEditor({
             )}
           </div>
           <input
-            className="input mb-4 !text-base !font-semibold"
+            className="input mb-3 !text-base !font-semibold"
             value={draft.title}
             onChange={(event) => onDraft({ title: event.target.value })}
             placeholder="Note title"
           />
+
+          <div className="mb-4 rounded-lg border border-line bg-surface-2 p-3">
+            <p className="mb-1.5 text-[0.7rem] font-semibold text-muted">Label / subtopic tag</p>
+            <input
+              className="input !py-1.5 !text-xs"
+              value={draft.label ?? ''}
+              onChange={(event) => onDraft({ label: event.target.value })}
+              placeholder="e.g. Wave propagation"
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-[0.65rem] text-muted">Colour</span>
+              {LABEL_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => onDraft({ labelColor: color })}
+                  className={cn(
+                    'size-6 rounded-full border-2 transition',
+                    (draft.labelColor ?? LABEL_COLORS[0]) === color ? 'border-ink' : 'border-transparent',
+                  )}
+                  style={{ backgroundColor: color }}
+                  title={`Use ${color}`}
+                />
+              ))}
+            </div>
+          </div>
 
           <div className="mb-4">
             <div className="mb-2 flex items-center justify-between">

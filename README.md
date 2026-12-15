@@ -21,7 +21,7 @@ The catalog is data-driven, so more programs, subjects and topics can be added l
 - Flashcards with flip, shuffle, known/review-again tracking, plus AI-generated and manually typed **concept-only** cards
 - **Question bank tools** — generate questions with AI, extract them from uploaded PDFs, or type them manually — all with answers and solutions
 - **Questionnaires** — admin-only full question bank with answers and solutions; filter by program/subject/topic and search
-- **Notes** (sidebar page) — folder navigation: subject folders → topic folders → notes. Fetch concepts from the bank into a note that must be verified before saving, and build two-column note cards (text above formulas on the left, images on the right)
+- **Notes** (sidebar page) — folder navigation: subject folders → topic folders → notes. Fetch concepts from the bank into a note that must be verified before saving. Two-column note cards (text above formulas on the left, images on the right), drag to reorder, colour-coded subtopic labels with filtering, and a formula symbol keypad for equation blocks
 - Progress analytics: accuracy trend, mastery table, streak and session history
 - Header shows the number of users **online now** via Supabase Realtime presence and a rotating daily motivational quote
 - Guest (demo) mode is **viewing only** — guests can browse programs and topics but cannot take practice drills or mock exams, use flashcards, or access the question bank
@@ -44,7 +44,7 @@ Open http://localhost:5173. With no environment variables the app runs in **demo
 
 1. Create a Supabase project.
 2. Run [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) in the SQL editor.
-3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql`, `007_program_accents.sql`, `008_profile_program.sql`, `009_study_tasks.sql`, `010_feedback.sql` and `013_study_notes.sql` in order.
+3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql`, `007_program_accents.sql`, `008_profile_program.sql`, `009_study_tasks.sql`, `010_feedback.sql`, `013_study_notes.sql` and `014_note_labels_order.sql` in order.
 4. Run [`supabase/seed.sql`](supabase/seed.sql) to load the starter question bank.
 5. Copy `.env.example` to `.env.local` and fill in your project URL and anon key.
 6. Restart the dev server.
