@@ -44,8 +44,23 @@ const FORMULA_KEYS = [
 const FORMULA_TEMPLATES = [
   'sin(θ)', 'cos(θ)', 'tan(θ)', 'log(x)', 'ln(x)', 'eˣ', 'exp(x)',
   'd/dx', 'dy/dx', '∂/∂x', '∫ f(x) dx', 'Σ xᵢ', 'lim(x→∞)', '√(x)',
-  'x² + C', 'a / b', '|x|', '∞', '∝', 'θ =', 'f(x) =', 'Δx', '1 / √(LC)',
+  'x² + C', 'a⁄b', '|x|', '∞', '∝', 'θ =', 'f(x) =', 'Δx', '1⁄√(LC)',
 ]
+
+const SUPERSCRIPTS: Record<string, string> = {
+  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵',
+  '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', '+': '⁺',
+  'n': 'ⁿ', 'x': 'ˣ', 'k': 'ᵏ', 'i': 'ⁱ', 'a': 'ᵃ', 'b': 'ᵇ',
+}
+
+function toSuperscript(value: string): string {
+  return value.split('').map((char) => SUPERSCRIPTS[char] ?? char).join('')
+}
+
+/** Upright fraction slash for readable, non-italic fractions. */
+function uprightFractions(value: string): string {
+  return value.replace(/(\S+)\s*\/\s*(\S+)/g, '$1⁄$2')
+}
 
 export function NotesPanel() {
   const { catalog, notes, storeNote, removeNote, reorderNotes, availablePrograms } = useApp()
@@ -386,7 +401,7 @@ export function NotesPanel() {
           {categoryNotes.length === 0 ? (
             <EmptyState icon="📝" title="No notes in this topic" description="Fetch concepts from the question bank or create a blank note." />
           ) : (
-            <div className="mx-auto max-w-3xl space-y-4">
+            <div className="mx-auto max-w-2xl space-y-4">
               {categoryNotes.map((note) => {
                 const textBlocks = note.blocks.filter((block) => block.type === 'text')
                 const equations = note.blocks.filter((block) => block.type === 'equation')
@@ -408,8 +423,8 @@ export function NotesPanel() {
                         <p className="mb-2 text-[0.65rem] font-bold uppercase tracking-wider text-muted">Formulas</p>
                         <div className="space-y-2">
                           {equations.map((block) => (
-                            <div key={block.id} className="rounded-lg bg-surface-2 p-3 font-mono text-sm tracking-wide">
-                              {block.content}
+                            <div key={block.id} className="rounded-lg bg-surface-2 p-3 font-mono text-sm not-italic tracking-wide">
+                              {uprightFractions(block.content)}
                               {block.caption && <p className="mt-1 font-sans text-xs text-muted">{block.caption}</p>}
                             </div>
                           ))}
@@ -505,6 +520,105 @@ export function NotesPanel() {
   )
 }
 
+type BuilderType = 'fraction' | 'integral' | 'sum' | 'limit' | 'exponent' | 'root'
+
+const BUILDER_FIELDS: Record<BuilderType, Array<{ key: string; label: string; placeholder: string }>> = {
+  fraction: [
+    { key: 'numerator', label: 'Numerator', placeholder: 'a' },
+    { key: 'denominator', label: 'Denominator', placeholder: 'b' },
+  ],
+  integral: [
+    { key: 'expression', label: 'Expression', placeholder: 'f(x)' },
+    { key: 'lower', label: 'Lower limit', placeholder: '0' },
+    { key: 'upper', label: 'Upper limit', placeholder: '∞' },
+    { key: 'variable', label: 'Variable', placeholder: 'x' },
+  ],
+  sum: [
+    { key: 'expression', label: 'Expression', placeholder: 'xᵢ' },
+    { key: 'lower', label: 'From', placeholder: '1' },
+    { key: 'upper', label: 'To', placeholder: 'n' },
+    { key: 'index', label: 'Index', placeholder: 'i' },
+  ],
+  limit: [
+    { key: 'expression', label: 'Expression', placeholder: 'f(x)' },
+    { key: 'variable', label: 'Variable', placeholder: 'x' },
+    { key: 'approaches', label: 'Approaches', placeholder: '∞' },
+  ],
+  exponent: [
+    { key: 'base', label: 'Base', placeholder: 'x' },
+    { key: 'exponent', label: 'Exponent', placeholder: '2' },
+  ],
+  root: [
+    { key: 'radicand', label: 'Radicand', placeholder: 'x' },
+    { key: 'index', label: 'Index (optional)', placeholder: 'n' },
+  ],
+}
+
+/** Box-based builder that assembles formatted notation from user values. */
+function FormulaBuilder({ onInsert }: { onInsert: (value: string) => void }) {
+  const [type, setType] = useState<BuilderType>('fraction')
+  const [values, setValues] = useState<Record<string, string>>({})
+
+  const formatted = (() => {
+    const value = (key: string, fallback: string) => values[key]?.trim() || fallback
+    switch (type) {
+      case 'fraction':
+        return `${value('numerator', 'a')}⁄${value('denominator', 'b')}`
+      case 'integral':
+        return `∫${value('lower', '0')}${values.upper?.trim() ? `..${values.upper.trim()}` : ''} ${value('expression', 'f(x)')} d${value('variable', 'x')}`
+      case 'sum':
+        return `Σ${value('index', 'i')}=${value('lower', '1')}..${value('upper', 'n')} ${value('expression', 'xᵢ')}`
+      case 'limit':
+        return `lim(${value('variable', 'x')}→${value('approaches', '∞')}) ${value('expression', 'f(x)')}`
+      case 'exponent':
+        return `${value('base', 'x')}${toSuperscript(value('exponent', '2'))}`
+      case 'root':
+        return `${values.index?.trim() ? toSuperscript(values.index.trim()) : ''}√(${value('radicand', 'x')})`
+    }
+  })()
+
+  return (
+    <div className="mt-2 rounded-lg border border-brand-200 bg-brand-50/60 p-2 dark:border-brand-800 dark:bg-brand-500/10">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <p className="text-[0.65rem] font-semibold text-muted">Formula builder</p>
+        <select
+          className="input ml-auto !w-auto !py-1 !text-xs"
+          value={type}
+          onChange={(event) => { setType(event.target.value as BuilderType); setValues({}) }}
+        >
+          <option value="fraction">Fraction</option>
+          <option value="integral">Integral with limits</option>
+          <option value="sum">Summation</option>
+          <option value="limit">Limit</option>
+          <option value="exponent">Exponent</option>
+          <option value="root">Root</option>
+        </select>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        {BUILDER_FIELDS[type].map((field) => (
+          <label key={field.key} className="block">
+            <span className="mb-0.5 block text-[0.6rem] text-muted">{field.label}</span>
+            <input
+              className="input !py-1 !text-xs"
+              value={values[field.key] ?? ''}
+              onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}
+              placeholder={field.placeholder}
+            />
+          </label>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <code className="min-w-0 flex-1 truncate rounded bg-surface px-2 py-1 font-mono text-xs not-italic">
+          {formatted}
+        </code>
+        <button type="button" className="btn btn-primary !px-2 !py-1 !text-xs" onClick={() => onInsert(formatted)}>
+          Insert
+        </button>
+      </div>
+    </div>
+  )
+}
+
 interface NoteEditorProps {
   draft: StudyNote
   onDraft: (patch: Partial<StudyNote>) => void
@@ -591,6 +705,7 @@ function NoteEditor({
                 </button>
               ))}
             </div>
+            <FormulaBuilder onInsert={(value) => insertAtCursor(block.id, value)} />
           </div>
         )}
         <input
