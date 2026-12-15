@@ -119,6 +119,28 @@ export interface StudyTask {
   createdAt: string
 }
 
+export type NoteBlockType = 'text' | 'equation' | 'image'
+
+export interface NoteBlock {
+  id: string
+  type: NoteBlockType
+  content: string
+  caption?: string
+}
+
+export interface StudyNote {
+  id: string
+  userId: string
+  programId: ProgramId
+  subjectId: string
+  topicId: string
+  title: string
+  blocks: NoteBlock[]
+  verified: boolean
+  source: 'generated' | 'manual'
+  createdAt: string
+}
+
 export type FeedbackType = 'feedback' | 'bug' | 'review' | 'suggestion'
 export type FeedbackStatus = 'open' | 'in-progress' | 'resolved'
 

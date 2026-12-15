@@ -545,6 +545,85 @@ export async function solveQuestion(
   })
 }
 
+/** Builds a verified-first study note from existing question-bank content. */
+export interface NoteGenerationInput {
+  programName: string
+  subjectName: string
+  topicName: string
+  questions: Array<{ prompt: string; explanation: string }>
+}
+
+const noteSchema = {
+  type: 'OBJECT',
+  properties: {
+    title: { type: 'STRING' },
+    blocks: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          type: { type: 'STRING', enum: ['text', 'equation', 'image'] },
+          content: { type: 'STRING' },
+          caption: { type: 'STRING' },
+        },
+        required: ['type', 'content'],
+      },
+    },
+  },
+  required: ['title', 'blocks'],
+}
+
+export async function generateStudyNote(input: NoteGenerationInput, apiKey: string) {
+  const source = input.questions.slice(0, 40)
+  const prompt = [
+    'You are a board exam reviewer preparing study notes from an existing question bank.',
+    '',
+    `Exam: ${input.programName}. Subject: ${input.subjectName}. Topic: ${input.topicName}.`,
+    '',
+    'Turn the underlying ideas in these questions and solutions into a concise study note. Extract the concepts, definitions, formulas, explanations and descriptions a student should remember.',
+    'Do NOT copy questions verbatim and do NOT write new quiz questions. Summarize the knowledge instead.',
+    '',
+    'Source questions and solutions:',
+    ...source.map((item, index) => `${index + 1}. Q: ${item.prompt}\n   Solution: ${item.explanation}`),
+    '',
+    'Return 6 to 12 blocks. Each block has a type: "text", "equation" or "image".',
+    '- "text": a short concept, definition, explanation or description.',
+    '- "equation": a formula written in plain Unicode text. NEVER use LaTeX, dollar signs or backslashes — use √ × ÷ Ω μ φ Δ Σ ∫ ≈ ≤ ≥ ² ³ and forms like "Vrms = Vp / √2".',
+    '- "image": only when a diagram would genuinely help; content should be a brief description of the image to add, not a URL.',
+    'Add an optional short caption when useful.',
+    '',
+    ...MATH_FORMAT_RULES,
+    'Return ONLY a JSON object matching the response schema.',
+  ].join('\n')
+
+  return requestWithFallback([{ text: prompt }], apiKey, noteSchema, 16384, (text) => {
+    let parsed: {
+      title?: unknown
+      blocks?: Array<{ type?: unknown; content?: unknown; caption?: unknown }>
+    }
+    try {
+      parsed = JSON.parse(stripCodeFence(text)) as typeof parsed
+    } catch {
+      throw new Error('The AI service returned a response that could not be parsed. Please try again.')
+    }
+    const title = typeof parsed.title === 'string' ? parsed.title.trim() : ''
+    const blocks = (parsed.blocks ?? [])
+      .filter((block) => ['text', 'equation', 'image'].includes(String(block.type)))
+      .map((block, index) => ({
+        id: `gen-block-${index}-${crypto.randomUUID()}`,
+        type: block.type as 'text' | 'equation' | 'image',
+        content: typeof block.content === 'string' ? block.content.trim() : '',
+        caption: typeof block.caption === 'string' ? block.caption.trim() : undefined,
+      }))
+      .filter((block) => block.content)
+
+    if (!title || blocks.length === 0) {
+      throw new Error('No usable note content was generated. Please try again.')
+    }
+    return { title, blocks }
+  })
+}
+
 /** Extracts questions and answers from a base64-encoded PDF. */
 export async function extractQuestionsFromPdf(
   input: GenerateQuestionsInput,

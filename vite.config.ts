@@ -9,6 +9,7 @@ import {
   solveQuestion,
   type GenerateQuestionsInput,
 } from './server/gemini.ts'
+import { generateStudyNote } from './server/gemini.ts'
 import { resolveSender } from './server/brevo.ts'
 import { sendSignupVerification } from './server/signup.ts'
 import type { ProgramId } from './src/lib/types.ts'
@@ -89,6 +90,36 @@ function geminiApiPlugin() {
             })
           }
           send(res, 400, { error: message })
+        }
+      })
+
+      server.middlewares.use('/api/generate-notes', async (req: any, res: any) => {
+        if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' })
+        try {
+          const body = await readJson(req) as {
+            programName?: string
+            subjectName?: string
+            topicName?: string
+            questions?: Array<{ prompt?: string; explanation?: string }>
+          }
+          if (!body.questions?.length || !body.subjectName) {
+            return send(res, 400, { error: 'Questions and subject are required.' })
+          }
+          const note = await generateStudyNote(
+            {
+              programName: body.programName ?? 'Board exam',
+              subjectName: body.subjectName,
+              topicName: body.topicName ?? 'Topic',
+              questions: body.questions.map((item) => ({
+                prompt: item.prompt ?? '',
+                explanation: item.explanation ?? '',
+              })),
+            },
+            getApiKey(),
+          )
+          send(res, 200, note)
+        } catch (error) {
+          send(res, 400, { error: error instanceof Error ? error.message : 'Could not generate notes' })
         }
       })
 

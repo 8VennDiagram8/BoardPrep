@@ -30,6 +30,27 @@ export async function requestGeneratedQuestions(request: GenerateRequest): Promi
   return data.questions ?? []
 }
 
+export interface GeneratedNote {
+  title: string
+  blocks: Array<{ id: string; type: 'text' | 'equation' | 'image'; content: string; caption?: string }>
+}
+
+export async function requestGeneratedNote(input: {
+  programName: string
+  subjectName: string
+  topicName: string
+  questions: Array<{ prompt: string; explanation: string }>
+}): Promise<GeneratedNote> {
+  const response = await fetch('/api/generate-notes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  const data = (await response.json().catch(() => ({}))) as GeneratedNote & { error?: string }
+  if (!response.ok) throw new Error(data.error ?? `Request failed with status ${response.status}.`)
+  return data
+}
+
 export interface TopicCandidate {
   id: string
   name: string

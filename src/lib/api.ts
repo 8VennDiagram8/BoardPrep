@@ -11,6 +11,7 @@ import type {
   Program,
   ProgramId,
   Question,
+  StudyNote,
   StudyTask,
   Subject,
   Topic,
@@ -475,6 +476,92 @@ export async function deleteTodo(id: string, userId: string): Promise<void> {
   if (!supabase) return
   try {
     await supabase.from('todos').delete().eq('id', id).eq('user_id', userId)
+  } catch {
+    /* no-op */
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Study notes                                                                */
+/* -------------------------------------------------------------------------- */
+
+function notesKey(userId: string): string {
+  return `notes:${userId}`
+}
+
+function localNotes(userId: string): StudyNote[] {
+  return readLocal<StudyNote[]>(notesKey(userId), [])
+}
+
+function mapNote(row: DbRow): StudyNote {
+  return {
+    id: row.id as string,
+    userId: row.user_id ?? '',
+    programId: row.program_id as ProgramId,
+    subjectId: row.subject_id ?? '',
+    topicId: row.topic_id ?? '',
+    title: row.title ?? '',
+    blocks: Array.isArray(row.blocks) ? row.blocks : [],
+    verified: Boolean(row.verified),
+    source: row.source === 'generated' ? 'generated' : 'manual',
+    createdAt: row.created_at ?? '',
+  }
+}
+
+function noteRow(note: StudyNote) {
+  return {
+    id: note.id,
+    user_id: note.userId,
+    program_id: note.programId,
+    subject_id: note.subjectId,
+    topic_id: note.topicId,
+    title: note.title,
+    blocks: note.blocks,
+    verified: note.verified,
+    source: note.source,
+    created_at: note.createdAt,
+  }
+}
+
+export async function getNotes(userId: string): Promise<StudyNote[]> {
+  const local = localNotes(userId)
+  if (!supabase) return local
+  try {
+    const { data, error } = await supabase
+      .from('notes')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+    if (error || !data) return local
+    return data.map(mapNote)
+  } catch {
+    return local
+  }
+}
+
+function persistLocalNotes(userId: string, notes: StudyNote[]): void {
+  writeLocal(notesKey(userId), notes.slice(0, 500))
+}
+
+export async function saveNote(note: StudyNote, userId: string): Promise<void> {
+  const current = localNotes(userId)
+  persistLocalNotes(userId, current.some((item) => item.id === note.id)
+    ? current.map((item) => (item.id === note.id ? note : item))
+    : [note, ...current])
+
+  if (!supabase) return
+  try {
+    await supabase.from('notes').upsert(noteRow(note))
+  } catch {
+    /* Local copy is already saved. */
+  }
+}
+
+export async function deleteNote(id: string, userId: string): Promise<void> {
+  persistLocalNotes(userId, localNotes(userId).filter((item) => item.id !== id))
+  if (!supabase) return
+  try {
+    await supabase.from('notes').delete().eq('id', id).eq('user_id', userId)
   } catch {
     /* no-op */
   }

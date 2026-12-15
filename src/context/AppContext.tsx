@@ -17,10 +17,13 @@ import {
   deleteTodo,
   getAttempts,
   getCatalog,
+  deleteNote,
   getExamDates,
   getFeedback,
+  getNotes,
   getTodos,
   saveAttempt,
+  saveNote,
   saveTodo,
   submitFeedback,
   updateFeedbackStatus,
@@ -39,6 +42,7 @@ import type {
   Program,
   ProgramId,
   Question,
+  StudyNote,
   StudySettings,
   StudyTask,
   Subject,
@@ -95,6 +99,7 @@ interface AppContextValue {
   examDates: ExamDate[]
   todos: StudyTask[]
   feedback: FeedbackItem[]
+  notes: StudyNote[]
   settings: StudySettings
   updateSettings: (patch: Partial<StudySettings>) => void
   recordAttempt: (attempt: Attempt) => Promise<void>
@@ -112,6 +117,8 @@ interface AppContextValue {
     programId: ProgramId | null
   }) => Promise<FeedbackItem>
   setFeedbackStatus: (id: string, status: FeedbackStatus) => Promise<void>
+  storeNote: (note: StudyNote) => Promise<void>
+  removeNote: (id: string) => Promise<void>
   addQuestions: (questions: Question[]) => Promise<void>
   addFlashcards: (cards: Flashcard[]) => Promise<void>
   refreshCatalog: () => Promise<void>
@@ -142,6 +149,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [examDates, setExamDates] = useState<ExamDate[]>([])
   const [todos, setTodos] = useState<StudyTask[]>([])
   const [feedback, setFeedback] = useState<FeedbackItem[]>([])
+  const [notes, setNotes] = useState<StudyNote[]>([])
   const [settings, setSettings] = useState<StudySettings>(() => loadSettings(userId))
   const [settingsOwner, setSettingsOwner] = useState<string | null>(null)
 
@@ -195,6 +203,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
     void getFeedback(userId, feedbackAdmin).then((items) => {
       if (active) setFeedback(items)
+    })
+    void getNotes(userId).then((items) => {
+      if (active) setNotes(items)
     })
     return () => {
       active = false
@@ -321,6 +332,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [userId, feedbackAdmin],
   )
 
+  const storeNote = useCallback(
+    async (note: StudyNote) => {
+      await saveNote(note, userId)
+      setNotes((current) =>
+        current.some((item) => item.id === note.id)
+          ? current.map((item) => (item.id === note.id ? note : item))
+          : [note, ...current],
+      )
+    },
+    [userId],
+  )
+
+  const removeNote = useCallback(
+    async (id: string) => {
+      await deleteNote(id, userId)
+      setNotes((current) => current.filter((item) => item.id !== id))
+    },
+    [userId],
+  )
+
   const refreshCatalog = useCallback(async () => {
     setCatalog(await getCatalog(userId))
   }, [userId])
@@ -427,6 +458,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       examDates,
       todos,
       feedback,
+      notes,
       settings,
       updateSettings,
       recordAttempt,
@@ -438,6 +470,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       removeTodo,
       sendFeedback,
       setFeedbackStatus,
+      storeNote,
+      removeNote,
       addQuestions: addGeneratedQuestions,
       addFlashcards: addGeneratedFlashcards,
       refreshCatalog,
@@ -466,6 +500,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     examDates,
     todos,
     feedback,
+    notes,
     settings,
     updateSettings,
     recordAttempt,
@@ -477,6 +512,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     removeTodo,
     sendFeedback,
     setFeedbackStatus,
+    storeNote,
+    removeNote,
     addGeneratedQuestions,
     addGeneratedFlashcards,
     refreshCatalog,
