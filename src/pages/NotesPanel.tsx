@@ -1,4 +1,4 @@
-import {
+﻿import {
   AlertCircle,
   ArrowLeft,
   Check,
@@ -220,7 +220,16 @@ export function NotesPanel() {
           <AlertCircle size={16} className="mt-0.5 shrink-0" /> {error}
           <button type="button" className="ml-auto font-bold underline" onClick={() => setError(null)}>Dismiss</button>
         </div>
-        {draft && <NoteEditor />}
+        {draft && <NoteEditor
+          draft={draft}
+          onDraft={updateDraft}
+          onBlock={updateBlock}
+          onAdd={addBlock}
+          onRemove={removeBlock}
+          onUpload={uploadImage}
+          onSave={save}
+          onCancel={() => setDraft(null)}
+        />}
       </div>
     )
   }
@@ -230,7 +239,16 @@ export function NotesPanel() {
       {breadcrumb}
 
       {draft ? (
-        <NoteEditor />
+        <NoteEditor
+          draft={draft}
+          onDraft={updateDraft}
+          onBlock={updateBlock}
+          onAdd={addBlock}
+          onRemove={removeBlock}
+          onUpload={uploadImage}
+          onSave={save}
+          onCancel={() => setDraft(null)}
+        />
       ) : level.kind === 'subjects' ? (
         <div>
           <h2 className="heading mb-4 text-lg">Subject folders</h2>
@@ -248,7 +266,7 @@ export function NotesPanel() {
                 <span className="min-w-0">
                   <span className="block text-sm font-bold">{subject.name}</span>
                   <span className="mt-0.5 block text-xs text-muted">
-                    {catalog.topics.filter((item) => item.subjectId === subject.id).length} topics · {subjectNoteCount(subject.id)} notes
+                    {catalog.topics.filter((item) => item.subjectId === subject.id).length} topics Â· {subjectNoteCount(subject.id)} notes
                   </span>
                 </span>
               </button>
@@ -282,7 +300,7 @@ export function NotesPanel() {
           <div className="mb-5 flex flex-wrap items-center gap-2">
             <button type="button" className="btn btn-primary !text-xs" onClick={() => void fetchConcepts()} disabled={busy || bankQuestions.length === 0}>
               {busy ? <LoaderCircle size={14} className="animate-spin" /> : <WandSparkles size={14} />}
-              {busy ? 'Fetching concepts…' : 'Fetch concepts from bank'}
+              {busy ? 'Fetching conceptsâ€¦' : 'Fetch concepts from bank'}
             </button>
             <button type="button" className="btn btn-secondary !text-xs" onClick={startBlank}>
               <Plus size={14} /> New note
@@ -291,7 +309,7 @@ export function NotesPanel() {
           </div>
 
           {categoryNotes.length === 0 ? (
-            <EmptyState icon="📝" title="No notes in this topic" description="Fetch concepts from the question bank or create a blank note." />
+            <EmptyState icon="ðŸ“" title="No notes in this topic" description="Fetch concepts from the question bank or create a blank note." />
           ) : (
             <div className="space-y-4">
               {categoryNotes.map((note) => (
@@ -326,7 +344,7 @@ export function NotesPanel() {
                         {note.blocks.filter((block) => block.type === 'text').map((block) => (
                           <p key={block.id} className="text-sm leading-relaxed text-ink/90">
                             {block.content}
-                            {block.caption && <span className="ml-2 text-xs text-muted">— {block.caption}</span>}
+                            {block.caption && <span className="ml-2 text-xs text-muted">â€” {block.caption}</span>}
                           </p>
                         ))}
                       </div>
@@ -377,142 +395,166 @@ export function NotesPanel() {
 
     </div>
   )
+}
 
-  function NoteEditor() {
-    if (!draft) return null
-    const textBlocks = draft.blocks.filter((block) => block.type === 'text')
-    const equationBlocks = draft.blocks.filter((block) => block.type === 'equation')
-    const imageBlocks = draft.blocks.filter((block) => block.type === 'image')
+interface NoteEditorProps {
+  draft: StudyNote
+  onDraft: (patch: Partial<StudyNote>) => void
+  onBlock: (id: string, patch: Partial<NoteBlock>) => void
+  onAdd: (type: NoteBlockType) => void
+  onRemove: (id: string) => void
+  onUpload: (id: string, event: ChangeEvent<HTMLInputElement>) => void
+  onSave: () => void
+  onCancel: () => void
+}
 
-    function blockField(block: NoteBlock, type: NoteBlockType) {
-      return (
-        <div key={block.id} className="rounded-lg border border-line bg-surface-2 p-3">
-          <div className="mb-2 flex items-center gap-2">
-            {type === 'equation' ? <Sigma size={14} className="text-brand-500" /> : <Type size={14} className="text-brand-500" />}
-            <span className="text-[0.7rem] font-semibold capitalize">{type}</span>
-            <button type="button" className="btn btn-ghost ml-auto size-6 !px-0" onClick={() => removeBlock(block.id)} title="Remove block">
-              <Trash2 size={12} />
-            </button>
-          </div>
-          <textarea
-            className={cn('input min-h-16 resize-y', type === 'equation' && 'font-mono text-sm')}
-            value={block.content}
-            onChange={(event) => updateBlock(block.id, { content: event.target.value })}
-            placeholder={type === 'equation' ? 'e.g. Vrms = Vp / √2' : 'Concept or explanation…'}
-          />
-          <input
-            className="input mt-2 !py-1 !text-xs"
-            value={block.caption ?? ''}
-            onChange={(event) => updateBlock(block.id, { caption: event.target.value })}
-            placeholder="Caption (optional)"
-          />
-        </div>
-      )
-    }
+/** Stable top-level component so typing does not remount the fields. */
+function NoteEditor({
+  draft,
+  onDraft,
+  onBlock,
+  onAdd,
+  onRemove,
+  onUpload,
+  onSave,
+  onCancel,
+}: NoteEditorProps) {
+  const textBlocks = draft.blocks.filter((block) => block.type === 'text')
+  const equationBlocks = draft.blocks.filter((block) => block.type === 'equation')
+  const imageBlocks = draft.blocks.filter((block) => block.type === 'image')
 
+  function blockField(block: NoteBlock, type: 'text' | 'equation') {
     return (
-      <section className="card overflow-hidden">
-        <div className="grid md:grid-cols-[1fr_300px]">
-          <div className="p-5">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <Badge tone={draft.source === 'generated' ? 'brand' : 'neutral'}>
-                <Sparkles size={11} /> {draft.source === 'generated' ? 'AI fetched' : 'Manual'}
-              </Badge>
-              {draft.source === 'generated' && (
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={draft.verified}
-                    onChange={(event) => updateDraft({ verified: event.target.checked })}
-                    className="size-4 accent-brand-600"
-                  />
-                  I verified this content
-                </label>
-              )}
-            </div>
-            <input
-              className="input mb-4 !text-base !font-semibold"
-              value={draft.title}
-              onChange={(event) => updateDraft({ title: event.target.value })}
-              placeholder="Note title"
-            />
-
-            <div className="mb-4">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted">Text</p>
-                <button type="button" className="btn btn-ghost !text-xs" onClick={() => addBlock('text')}>
-                  <Plus size={12} /> Add text
-                </button>
-              </div>
-              <div className="space-y-2">
-                {textBlocks.length === 0 ? <p className="text-xs text-muted">No text blocks.</p> : textBlocks.map((block) => blockField(block, 'text'))}
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted">Formulas</p>
-                <button type="button" className="btn btn-ghost !text-xs" onClick={() => addBlock('equation')}>
-                  <Plus size={12} /> Add formula
-                </button>
-              </div>
-              <div className="space-y-2">
-                {equationBlocks.length === 0 ? <p className="text-xs text-muted">No formula blocks.</p> : equationBlocks.map((block) => blockField(block, 'equation'))}
-              </div>
-            </div>
-
-            <div className="mt-5 flex items-center gap-2 border-t border-line pt-4">
-              <button type="button" className="btn btn-secondary" onClick={() => setDraft(null)}>Cancel</button>
-              <button type="button" className="btn btn-primary ml-auto" onClick={() => void save()} disabled={!draft.verified}>
-                <Check size={15} /> Save note
-              </button>
-            </div>
-          </div>
-
-          <div className="border-t border-line bg-surface-2 p-5 md:border-l md:border-t-0">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted">Images</p>
-              <button type="button" className="btn btn-ghost !text-xs" onClick={() => addBlock('image')}>
-                <Plus size={12} /> Add image
-              </button>
-            </div>
-            {imageBlocks.length === 0 ? (
-              <p className="text-xs text-muted">No image blocks. Add one if a diagram helps.</p>
-            ) : (
-              <div className="space-y-3">
-                {imageBlocks.map((block) => (
-                  <div key={block.id} className="rounded-lg border border-line bg-surface p-3">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(event) => void uploadImage(block.id, event)}
-                      className="input !py-1.5 !text-xs"
-                    />
-                    <input
-                      className="input mt-2 !py-1.5 !text-xs"
-                      value={block.content.startsWith('data:') ? '' : block.content}
-                      onChange={(event) => updateBlock(block.id, { content: event.target.value })}
-                      placeholder="Or paste an image URL / description"
-                    />
-                    {(block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content)) && (
-                      <img src={block.content} alt={block.caption || 'Note image'} className="mt-2 max-h-40 w-full rounded-lg object-contain" />
-                    )}
-                    <input
-                      className="input mt-2 !py-1 !text-xs"
-                      value={block.caption ?? ''}
-                      onChange={(event) => updateBlock(block.id, { caption: event.target.value })}
-                      placeholder="Caption (optional)"
-                    />
-                    <button type="button" className="btn btn-ghost mt-2 !text-xs" onClick={() => removeBlock(block.id)}>
-                      <Trash2 size={12} /> Remove image
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+      <div key={block.id} className="rounded-lg border border-line bg-surface-2 p-3">
+        <div className="mb-2 flex items-center gap-2">
+          {type === 'equation' ? <Sigma size={14} className="text-brand-500" /> : <Type size={14} className="text-brand-500" />}
+          <span className="text-[0.7rem] font-semibold capitalize">{type}</span>
+          <button type="button" className="btn btn-ghost ml-auto size-6 !px-0" onClick={() => onRemove(block.id)} title="Remove block">
+            <Trash2 size={12} />
+          </button>
         </div>
-      </section>
+        <textarea
+          className={cn('input min-h-16 resize-y', type === 'equation' && 'font-mono text-sm')}
+          value={block.content}
+          onChange={(event) => onBlock(block.id, { content: event.target.value })}
+          placeholder={type === 'equation' ? 'e.g. Vrms = Vp / √2' : 'Concept or explanation…'}
+        />
+        <input
+          className="input mt-2 !py-1 !text-xs"
+          value={block.caption ?? ''}
+          onChange={(event) => onBlock(block.id, { caption: event.target.value })}
+          placeholder="Caption (optional)"
+        />
+      </div>
     )
   }
+
+  return (
+    <section className="card overflow-hidden">
+      <div className="grid md:grid-cols-[1fr_300px]">
+        <div className="p-5">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Badge tone={draft.source === 'generated' ? 'brand' : 'neutral'}>
+              <Sparkles size={11} /> {draft.source === 'generated' ? 'AI fetched' : 'Manual'}
+            </Badge>
+            {draft.source === 'generated' && (
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
+                <input
+                  type="checkbox"
+                  checked={draft.verified}
+                  onChange={(event) => onDraft({ verified: event.target.checked })}
+                  className="size-4 accent-brand-600"
+                />
+                I verified this content
+              </label>
+            )}
+          </div>
+          <input
+            className="input mb-4 !text-base !font-semibold"
+            value={draft.title}
+            onChange={(event) => onDraft({ title: event.target.value })}
+            placeholder="Note title"
+          />
+
+          <div className="mb-4">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted">Text</p>
+              <button type="button" className="btn btn-ghost !text-xs" onClick={() => onAdd('text')}>
+                <Plus size={12} /> Add text
+              </button>
+            </div>
+            <div className="space-y-2">
+              {textBlocks.length === 0
+                ? <p className="text-xs text-muted">No text blocks.</p>
+                : textBlocks.map((block) => blockField(block, 'text'))}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted">Formulas</p>
+              <button type="button" className="btn btn-ghost !text-xs" onClick={() => onAdd('equation')}>
+                <Plus size={12} /> Add formula
+              </button>
+            </div>
+            <div className="space-y-2">
+              {equationBlocks.length === 0
+                ? <p className="text-xs text-muted">No formula blocks.</p>
+                : equationBlocks.map((block) => blockField(block, 'equation'))}
+            </div>
+          </div>
+
+          <div className="mt-5 flex items-center gap-2 border-t border-line pt-4">
+            <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button>
+            <button type="button" className="btn btn-primary ml-auto" onClick={onSave} disabled={!draft.verified}>
+              <Check size={15} /> Save note
+            </button>
+          </div>
+        </div>
+
+        <div className="border-t border-line bg-surface-2 p-5 md:border-l md:border-t-0">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted">Images</p>
+            <button type="button" className="btn btn-ghost !text-xs" onClick={() => onAdd('image')}>
+              <Plus size={12} /> Add image
+            </button>
+          </div>
+          {imageBlocks.length === 0 ? (
+            <p className="text-xs text-muted">No image blocks. Add one if a diagram helps.</p>
+          ) : (
+            <div className="space-y-3">
+              {imageBlocks.map((block) => (
+                <div key={block.id} className="rounded-lg border border-line bg-surface p-3">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(event) => onUpload(block.id, event)}
+                    className="input !py-1.5 !text-xs"
+                  />
+                  <input
+                    className="input mt-2 !py-1.5 !text-xs"
+                    value={block.content.startsWith('data:') ? '' : block.content}
+                    onChange={(event) => onBlock(block.id, { content: event.target.value })}
+                    placeholder="Or paste an image URL / description"
+                  />
+                  {(block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content)) && (
+                    <img src={block.content} alt={block.caption || 'Note image'} className="mt-2 max-h-40 w-full rounded-lg object-contain" />
+                  )}
+                  <input
+                    className="input mt-2 !py-1 !text-xs"
+                    value={block.caption ?? ''}
+                    onChange={(event) => onBlock(block.id, { caption: event.target.value })}
+                    placeholder="Caption (optional)"
+                  />
+                  <button type="button" className="btn btn-ghost mt-2 !text-xs" onClick={() => onRemove(block.id)}>
+                    <Trash2 size={12} /> Remove image
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  )
 }
