@@ -126,6 +126,8 @@ export interface NoteBlock {
   type: NoteBlockType
   content: string
   caption?: string
+  /** Structured notation with □ placeholders and the user's filled values. */
+  formula?: { template: string; values: string[] }
 }
 
 export interface StudyNote {

@@ -14,7 +14,7 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react'
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { Fragment, useEffect, useState, type ChangeEvent } from 'react'
 import { Badge, EmptyState } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -48,19 +48,24 @@ const FORMULA_TEMPLATES = [
   'x² + C', 'a⁄b', '|x|', '∞', '∝', 'θ =', 'f(x) =', 'Δx', '1⁄√(LC)',
 ]
 
-const SUPERSCRIPTS: Record<string, string> = {
-  '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵',
-  '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', '+': '⁺',
-  'n': 'ⁿ', 'x': 'ˣ', 'k': 'ᵏ', 'i': 'ⁱ', 'a': 'ᵃ', 'b': 'ᵇ',
-}
-
-function toSuperscript(value: string): string {
-  return value.split('').map((char) => SUPERSCRIPTS[char] ?? char).join('')
-}
-
 /** Upright fraction slash for readable, non-italic fractions. */
 function uprightFractions(value: string): string {
   return value.replace(/(\S+)\s*\/\s*(\S+)/g, '$1⁄$2')
+}
+
+/** Microsoft-Equation-like structures; □ marks a fill-in box. */
+const FORMULA_STRUCTURES = [
+  { label: 'Fraction', template: '□⁄□' },
+  { label: 'Integral', template: '∫₍□₎^₍□₎ □ d□' },
+  { label: 'Summation', template: 'Σ₍□₎^₍□₎ □' },
+  { label: 'Limit', template: 'lim₍□→□₎ □' },
+  { label: 'Exponent', template: '□⁽□⁾' },
+  { label: 'Root', template: '⁽□⁾√□' },
+]
+
+function fillFormula(template: string, values: string[]): string {
+  let index = 0
+  return template.replace(/□/g, () => values[index++] || '□')
 }
 
 export function NotesPanel() {
@@ -568,100 +573,23 @@ export function NotesPanel() {
   )
 }
 
-type BuilderType = 'fraction' | 'integral' | 'sum' | 'limit' | 'exponent' | 'root'
-
-const BUILDER_FIELDS: Record<BuilderType, Array<{ key: string; label: string; placeholder: string }>> = {
-  fraction: [
-    { key: 'numerator', label: 'Numerator', placeholder: 'a' },
-    { key: 'denominator', label: 'Denominator', placeholder: 'b' },
-  ],
-  integral: [
-    { key: 'expression', label: 'Expression', placeholder: 'f(x)' },
-    { key: 'lower', label: 'Lower limit', placeholder: '0' },
-    { key: 'upper', label: 'Upper limit', placeholder: '∞' },
-    { key: 'variable', label: 'Variable', placeholder: 'x' },
-  ],
-  sum: [
-    { key: 'expression', label: 'Expression', placeholder: 'xᵢ' },
-    { key: 'lower', label: 'From', placeholder: '1' },
-    { key: 'upper', label: 'To', placeholder: 'n' },
-    { key: 'index', label: 'Index', placeholder: 'i' },
-  ],
-  limit: [
-    { key: 'expression', label: 'Expression', placeholder: 'f(x)' },
-    { key: 'variable', label: 'Variable', placeholder: 'x' },
-    { key: 'approaches', label: 'Approaches', placeholder: '∞' },
-  ],
-  exponent: [
-    { key: 'base', label: 'Base', placeholder: 'x' },
-    { key: 'exponent', label: 'Exponent', placeholder: '2' },
-  ],
-  root: [
-    { key: 'radicand', label: 'Radicand', placeholder: 'x' },
-    { key: 'index', label: 'Index (optional)', placeholder: 'n' },
-  ],
-}
-
-/** Box-based builder that assembles formatted notation from user values. */
-function FormulaBuilder({ onInsert }: { onInsert: (value: string) => void }) {
-  const [type, setType] = useState<BuilderType>('fraction')
-  const [values, setValues] = useState<Record<string, string>>({})
-
-  const formatted = (() => {
-    const value = (key: string, fallback: string) => values[key]?.trim() || fallback
-    switch (type) {
-      case 'fraction':
-        return `${value('numerator', 'a')}⁄${value('denominator', 'b')}`
-      case 'integral':
-        return `∫${value('lower', '0')}${values.upper?.trim() ? `..${values.upper.trim()}` : ''} ${value('expression', 'f(x)')} d${value('variable', 'x')}`
-      case 'sum':
-        return `Σ${value('index', 'i')}=${value('lower', '1')}..${value('upper', 'n')} ${value('expression', 'xᵢ')}`
-      case 'limit':
-        return `lim(${value('variable', 'x')}→${value('approaches', '∞')}) ${value('expression', 'f(x)')}`
-      case 'exponent':
-        return `${value('base', 'x')}${toSuperscript(value('exponent', '2'))}`
-      case 'root':
-        return `${values.index?.trim() ? toSuperscript(values.index.trim()) : ''}√(${value('radicand', 'x')})`
-    }
-  })()
-
+/** Inserts a Microsoft-Equation-style structure with fill-in boxes. */
+function FormulaBuilder({ onStructure }: { onStructure: (template: string) => void }) {
   return (
     <div className="mt-2 rounded-lg border border-brand-200 bg-brand-50/60 p-2 dark:border-brand-800 dark:bg-brand-500/10">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <p className="text-[0.65rem] font-semibold text-muted">Formula builder</p>
-        <select
-          className="input ml-auto !w-auto !py-1 !text-xs"
-          value={type}
-          onChange={(event) => { setType(event.target.value as BuilderType); setValues({}) }}
-        >
-          <option value="fraction">Fraction</option>
-          <option value="integral">Integral with limits</option>
-          <option value="sum">Summation</option>
-          <option value="limit">Limit</option>
-          <option value="exponent">Exponent</option>
-          <option value="root">Root</option>
-        </select>
-      </div>
-      <div className="grid grid-cols-2 gap-1.5">
-        {BUILDER_FIELDS[type].map((field) => (
-          <label key={field.key} className="block">
-            <span className="mb-0.5 block text-[0.6rem] text-muted">{field.label}</span>
-            <input
-              className="input !py-1 !text-xs"
-              value={values[field.key] ?? ''}
-              onChange={(event) => setValues((current) => ({ ...current, [field.key]: event.target.value }))}
-              placeholder={field.placeholder}
-            />
-          </label>
+      <p className="mb-1.5 text-[0.65rem] font-semibold text-muted">Insert structure (fill the boxes below)</p>
+      <div className="flex flex-wrap gap-1">
+        {FORMULA_STRUCTURES.map((structure) => (
+          <button
+            key={structure.label}
+            type="button"
+            onClick={() => onStructure(structure.template)}
+            className="rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs not-italic hover:border-brand-400"
+            title={structure.label}
+          >
+            {structure.template}
+          </button>
         ))}
-      </div>
-      <div className="mt-2 flex items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded bg-surface px-2 py-1 font-mono text-xs not-italic">
-          {formatted}
-        </code>
-        <button type="button" className="btn btn-primary !px-2 !py-1 !text-xs" onClick={() => onInsert(formatted)}>
-          Insert
-        </button>
       </div>
     </div>
   )
@@ -753,7 +681,43 @@ function NoteEditor({
                 </button>
               ))}
             </div>
-            <FormulaBuilder onInsert={(value) => insertAtCursor(block.id, value)} />
+            <FormulaBuilder
+              onStructure={(template) => {
+                const values = (template.match(/□/g) ?? []).map(() => '')
+                onBlock(block.id, {
+                  formula: { template, values },
+                  content: fillFormula(template, values),
+                })
+              }}
+            />
+            {block.formula && (
+              <div className="mt-2 rounded-lg border border-brand-200 bg-surface p-2 dark:border-brand-800">
+                <p className="mb-1.5 text-[0.65rem] font-semibold text-muted">Fill the boxes</p>
+                <div className="flex flex-wrap items-center gap-1 font-mono text-sm not-italic">
+                  {block.formula.template.split('□').map((part, index, parts) => (
+                    <Fragment key={index}>
+                      <span className="whitespace-pre-wrap">{part}</span>
+                      {index < parts.length - 1 && (
+                        <input
+                          value={block.formula?.values[index] ?? ''}
+                          onChange={(event) => {
+                            const template = block.formula?.template ?? ''
+                            const values = [...(block.formula?.values ?? [])]
+                            values[index] = event.target.value
+                            onBlock(block.id, {
+                              formula: { template, values },
+                              content: fillFormula(template, values),
+                            })
+                          }}
+                          className="w-12 rounded border-b-2 border-brand-500 bg-brand-50 px-1 py-0.5 text-center text-xs outline-none"
+                          placeholder="□"
+                        />
+                      )}
+                    </Fragment>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
         <input
