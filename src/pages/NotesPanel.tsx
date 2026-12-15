@@ -380,105 +380,113 @@ export function NotesPanel() {
             <EmptyState icon="📝" title="No notes in this topic" description="Fetch concepts from the question bank or create a blank note." />
           ) : (
             <div className="mx-auto max-w-4xl space-y-4">
-              {categoryNotes.map((note) => (
-                <article
-                  key={note.id}
-                  draggable={labelFilter === 'all'}
-                  onDragStart={() => setDraggingId(note.id)}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={() => {
-                    if (draggingId) void moveNote(draggingId, note.id)
-                    setDraggingId(null)
-                  }}
-                  onDragEnd={() => setDraggingId(null)}
-                  className={cn(
-                    'card cursor-grab overflow-hidden transition active:cursor-grabbing',
-                    draggingId === note.id && 'opacity-50 ring-2 ring-brand-400',
-                  )}
-                >
-                  <div className="grid md:grid-cols-[1fr_260px]">
-                    <div className="p-5">
-                      <div className="mb-4 flex flex-wrap items-center gap-2">
-                        <h3 className="heading text-base">{note.title}</h3>
-                        {note.label && (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.7rem] font-semibold"
-                            style={{ borderColor: note.labelColor, color: note.labelColor }}
-                          >
-                            <span className="size-2 rounded-full" style={{ backgroundColor: note.labelColor }} />
-                            {note.label}
-                          </span>
-                        )}
-                        <Badge tone={note.verified ? 'success' : 'warning'}>
-                          {note.verified ? <Check size={11} /> : null} {note.verified ? 'Verified' : 'Unverified'}
-                        </Badge>
-                        <Badge tone="neutral">{note.source}</Badge>
-                        <button
-                          type="button"
-                          className="btn btn-ghost ml-auto size-7 !px-0"
-                          onClick={() => setDraft(note)}
-                          title="Edit note"
-                        >
-                          <Type size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost size-7 !px-0"
-                          onClick={() => void removeNote(note.id)}
-                          title="Delete note"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
+              {categoryNotes.map((note) => {
+                const textBlocks = note.blocks.filter((block) => block.type === 'text')
+                const equations = note.blocks.filter((block) => block.type === 'equation')
+                const images = note.blocks.filter((block) => block.type === 'image')
+                const frameColor = note.label ? note.labelColor : undefined
 
-                      <div className="space-y-2">
-                        {note.blocks.filter((block) => block.type === 'text').map((block) => (
-                          <p key={block.id} className="text-sm leading-relaxed text-ink/90">
-                            {block.content}
-                            {block.caption && <span className="ml-2 text-xs text-muted">— {block.caption}</span>}
-                          </p>
-                        ))}
-                      </div>
-
-                      {note.blocks.some((block) => block.type === 'equation') && (
-                        <div className="mt-4 border-t border-line pt-3">
-                          <p className="mb-2 text-[0.65rem] font-bold uppercase tracking-wider text-muted">Formulas</p>
-                          <div className="space-y-2">
-                            {note.blocks.filter((block) => block.type === 'equation').map((block) => (
-                              <div key={block.id} className="rounded-lg bg-surface-2 p-3 font-mono text-sm tracking-wide">
-                                {block.content}
-                                {block.caption && <p className="mt-1 font-sans text-xs text-muted">{block.caption}</p>}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                const body = (
+                  <>
+                    <div className="space-y-2">
+                      {textBlocks.map((block) => (
+                        <p key={block.id} className="text-sm leading-relaxed text-ink/90">
+                          {block.content}
+                          {block.caption && <span className="ml-2 text-xs text-muted">— {block.caption}</span>}
+                        </p>
+                      ))}
                     </div>
-
-                    <div className="border-t border-line bg-surface-2 p-4 md:border-l md:border-t-0">
-                      <p className="mb-2 flex items-center gap-1.5 text-[0.65rem] font-bold uppercase tracking-wider text-muted">
-                        <FileImage size={13} /> Images
-                      </p>
-                      {note.blocks.filter((block) => block.type === 'image').length === 0 ? (
-                        <p className="text-xs text-muted">No images in this note.</p>
-                      ) : (
-                        <div className="space-y-3">
-                          {note.blocks.filter((block) => block.type === 'image').map((block) => (
-                            <div key={block.id}>
-                              {block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content) ? (
-                                <img src={block.content} alt={block.caption || 'Note image'} className="max-h-52 w-full rounded-lg border border-line object-contain" />
-                              ) : (
-                                <p className="rounded-lg border border-line bg-surface p-3 text-xs text-muted">{block.content}</p>
-                              )}
-                              {block.caption && <p className="mt-1 text-[0.7rem] text-muted">{block.caption}</p>}
+                    {equations.length > 0 && (
+                      <div className="mt-4 border-t border-line pt-3">
+                        <p className="mb-2 text-[0.65rem] font-bold uppercase tracking-wider text-muted">Formulas</p>
+                        <div className="space-y-2">
+                          {equations.map((block) => (
+                            <div key={block.id} className="rounded-lg bg-surface-2 p-3 font-mono text-sm tracking-wide">
+                              {block.content}
+                              {block.caption && <p className="mt-1 font-sans text-xs text-muted">{block.caption}</p>}
                             </div>
                           ))}
                         </div>
+                      </div>
+                    )}
+                  </>
+                )
+
+                return (
+                  <article
+                    key={note.id}
+                    draggable={labelFilter === 'all'}
+                    onDragStart={() => setDraggingId(note.id)}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={() => {
+                      if (draggingId) void moveNote(draggingId, note.id)
+                      setDraggingId(null)
+                    }}
+                    onDragEnd={() => setDraggingId(null)}
+                    className={cn(
+                      'card cursor-grab overflow-hidden transition active:cursor-grabbing',
+                      frameColor && 'border-2',
+                      draggingId === note.id && 'opacity-50 ring-2 ring-brand-400',
+                    )}
+                    style={frameColor ? { borderColor: frameColor } : undefined}
+                  >
+                    <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
+                      <h3 className="heading text-base">{note.title}</h3>
+                      {note.label && (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.7rem] font-semibold"
+                          style={{ borderColor: note.labelColor, color: note.labelColor }}
+                        >
+                          <span className="size-2 rounded-full" style={{ backgroundColor: note.labelColor }} />
+                          {note.label}
+                        </span>
                       )}
+                      <Badge tone={note.verified ? 'success' : 'warning'}>
+                        {note.verified ? <Check size={11} /> : null} {note.verified ? 'Verified' : 'Unverified'}
+                      </Badge>
+                      <Badge tone="neutral">{note.source}</Badge>
+                      <button
+                        type="button"
+                        className="btn btn-ghost ml-auto size-7 !px-0"
+                        onClick={() => setDraft(note)}
+                        title="Edit note"
+                      >
+                        <Type size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost size-7 !px-0"
+                        onClick={() => void removeNote(note.id)}
+                        title="Delete note"
+                      >
+                        <Trash2 size={13} />
+                      </button>
                     </div>
-                  </div>
-                </article>
-              ))}
+
+                    {images.length > 0 ? (
+                      <div className="grid md:grid-cols-[1fr_240px]">
+                        <div className="p-5">{body}</div>
+                        <div className="flex flex-wrap content-start gap-3 border-t border-line bg-surface-2 p-4 md:border-l md:border-t-0">
+                          {images.map((block) => (
+                            <div key={block.id} className="w-full">
+                              <div className="flex h-40 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface">
+                                {block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content) ? (
+                                  <img src={block.content} alt={block.caption || 'Note image'} className="h-full w-full object-contain" />
+                                ) : (
+                                  <FileImage size={28} className="text-muted" />
+                                )}
+                              </div>
+                              {block.caption && <p className="mt-1 text-center text-[0.7rem] text-muted">{block.caption}</p>}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-5">{body}</div>
+                    )}
+                  </article>
+                )
+              })}
             </div>
           )}
         </div>
@@ -573,7 +581,10 @@ function NoteEditor({
   }
 
   return (
-    <section className="card overflow-hidden">
+    <section
+      className={cn('card overflow-hidden', draft.label && 'border-2')}
+      style={draft.label ? { borderColor: draft.labelColor } : undefined}
+    >
       <div className="grid md:grid-cols-[1fr_300px]">
         <div className="p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
