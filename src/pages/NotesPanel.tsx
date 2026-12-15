@@ -40,6 +40,13 @@ const FORMULA_KEYS = [
   'Ω', 'μ', 'φ', 'Δ', 'Σ', '∫', 'π', 'θ', 'λ', 'ρ', '°', '→', '/', '()', 'ᵏˣ',
 ]
 
+/** Scientific-calculator style inserts — whole snippets, not just symbols. */
+const FORMULA_TEMPLATES = [
+  'sin(θ)', 'cos(θ)', 'tan(θ)', 'log(x)', 'ln(x)', 'eˣ', 'exp(x)',
+  'd/dx', 'dy/dx', '∂/∂x', '∫ f(x) dx', 'Σ xᵢ', 'lim(x→∞)', '√(x)',
+  'x² + C', 'a / b', '|x|', '∞', '∝', 'θ =', 'f(x) =', 'Δx', '1 / √(LC)',
+]
+
 export function NotesPanel() {
   const { catalog, notes, storeNote, removeNote, reorderNotes, availablePrograms } = useApp()
   const { user } = useAuth()
@@ -379,7 +386,7 @@ export function NotesPanel() {
           {categoryNotes.length === 0 ? (
             <EmptyState icon="📝" title="No notes in this topic" description="Fetch concepts from the question bank or create a blank note." />
           ) : (
-            <div className="mx-auto max-w-4xl space-y-4">
+            <div className="mx-auto max-w-3xl space-y-4">
               {categoryNotes.map((note) => {
                 const textBlocks = note.blocks.filter((block) => block.type === 'text')
                 const equations = note.blocks.filter((block) => block.type === 'equation')
@@ -425,42 +432,44 @@ export function NotesPanel() {
                     onDragEnd={() => setDraggingId(null)}
                     className={cn(
                       'card cursor-grab overflow-hidden transition active:cursor-grabbing',
-                      frameColor && 'border-2',
+                      frameColor && 'border-4',
                       draggingId === note.id && 'opacity-50 ring-2 ring-brand-400',
                     )}
                     style={frameColor ? { borderColor: frameColor } : undefined}
                   >
                     <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
-                      <h3 className="heading text-base">{note.title}</h3>
-                      {note.label && (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.7rem] font-semibold"
-                          style={{ borderColor: note.labelColor, color: note.labelColor }}
+                      <h3 className="heading min-w-0 flex-1 text-base">{note.title}</h3>
+                      <div className="ml-auto flex shrink-0 items-center gap-2">
+                        {note.label && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 text-[0.7rem] font-bold"
+                            style={{ borderColor: note.labelColor, color: note.labelColor }}
+                          >
+                            <span className="size-2 rounded-full" style={{ backgroundColor: note.labelColor }} />
+                            {note.label}
+                          </span>
+                        )}
+                        <Badge tone={note.verified ? 'success' : 'warning'}>
+                          {note.verified ? <Check size={11} /> : null} {note.verified ? 'Verified' : 'Unverified'}
+                        </Badge>
+                        <Badge tone="neutral">{note.source}</Badge>
+                        <button
+                          type="button"
+                          className="btn btn-ghost size-7 !px-0"
+                          onClick={() => setDraft(note)}
+                          title="Edit note"
                         >
-                          <span className="size-2 rounded-full" style={{ backgroundColor: note.labelColor }} />
-                          {note.label}
-                        </span>
-                      )}
-                      <Badge tone={note.verified ? 'success' : 'warning'}>
-                        {note.verified ? <Check size={11} /> : null} {note.verified ? 'Verified' : 'Unverified'}
-                      </Badge>
-                      <Badge tone="neutral">{note.source}</Badge>
-                      <button
-                        type="button"
-                        className="btn btn-ghost ml-auto size-7 !px-0"
-                        onClick={() => setDraft(note)}
-                        title="Edit note"
-                      >
-                        <Type size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost size-7 !px-0"
-                        onClick={() => void removeNote(note.id)}
-                        title="Delete note"
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                          <Type size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost size-7 !px-0"
+                          onClick={() => void removeNote(note.id)}
+                          title="Delete note"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
                     </div>
 
                     {images.length > 0 ? (
@@ -554,7 +563,7 @@ function NoteEditor({
         />
         {type === 'equation' && (
           <div className="mt-2 rounded-lg border border-line bg-surface p-2">
-            <p className="mb-1.5 text-[0.65rem] font-semibold text-muted">Insert symbol / notation</p>
+            <p className="mb-1.5 text-[0.65rem] font-semibold text-muted">Symbols</p>
             <div className="flex flex-wrap gap-1">
               {FORMULA_KEYS.map((key) => (
                 <button
@@ -562,6 +571,20 @@ function NoteEditor({
                   type="button"
                   onClick={() => insertAtCursor(block.id, key)}
                   className="min-w-7 rounded-md border border-line bg-surface-2 px-1.5 py-1 font-mono text-xs hover:border-brand-400"
+                  title={`Insert ${key}`}
+                >
+                  {key}
+                </button>
+              ))}
+            </div>
+            <p className="mb-1.5 mt-2 text-[0.65rem] font-semibold text-muted">Scientific keys</p>
+            <div className="flex flex-wrap gap-1">
+              {FORMULA_TEMPLATES.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => insertAtCursor(block.id, key)}
+                  className="rounded-md border border-line bg-brand-50 px-2 py-1 font-mono text-xs text-brand-700 hover:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300"
                   title={`Insert ${key}`}
                 >
                   {key}
@@ -582,7 +605,7 @@ function NoteEditor({
 
   return (
     <section
-      className={cn('card overflow-hidden', draft.label && 'border-2')}
+      className={cn('card overflow-hidden', draft.label && 'border-4')}
       style={draft.label ? { borderColor: draft.labelColor } : undefined}
     >
       <div className="grid md:grid-cols-[1fr_300px]">
