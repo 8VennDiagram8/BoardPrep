@@ -21,7 +21,7 @@ The catalog is data-driven, so more programs, subjects and topics can be added l
 - Flashcards with flip, shuffle, known/review-again tracking, plus AI-generated and manually typed **concept-only** cards
 - **Question bank tools** — generate questions with AI, extract them from uploaded PDFs, or type them manually — all with answers and solutions
 - **Questionnaires** — admin-only full question bank with answers and solutions; filter by program/subject/topic and search
-- **Notes** — fetch concepts, formulas and explanations from the bank into a note that must be verified before saving; build cards with text, equation and image blocks, organized per subject and topic
+- **Notes** (sidebar page) — fetch concepts, formulas and explanations from the bank into a note that must be verified before saving; build cards with text, equation and image blocks, organized per subject and topic
 - Progress analytics: accuracy trend, mastery table, streak and session history
 - Header shows the number of users **online now** via Supabase Realtime presence and a rotating daily motivational quote
 - Guest (demo) mode is **viewing only** — guests can browse programs and topics but cannot take practice drills or mock exams, use flashcards, or access the question bank

@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  NotebookPen,
   Quote,
   Settings2,
   Target,
@@ -33,6 +34,7 @@ const mainNav = [
   { to: '/flashcards', label: 'Flashcards', icon: Layers3, end: false },
   { to: '/organize', label: 'Organize', icon: CalendarDays, end: false },
   { to: '/questions', label: 'Question Bank', icon: WandSparkles, end: false },
+  { to: '/notes', label: 'Notes', icon: NotebookPen, end: false },
   { to: '/progress', label: 'Progress', icon: GraduationCap, end: false },
 ]
 
@@ -61,7 +63,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </p>
         <ul className="space-y-1">
           {mainNav.map(({ to, label, icon: Icon, end }) => {
-            const disabled = isGuest && ['/practice', '/flashcards', '/questions'].includes(to)
+            const disabled = isGuest && ['/practice', '/flashcards', '/questions', '/notes'].includes(to)
             return (
             <li key={to}>
               {disabled ? (

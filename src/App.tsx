@@ -6,6 +6,7 @@ import { PresenceProvider } from './context/PresenceContext'
 import { Auth } from './pages/Auth'
 import { AuthCallback } from './pages/AuthCallback'
 import { Feedback } from './pages/Feedback'
+import { Notes } from './pages/Notes'
 import { Dashboard } from './pages/Dashboard'
 import { Flashcards } from './pages/Flashcards'
 import { Practice } from './pages/Practice'
@@ -59,6 +60,7 @@ export default function App() {
               <Route path="/generate" element={<QuestionGenerator />} />
               <Route path="/questions" element={<QuestionGenerator />} />
               <Route path="/organize" element={<Organize />} />
+              <Route path="/notes" element={<Notes />} />
               <Route path="/feedback" element={<Feedback />} />
               <Route path="/progress" element={<Progress />} />
               <Route path="/results/:attemptId" element={<Results />} />

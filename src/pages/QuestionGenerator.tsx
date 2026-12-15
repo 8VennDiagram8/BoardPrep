@@ -6,7 +6,6 @@ import {
   Database,
   FileUp,
   LoaderCircle,
-  NotebookPen,
   PencilLine,
   Save,
   Sparkles,
@@ -35,10 +34,10 @@ import {
 import { createId } from '../lib/local'
 import type { Difficulty, ProgramId, Question } from '../lib/types'
 import { cn } from '../lib/utils'
-import { NotesPanel, QuestionnairesPanel } from './QuestionBankExtras'
+import { QuestionnairesPanel } from './QuestionBankExtras'
 
 type Scope = 'topic' | 'subject' | 'program'
-type Tab = 'generate' | 'pdf' | 'manual' | 'questionnaires' | 'notes'
+type Tab = 'generate' | 'pdf' | 'manual' | 'questionnaires'
 
 interface TopicPickerProps {
   programId: ProgramId
@@ -893,7 +892,6 @@ export function QuestionGenerator() {
     { id: 'pdf', label: 'Import PDF', icon: FileUp },
     { id: 'manual', label: 'Type manually', icon: PencilLine },
     { id: 'questionnaires', label: 'Questionnaires', icon: BookOpenCheck },
-    { id: 'notes', label: 'Notes', icon: NotebookPen },
   ]
 
   if (isGuest) {
@@ -933,7 +931,6 @@ export function QuestionGenerator() {
       {tab === 'pdf' && <PdfImportPanel key={`pdf-${tabKey}`} />}
       {tab === 'manual' && <ManualPanel key={`manual-${tabKey}`} />}
       {tab === 'questionnaires' && <QuestionnairesPanel key={`questionnaires-${tabKey}`} />}
-      {tab === 'notes' && <NotesPanel key={`notes-${tabKey}`} />}
     </div>
   )
 }
