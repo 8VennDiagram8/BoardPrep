@@ -238,7 +238,7 @@ function GeneratePanel() {
   const [topicId, setTopicId] = useState('')
   const [scope, setScope] = useState<Scope>('topic')
   const [difficulty, setDifficulty] = useState<'mixed' | Difficulty>('mixed')
-  const [perTopic, setPerTopic] = useState(3)
+  const [perTopic, setPerTopic] = useState(10)
   const [localError, setLocalError] = useState<string | null>(null)
 
   const targets = useMemo<GenerateTarget[]>(() => {
@@ -310,10 +310,16 @@ function GeneratePanel() {
         </div>
         <DifficultySelect value={difficulty} onChange={setDifficulty} />
         <label className="mb-5 block">
-          <span className="mb-1.5 flex items-center justify-between text-xs font-semibold text-muted">
-            <span>Questions per topic</span><span className="text-ink">{perTopic}</span>
-          </span>
-          <input type="range" min={1} max={10} value={perTopic} onChange={(event) => setPerTopic(Number(event.target.value))} className="w-full accent-brand-600" />
+          <span className="mb-1.5 block text-xs font-semibold text-muted">Questions per topic</span>
+          <select
+            className="input"
+            value={perTopic}
+            onChange={(event) => setPerTopic(Number(event.target.value))}
+          >
+            {Array.from({ length: 10 }, (_, index) => (index + 1) * 10).map((value) => (
+              <option key={value} value={value}>{value} questions</option>
+            ))}
+          </select>
         </label>
         <button
           type="button"

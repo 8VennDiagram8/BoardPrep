@@ -66,7 +66,7 @@ export function Practice() {
     (question) => selectedTopics.length === 0 || selectedTopics.includes(question.topicId),
   )
   const maxQuestions = Math.max(1, availableQuestions.length)
-  const effectiveCount = Math.min(50, setupCount, maxQuestions)
+  const effectiveCount = Math.min(setupCount, maxQuestions)
 
   /* ------------------------------ session start --------------------------- */
   const startSession = useCallback(
@@ -78,9 +78,7 @@ export function Practice() {
         : programQuestions.filter((question) => topicIds.includes(question.topicId))
       if (pool.length === 0) return
 
-      const selected = mode === 'mock'
-        ? pickRandom(pool, Math.min(100, settings.examMinutes * 2, pool.length))
-        : pickRandom(pool, Math.min(50, requestedCount, pool.length))
+      const selected = pickRandom(pool, Math.min(100, requestedCount, pool.length))
 
       const onlyTopic = topicIds.length === 1 ? topicIds[0] : null
       const selectedSubjects = new Set(topicIds.map((id) => topic(id)?.subjectId).filter(Boolean))
@@ -444,23 +442,22 @@ export function Practice() {
                 · {availableQuestions.length} questions available
               </p>
 
-              {setupMode === 'practice' ? (
-                <div className="mt-4">
-                  <div className="mb-1.5 flex items-center justify-between text-xs font-semibold text-muted">
-                    <span>Questions</span>
-                    <span className="text-ink">{effectiveCount} available</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={3}
-                    max={Math.max(3, Math.min(50, maxQuestions))}
-                    value={Math.min(50, setupCount, Math.max(3, maxQuestions))}
-                    onChange={(event) => setSetupCount(Number(event.target.value))}
-                    className="w-full accent-brand-600"
-                  />
-                </div>
-              ) : (
-                <div className="mt-4 rounded-xl border border-line bg-surface-2 p-3 text-xs leading-relaxed text-muted">
+              <label className="mt-4 block">
+                <span className="mb-1.5 block text-xs font-semibold text-muted">
+                  Number of questions · {effectiveCount} available
+                </span>
+                <select
+                  className="input"
+                  value={setupCount}
+                  onChange={(event) => setSetupCount(Number(event.target.value))}
+                >
+                  {Array.from({ length: 10 }, (_, index) => (index + 1) * 10).map((value) => (
+                    <option key={value} value={value}>{value} questions</option>
+                  ))}
+                </select>
+              </label>
+              {setupMode === 'mock' && (
+                <div className="mt-3 rounded-xl border border-line bg-surface-2 p-3 text-xs leading-relaxed text-muted">
                   <Sparkles size={15} className="mb-1.5 text-brand-500" />
                   Timed exam · <strong className="text-ink">{settings.examMinutes} minutes</strong>.
                   Answers are locked once selected.
@@ -494,7 +491,7 @@ export function Practice() {
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Items</dt>
                 <dd className="font-semibold">
-                  {setupMode === 'mock' ? Math.min(100, settings.examMinutes * 2, maxQuestions) : effectiveCount}
+                  {effectiveCount}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">

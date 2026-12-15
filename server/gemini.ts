@@ -326,7 +326,7 @@ async function callGemini(
   input: GenerateQuestionsInput,
   maxCount?: number,
 ): Promise<Question[]> {
-  return requestWithFallback(parts, apiKey, responseSchema, 32768, (text) => {
+  return requestWithFallback(parts, apiKey, responseSchema, 65536, (text) => {
     let parsed: { questions?: GeminiQuestion[] }
     try {
       parsed = JSON.parse(stripCodeFence(text)) as { questions?: GeminiQuestion[] }
@@ -371,7 +371,7 @@ export async function generateQuestions(
   input: GenerateQuestionsInput,
   apiKey: string,
 ): Promise<Question[]> {
-  const count = Math.min(20, Math.max(1, Math.floor(Number(input.count) || 5)))
+  const count = Math.min(100, Math.max(1, Math.floor(Number(input.count) || 10)))
   return callGemini([{ text: buildPrompt({ ...input, count }) }], apiKey, input, count)
 }
 

@@ -15,7 +15,7 @@ The catalog is data-driven, so more programs, subjects and topics can be added l
 ## Features
 
 - Program and subject browser with per-topic progress
-- Topic practice drills with instant feedback and explanations; select one, multiple, or all topics per session, up to 50 questions
+- Topic practice drills with instant feedback and explanations; select one, multiple, or all topics per session, with a 10–100 question dropdown in steps of 10
 - Timed mixed-subject mock exams with a countdown and locked answers, up to 100 items
 - Results page with score, subject breakdown and full answer review
 - Flashcards with flip, shuffle, known/review-again tracking, plus AI-generated and manually typed **concept-only** cards
@@ -98,7 +98,7 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 Open **Question Bank** in the sidebar. It has three tabs:
 
-- **Generate** — pick a board, subject and scope (single topic, all topics in a subject, or all topics in the program), choose questions per topic, then generate. Every item has four options, one correct answer and a written solution.
+- **Generate** — pick a board, subject and scope (single topic, all topics in a subject, or all topics in the program), choose 10–100 questions per topic from a dropdown, then generate. Every item has four options, one correct answer and a written solution.
 - **Import PDF** — upload a PDF (up to 20 MB). Large files are split into page batches in the browser and processed one batch at a time, so dense questionnaires (hundreds or thousands of items) aren't cut off by a single response limit. Choose **Pages per batch** (2–10; smaller = more thorough). With **auto-detect topic per question** on (default), each question is classified into the most relevant topic — even when the questionnaire is randomly ordered — and the preview groups questions by detected topic. You can turn it off to tag everything under one chosen topic.
 - **Type manually** — enter a question and four options. If the answer isn't given, click **Generate answer & solution** to have the correct option, explanation and difficulty filled in automatically. Build a draft and save it when done; you can edit draft items before saving.
 
