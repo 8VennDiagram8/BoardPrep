@@ -146,6 +146,24 @@ const responseSchema = {
   required: ['questions'],
 }
 
+const MATH_FORMAT_RULES = [
+  '- Write all mathematics in plain Unicode text. NEVER use LaTeX, dollar signs, backslashes, \\frac, \\sqrt, ^{}, _{} or Markdown math delimiters.',
+  '- Use Unicode symbols and super/subscripts where possible: ² ³ ⁴ ⁿ ₀ ₁ ₂ ₙ × ÷ √ ≈ ≠ ≤ ≥ ± Ω μ φ Δ Σ ∫ π θ λ ρ °.',
+  '- Write formulas inline and readably: "I = V / R", "Vrms = Vp / √2", "P = I²R", "Ns = 120f / P", "Q = CiA", "√(a² + b²)".',
+  '- Convert code-style exponents to superscripts (x², eᵏˣ) and fractions to "a / b". Never leave raw caret, brace or backslash notation in the question or solution.',
+]
+
+function programDiscipline(programId: ProgramId): string {
+  const disciplines: Record<ProgramId, string> = {
+    ecele: 'Electronics and Communications Engineering (ECE)',
+    ectle: 'Electronics Technician (ET) practice',
+    cele: 'Civil Engineering (CE)',
+    mele: 'Mechanical Engineering (ME)',
+    reele: 'Electrical Engineering (EE)',
+  }
+  return disciplines[programId] ?? 'the licensed engineering profession'
+}
+
 /**
  * Shared persona and domain grounding. Keeps generated content tied to the
  * actual PRC board exam instead of drifting into generic textbook material.
@@ -156,32 +174,32 @@ function examinerGuidance(
   subjectName: string,
   topicName: string,
 ): string[] {
-  const discipline =
-    programId === 'ecele'
-      ? 'Electronics and Communications Engineering (ECE)'
-      : 'Electronics Technician (ET) practice'
+  const discipline = programDiscipline(programId)
   const subject = subjectName.toLowerCase()
 
   const lines = [
     'You are a Philippine PRC board examiner writing material for this specific licensure exam. Think like an examiner who sets the actual board exam — not a generic textbook author.',
     `Exam: ${programName} (${programId.toUpperCase()}) — ${discipline}.`,
     `Subject: ${subjectName}. Topic: ${topicName}.`,
-    'Every item must be relevant to this exam and this discipline. Never write questions from unrelated fields or with no connection to the profession.',
+    'Ground most content in this exam and discipline; general engineering board-exam questions are allowed only in the proportion stated below.',
   ]
 
   if (subject.includes('math')) {
     lines.push(
-      'This is a mathematics subject, but frame every problem in an electronics/electrical engineering setting: circuits, signals, electromagnetics, communications, semiconductor devices or control systems.',
-      'Use board-exam-style advanced engineering mathematics — differential equations, Laplace and Fourier transforms, complex variables, vector calculus and engineering data analysis — applied to ECE/ET problems.',
-      'Example: instead of a bare "solve dy/dx + 2y = 0", ask about the natural response of an RC circuit or a damped system governed by that equation.',
+      `This is a mathematics subject, but frame the program-related problems in ${discipline} settings: circuits, signals, structures, machines, fluids, power systems or control systems as appropriate.`,
+      'Use board-exam-style advanced engineering mathematics — differential equations, Laplace and Fourier transforms, complex variables, vector calculus and engineering data analysis — applied to that discipline.',
+      'Example: instead of a bare "solve dy/dx + 2y = 0", ask about the natural response of a circuit or a damped mechanical system governed by that equation.',
+      ...MATH_FORMAT_RULES,
     )
   } else if (programId === 'ectle') {
     lines.push(
       'Keep everything at the Electronics Technician level: practical equipment, components, test instruments, maintenance and repair, and the Philippine Electronics Code, Philippine Electrical Code and RA 9292.',
+      ...MATH_FORMAT_RULES,
     )
   } else {
     lines.push(
-      'Ground content in ECE practice: electronic devices and circuits, electromagnetics, communications, digital logic, microcontrollers, feedback control, and economics/ethics as applied to the profession.',
+      `Ground content in ${discipline} practice: its core subjects, codes, professional ethics and workplace situations.`,
+      ...MATH_FORMAT_RULES,
     )
   }
 
@@ -204,6 +222,8 @@ function buildPrompt(input: GenerateQuestionsInput): string {
     ...examinerGuidance(input.programId, input.programName, input.subjectName, input.topicName),
     '',
     `Write exactly ${input.count} original multiple-choice questions on the topic below.`,
+    '',
+    `CONTENT MIX: about 60% of the questions must be grounded in ${programDiscipline(input.programId)} (real devices, systems, codes, calculations and scenarios from that field), and about 40% must be general board-exam style questions on core engineering principles, reasoning, data analysis and professional practice. Round to the nearest whole question; if only one question is requested, make it program-related. Do not label which is which.`,
     '',
     'Requirements for every question:',
     '- Four plausible options, with exactly one unambiguously correct answer.',
