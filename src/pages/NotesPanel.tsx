@@ -12,8 +12,9 @@ import {
   Trash2,
   Type,
   WandSparkles,
+  X,
 } from 'lucide-react'
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { Badge, EmptyState } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -70,6 +71,7 @@ export function NotesPanel() {
   const [draft, setDraft] = useState<StudyNote | null>(null)
   const [labelFilter, setLabelFilter] = useState('all')
   const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [lightbox, setLightbox] = useState<{ src: string; caption?: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -101,6 +103,15 @@ export function NotesPanel() {
     item.subjectId === activeSubjectId &&
     item.topicId === activeTopicId,
   )
+
+  useEffect(() => {
+    if (!lightbox) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setLightbox(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [lightbox])
 
   function changeProgram(next: ProgramId) {
     setProgramId(next)
@@ -493,13 +504,20 @@ export function NotesPanel() {
                         <div className="flex flex-wrap content-start gap-3 border-t border-line bg-surface-2 p-4 md:border-l md:border-t-0">
                           {images.map((block) => (
                             <div key={block.id} className="w-full">
-                              <div className="flex h-40 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface">
-                                {block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content) ? (
+                              {block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setLightbox({ src: block.content, caption: block.caption })}
+                                  className="flex h-40 w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface transition hover:border-brand-400"
+                                  title="Click to view full image"
+                                >
                                   <img src={block.content} alt={block.caption || 'Note image'} className="h-full w-full object-contain" />
-                                ) : (
+                                </button>
+                              ) : (
+                                <div className="flex h-40 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface">
                                   <FileImage size={28} className="text-muted" />
-                                )}
-                              </div>
+                                </div>
+                              )}
                               {block.caption && <p className="mt-1 text-center text-[0.7rem] text-muted">{block.caption}</p>}
                             </div>
                           ))}
@@ -516,6 +534,36 @@ export function NotesPanel() {
         </div>
       )}
 
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6 backdrop-blur-sm"
+          onClick={() => setLightbox(null)}
+          role="presentation"
+        >
+          <div
+            className="max-h-full w-full max-w-4xl rounded-2xl border border-white/15 bg-surface p-4 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="truncate text-sm font-semibold text-ink">{lightbox.caption || 'Note image'}</p>
+              <button
+                type="button"
+                onClick={() => setLightbox(null)}
+                className="btn btn-secondary !px-3 !py-1.5 !text-xs"
+              >
+                <X size={15} /> Close
+              </button>
+            </div>
+            <div className="flex max-h-[75vh] items-center justify-center overflow-auto rounded-xl bg-bg-soft p-3">
+              <img
+                src={lightbox.src}
+                alt={lightbox.caption || 'Note image'}
+                className="max-h-[70vh] max-w-full rounded-lg object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
