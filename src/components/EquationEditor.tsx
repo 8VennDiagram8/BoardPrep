@@ -14,6 +14,48 @@ interface ToolbarItem {
   latex: string
 }
 
+export const GREEK_ITEMS: ToolbarItem[] = [
+  { label: 'α', latex: '\\alpha' }, { label: 'β', latex: '\\beta' },
+  { label: 'γ', latex: '\\gamma' }, { label: 'δ', latex: '\\delta' },
+  { label: 'ε', latex: '\\epsilon' }, { label: 'ζ', latex: '\\zeta' },
+  { label: 'η', latex: '\\eta' }, { label: 'θ', latex: '\\theta' },
+  { label: 'ι', latex: '\\iota' }, { label: 'κ', latex: '\\kappa' },
+  { label: 'λ', latex: '\\lambda' }, { label: 'μ', latex: '\\mu' },
+  { label: 'ν', latex: '\\nu' }, { label: 'ξ', latex: '\\xi' },
+  { label: 'π', latex: '\\pi' }, { label: 'ρ', latex: '\\rho' },
+  { label: 'σ', latex: '\\sigma' }, { label: 'τ', latex: '\\tau' },
+  { label: 'υ', latex: '\\upsilon' }, { label: 'φ', latex: '\\phi' },
+  { label: 'χ', latex: '\\chi' }, { label: 'ψ', latex: '\\psi' },
+  { label: 'ω', latex: '\\omega' },
+  { label: 'Γ', latex: '\\Gamma' }, { label: 'Δ', latex: '\\Delta' },
+  { label: 'Θ', latex: '\\Theta' }, { label: 'Λ', latex: '\\Lambda' },
+  { label: 'Ξ', latex: '\\Xi' }, { label: 'Π', latex: '\\Pi' },
+  { label: 'Σ', latex: '\\Sigma' }, { label: 'Φ', latex: '\\Phi' },
+  { label: 'Ψ', latex: '\\Psi' }, { label: 'Ω', latex: '\\Omega' },
+]
+
+export const SYMBOL_ITEMS: ToolbarItem[] = [
+  { label: '∞', latex: '\\infty' }, { label: '∇', latex: '\\nabla' },
+  { label: '∂', latex: '\\partial' }, { label: '∝', latex: '\\propto' },
+  { label: '±', latex: '\\pm' }, { label: '∓', latex: '\\mp' },
+  { label: '×', latex: '\\times' }, { label: '÷', latex: '\\div' },
+  { label: '≤', latex: '\\le' }, { label: '≥', latex: '\\ge' },
+  { label: '≠', latex: '\\ne' }, { label: '≈', latex: '\\approx' },
+  { label: '≡', latex: '\\equiv' }, { label: '∼', latex: '\\sim' },
+  { label: '≪', latex: '\\ll' }, { label: '≫', latex: '\\gg' },
+  { label: '∈', latex: '\\in' }, { label: '∉', latex: '\\notin' },
+  { label: '⊂', latex: '\\subset' }, { label: '⊃', latex: '\\supset' },
+  { label: '⊆', latex: '\\subseteq' }, { label: '⊇', latex: '\\supseteq' },
+  { label: '∪', latex: '\\cup' }, { label: '∩', latex: '\\cap' },
+  { label: '∅', latex: '\\emptyset' }, { label: '∀', latex: '\\forall' },
+  { label: '∃', latex: '\\exists' }, { label: '∴', latex: '\\therefore' },
+  { label: '∠', latex: '\\angle' }, { label: '⊥', latex: '\\perp' },
+  { label: '∥', latex: '\\parallel' }, { label: '°', latex: '^\\circ' },
+  { label: 'ℓ', latex: '\\ell' }, { label: 'ℏ', latex: '\\hbar' },
+  { label: 'ℝ', latex: '\\mathbb{R}' }, { label: 'ℂ', latex: '\\mathbb{C}' },
+  { label: 'ℤ', latex: '\\mathbb{Z}' }, { label: 'ℕ', latex: '\\mathbb{N}' },
+]
+
 const TOOLBAR: Array<{ category: string; items: ToolbarItem[] }> = [
   {
     category: 'Fractions',
@@ -97,16 +139,7 @@ const TOOLBAR: Array<{ category: string; items: ToolbarItem[] }> = [
   },
   {
     category: 'Operators',
-    items: [
-      { label: '×', latex: '\\times' },
-      { label: '÷', latex: '\\div' },
-      { label: '±', latex: '\\pm' },
-      { label: '≤', latex: '\\le' },
-      { label: '≥', latex: '\\ge' },
-      { label: '≈', latex: '\\approx' },
-      { label: '∂', latex: '\\partial' },
-      { label: '∇', latex: '\\nabla' },
-    ],
+    items: SYMBOL_ITEMS,
   },
   {
     category: 'Matrices',
@@ -118,15 +151,7 @@ const TOOLBAR: Array<{ category: string; items: ToolbarItem[] }> = [
   },
   {
     category: 'Greek',
-    items: [
-      { label: 'α', latex: '\\alpha' }, { label: 'β', latex: '\\beta' },
-      { label: 'γ', latex: '\\gamma' }, { label: 'δ', latex: '\\delta' },
-      { label: 'θ', latex: '\\theta' }, { label: 'λ', latex: '\\lambda' },
-      { label: 'μ', latex: '\\mu' }, { label: 'π', latex: '\\pi' },
-      { label: 'ρ', latex: '\\rho' }, { label: 'σ', latex: '\\sigma' },
-      { label: 'φ', latex: '\\phi' }, { label: 'ω', latex: '\\omega' },
-      { label: 'Δ', latex: '\\Delta' }, { label: 'Ω', latex: '\\Omega' },
-    ],
+    items: GREEK_ITEMS,
   },
 ]
 
@@ -155,7 +180,9 @@ const KEYBOARD_GROUPS: Array<{ label: string; keys: ToolbarItem[] }> = [
   {
     label: 'Functions',
     keys: TOOLBAR.find((item) => item.category === 'Functions')!.items,
-    },
+  },
+  { label: 'Greek letters', keys: GREEK_ITEMS },
+  { label: 'Math symbols', keys: SYMBOL_ITEMS },
 ]
 
 /** Converts a subset of LaTeX to a math.js expression (never executes JS). */
