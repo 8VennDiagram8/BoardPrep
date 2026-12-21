@@ -14,7 +14,12 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react'
-import { Fragment, useEffect, useState, type ChangeEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type ChangeEvent } from 'react'
+import katex from 'katex'
+
+const EquationEditor = lazy(() =>
+  import('../components/EquationEditor').then((module) => ({ default: module.EquationEditor })),
+)
 import { Badge, EmptyState } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -36,36 +41,13 @@ const LABEL_COLORS = [
   '#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#a855f7',
 ]
 
-const FORMULA_KEYS = [
-  '²', '³', 'ⁿ', '₀', '₁', '₂', 'ₙ', '√', '×', '÷', '≈', '≠', '≤', '≥', '±',
-  'Ω', 'μ', 'φ', 'Δ', 'Σ', '∫', 'π', 'θ', 'λ', 'ρ', '°', '→', '/', '()', 'ᵏˣ',
-]
-
-/** Scientific-calculator style inserts — whole snippets, not just symbols. */
-const FORMULA_TEMPLATES = [
-  'sin(θ)', 'cos(θ)', 'tan(θ)', 'log(x)', 'ln(x)', 'eˣ', 'exp(x)',
-  'd/dx', 'dy/dx', '∂/∂x', '∫ f(x) dx', 'Σ xᵢ', 'lim(x→∞)', '√(x)',
-  'x² + C', 'a⁄b', '|x|', '∞', '∝', 'θ =', 'f(x) =', 'Δx', '1⁄√(LC)',
-]
-
-/** Upright fraction slash for readable, non-italic fractions. */
-function uprightFractions(value: string): string {
-  return value.replace(/(\S+)\s*\/\s*(\S+)/g, '$1⁄$2')
-}
-
-/** Microsoft-Equation-like structures; □ marks a fill-in box. */
-const FORMULA_STRUCTURES = [
-  { label: 'Fraction', template: '□⁄□' },
-  { label: 'Integral', template: '∫₍□₎^₍□₎ □ d□' },
-  { label: 'Summation', template: 'Σ₍□₎^₍□₎ □' },
-  { label: 'Limit', template: 'lim₍□→□₎ □' },
-  { label: 'Exponent', template: '□⁽□⁾' },
-  { label: 'Root', template: '⁽□⁾√□' },
-]
-
-function fillFormula(template: string, values: string[]): string {
-  let index = 0
-  return template.replace(/□/g, () => values[index++] || '□')
+/** Renders stored LaTeX with KaTeX; plain text still renders fine. */
+function renderFormula(latex: string): string {
+  try {
+    return katex.renderToString(latex, { throwOnError: false, displayMode: true })
+  } catch {
+    return latex
+  }
 }
 
 export function NotesPanel() {
@@ -439,8 +421,11 @@ export function NotesPanel() {
                         <p className="mb-2 text-[0.65rem] font-bold uppercase tracking-wider text-muted">Formulas</p>
                         <div className="space-y-2">
                           {equations.map((block) => (
-                            <div key={block.id} className="rounded-lg bg-surface-2 p-3 font-mono text-sm not-italic tracking-wide">
-                              {uprightFractions(block.content)}
+                            <div key={block.id} className="rounded-lg bg-surface-2 p-3">
+                              <div
+                                className="overflow-x-auto text-sm"
+                                dangerouslySetInnerHTML={{ __html: renderFormula(block.content) }}
+                              />
                               {block.caption && <p className="mt-1 font-sans text-xs text-muted">{block.caption}</p>}
                             </div>
                           ))}
@@ -573,28 +558,6 @@ export function NotesPanel() {
   )
 }
 
-/** Inserts a Microsoft-Equation-style structure with fill-in boxes. */
-function FormulaBuilder({ onStructure }: { onStructure: (template: string) => void }) {
-  return (
-    <div className="mt-2 rounded-lg border border-brand-200 bg-brand-50/60 p-2 dark:border-brand-800 dark:bg-brand-500/10">
-      <p className="mb-1.5 text-[0.65rem] font-semibold text-muted">Insert structure (fill the boxes below)</p>
-      <div className="flex flex-wrap gap-1">
-        {FORMULA_STRUCTURES.map((structure) => (
-          <button
-            key={structure.label}
-            type="button"
-            onClick={() => onStructure(structure.template)}
-            className="rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs not-italic hover:border-brand-400"
-            title={structure.label}
-          >
-            {structure.template}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 interface NoteEditorProps {
   draft: StudyNote
   onDraft: (patch: Partial<StudyNote>) => void
@@ -621,19 +584,6 @@ function NoteEditor({
   const equationBlocks = draft.blocks.filter((block) => block.type === 'equation')
   const imageBlocks = draft.blocks.filter((block) => block.type === 'image')
 
-  function insertAtCursor(blockId: string, value: string) {
-    const element = document.getElementById(`note-block-${blockId}`) as HTMLTextAreaElement | null
-    const block = draft.blocks.find((item) => item.id === blockId)
-    if (!element || !block) return
-    const start = element.selectionStart ?? block.content.length
-    const end = element.selectionEnd ?? start
-    onBlock(blockId, { content: block.content.slice(0, start) + value + block.content.slice(end) })
-    requestAnimationFrame(() => {
-      element.focus()
-      element.setSelectionRange(start + value.length, start + value.length)
-    })
-  }
-
   function blockField(block: NoteBlock, type: 'text' | 'equation') {
     return (
       <div key={block.id} className="rounded-lg border border-line bg-surface-2 p-3">
@@ -644,81 +594,20 @@ function NoteEditor({
             <Trash2 size={12} />
           </button>
         </div>
-        <textarea
-          id={`note-block-${block.id}`}
-          className={cn('input min-h-16 resize-y', type === 'equation' && 'font-mono text-sm')}
-          value={block.content}
-          onChange={(event) => onBlock(block.id, { content: event.target.value })}
-          placeholder={type === 'equation' ? 'e.g. Vrms = Vp / √2' : 'Concept or explanation…'}
-        />
-        {type === 'equation' && (
-          <div className="mt-2 rounded-lg border border-line bg-surface p-2">
-            <p className="mb-1.5 text-[0.65rem] font-semibold text-muted">Symbols</p>
-            <div className="flex flex-wrap gap-1">
-              {FORMULA_KEYS.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => insertAtCursor(block.id, key)}
-                  className="min-w-7 rounded-md border border-line bg-surface-2 px-1.5 py-1 font-mono text-xs hover:border-brand-400"
-                  title={`Insert ${key}`}
-                >
-                  {key}
-                </button>
-              ))}
-            </div>
-            <p className="mb-1.5 mt-2 text-[0.65rem] font-semibold text-muted">Scientific keys</p>
-            <div className="flex flex-wrap gap-1">
-              {FORMULA_TEMPLATES.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => insertAtCursor(block.id, key)}
-                  className="rounded-md border border-line bg-brand-50 px-2 py-1 font-mono text-xs text-brand-700 hover:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300"
-                  title={`Insert ${key}`}
-                >
-                  {key}
-                </button>
-              ))}
-            </div>
-            <FormulaBuilder
-              onStructure={(template) => {
-                const values = (template.match(/□/g) ?? []).map(() => '')
-                onBlock(block.id, {
-                  formula: { template, values },
-                  content: fillFormula(template, values),
-                })
-              }}
+        {type === 'equation' ? (
+          <Suspense fallback={<div className="input min-h-20 animate-pulse" />}>
+            <EquationEditor
+              value={block.content}
+              onChange={(next) => onBlock(block.id, { content: next })}
             />
-            {block.formula && (
-              <div className="mt-2 rounded-lg border border-brand-200 bg-surface p-2 dark:border-brand-800">
-                <p className="mb-1.5 text-[0.65rem] font-semibold text-muted">Fill the boxes</p>
-                <div className="flex flex-wrap items-center gap-1 font-mono text-sm not-italic">
-                  {block.formula.template.split('□').map((part, index, parts) => (
-                    <Fragment key={index}>
-                      <span className="whitespace-pre-wrap">{part}</span>
-                      {index < parts.length - 1 && (
-                        <input
-                          value={block.formula?.values[index] ?? ''}
-                          onChange={(event) => {
-                            const template = block.formula?.template ?? ''
-                            const values = [...(block.formula?.values ?? [])]
-                            values[index] = event.target.value
-                            onBlock(block.id, {
-                              formula: { template, values },
-                              content: fillFormula(template, values),
-                            })
-                          }}
-                          className="w-12 rounded border-b-2 border-brand-500 bg-brand-50 px-1 py-0.5 text-center text-xs outline-none"
-                          placeholder="□"
-                        />
-                      )}
-                    </Fragment>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          </Suspense>
+        ) : (
+          <textarea
+            className="input min-h-16 resize-y"
+            value={block.content}
+            onChange={(event) => onBlock(block.id, { content: event.target.value })}
+            placeholder="Concept or explanation…"
+          />
         )}
         <input
           className="input mt-2 !py-1 !text-xs"
