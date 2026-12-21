@@ -31,6 +31,14 @@ The catalog is data-driven, so more programs, subjects and topics can be added l
 - **Board exam countdown** — add your exam date/time in Settings and see a live countdown on the dashboard and in the header
 - Light/dark themes, responsive layout, JSON progress export
 
+## Progressive Web App
+
+Studdi is installable as a PWA. A production build generates `manifest.webmanifest`, a service worker and offline precaching for the app shell, fonts and icons. On Android, open the site in Chrome and use **Install app**; on iOS, use Safari's **Share → Add to Home Screen**. Once installed it runs in standalone mode with its own icon.
+
+App data and AI/email features still require a network connection — only the interface is cached offline.
+
+Run `npm run icons:generate` to rebuild the PWA icons from `public/images/studdi favicon.png`.
+
 ## Quick start
 
 ```bash
