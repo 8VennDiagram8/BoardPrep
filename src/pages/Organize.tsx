@@ -8,9 +8,10 @@ import {
   ListTodo,
   Plus,
   Trash2,
+  X,
 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
-import { Badge, EmptyState, PageHeader } from '../components/ui'
+import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import type { ProgramId } from '../lib/types'
 import { cn } from '../lib/utils'
@@ -18,18 +19,143 @@ import { cn } from '../lib/utils'
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 function dateKey(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
 function fromKey(key: string): Date {
   return new Date(`${key}T00:00:00`)
 }
 
+function shortDate(key: string): string {
+  return new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' }).format(fromKey(key))
+}
+
 function monthLabel(date: Date): string {
   return new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric' }).format(date)
+}
+
+type ModalMode = 'task' | 'event'
+
+function AddItemModal({
+  mode,
+  initialDate,
+  programs,
+  onClose,
+  onAddTask,
+  onAddEvent,
+}: {
+  mode: ModalMode
+  initialDate: string
+  programs: Array<{ id: ProgramId; code: string }>
+  onClose: () => void
+  onAddTask: (input: { title: string; date: string; time: string; notes: string; programId: ProgramId | null }) => void
+  onAddEvent: (input: { title: string; date: string; time: string; description: string }) => void
+}) {
+  const [title, setTitle] = useState('')
+  const [date, setDate] = useState(initialDate)
+  const [time, setTime] = useState('')
+  const [notes, setNotes] = useState('')
+  const [programId, setProgramId] = useState<ProgramId | ''>('')
+  const isTask = mode === 'task'
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!title.trim() || !date) return
+    if (isTask) {
+      onAddTask({
+        title: title.trim(),
+        date,
+        time,
+        notes: notes.trim(),
+        programId: programId || null,
+      })
+    } else {
+      onAddEvent({
+        title: title.trim(),
+        date,
+        time,
+        description: notes.trim(),
+      })
+    }
+    onClose()
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      onClick={onClose}
+      role="presentation"
+    >
+      <div
+        className="animate-pop-in w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h3 className="heading flex items-center gap-2 text-lg">
+            {isTask ? <ListTodo size={19} className="text-brand-500" /> : <CalendarPlus size={19} className="text-purple-500" />}
+            {isTask ? 'Add a task' : 'Add event / activity'}
+          </h3>
+          <button type="button" className="btn btn-ghost size-8 !px-0" onClick={onClose} aria-label="Close">
+            <X size={17} />
+          </button>
+        </div>
+
+        <form onSubmit={submit} className="space-y-3">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold text-muted">
+              {isTask ? 'Task' : 'Event or activity'}
+            </span>
+            <input
+              className="input"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder={isTask ? "e.g. Review Ohm's Law problems" : 'e.g. Group review session'}
+              autoFocus
+              required
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-muted">Date</span>
+              <input className="input" type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-muted">Time (optional)</span>
+              <input className="input" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
+            </label>
+          </div>
+          {isTask && (
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-muted">Program (optional)</span>
+              <select className="input" value={programId} onChange={(event) => setProgramId(event.target.value as ProgramId | '')}>
+                <option value="">Any program</option>
+                {programs.map((program) => (
+                  <option key={program.id} value={program.id}>{program.code}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold text-muted">
+              {isTask ? 'Notes (optional)' : 'Description (optional)'}
+            </span>
+            <textarea
+              className="input min-h-16 resize-y"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder={isTask ? 'Topics, pages, reminders…' : 'Location, topics, reminders…'}
+            />
+          </label>
+          <div className="flex gap-2 pt-2">
+            <button type="button" className="btn btn-secondary flex-1" onClick={onClose}>Cancel</button>
+            <button type="submit" className="btn btn-primary flex-1">
+              <Plus size={15} /> Add {isTask ? 'task' : 'event'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
 }
 
 export function Organize() {
@@ -49,13 +175,7 @@ export function Organize() {
   const today = dateKey(new Date())
   const [selectedDate, setSelectedDate] = useState(today)
   const [viewDate, setViewDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-  const [title, setTitle] = useState('')
-  const [notes, setNotes] = useState('')
-  const [time, setTime] = useState('')
-  const [taskProgram, setTaskProgram] = useState<ProgramId | ''>('')
-  const [eventTitle, setEventTitle] = useState('')
-  const [eventTime, setEventTime] = useState('')
-  const [eventDescription, setEventDescription] = useState('')
+  const [modal, setModal] = useState<ModalMode | null>(null)
 
   const tasksByDate = useMemo(() => {
     const map = new Map<string, typeof todos>()
@@ -84,8 +204,7 @@ export function Organize() {
     for (const exam of examDates) {
       const key = exam.date.slice(0, 10)
       const list = map.get(key) ?? []
-      const code = catalog.programs.find((item) => item.id === exam.programId)?.code ?? 'Exam'
-      list.push(code)
+      list.push(catalog.programs.find((item) => item.id === exam.programId)?.code ?? 'Exam')
       map.set(key, list)
     }
     return map
@@ -116,46 +235,15 @@ export function Organize() {
   const selectedTasks = tasksByDate.get(selectedDate) ?? []
   const selectedEvents = eventsByDate.get(selectedDate) ?? []
   const selectedExams = examsByDate.get(selectedDate) ?? []
-  const upcoming = todos
-    .filter((task) => !task.done && task.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
-    .slice(0, 6)
+
+  const taskList = [...todos]
+    .sort((a, b) => Number(a.done) - Number(b.done) || a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
   const upcomingEvents = events
     .filter((event) => event.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
-    .slice(0, 6)
 
   function shiftMonth(delta: number) {
     setViewDate((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1))
-  }
-
-  function addTask(event: FormEvent) {
-    event.preventDefault()
-    if (!title.trim() || !selectedDate) return
-    void addTodo({
-      title: title.trim(),
-      notes: notes.trim(),
-      date: selectedDate,
-      time,
-      programId: taskProgram || null,
-    })
-    setTitle('')
-    setNotes('')
-    setTime('')
-  }
-
-  function addNewEvent(event: FormEvent) {
-    event.preventDefault()
-    if (!eventTitle.trim() || !selectedDate) return
-    void addEvent({
-      title: eventTitle.trim(),
-      date: selectedDate,
-      time: eventTime,
-      description: eventDescription.trim(),
-    })
-    setEventTitle('')
-    setEventTime('')
-    setEventDescription('')
   }
 
   function jumpToDate(key: string) {
@@ -169,350 +257,180 @@ export function Organize() {
       <PageHeader
         eyebrow="Plan your review"
         title="Organize"
-        description="Schedule tasks and see them automatically on the calendar. Scheduled board exam dates appear there too."
+        description="Your calendar, tasks and activities in one place. Pick a date or add something new."
       />
 
-      <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-        <div className="space-y-5">
-          <section className="card p-5">
-            <h2 className="heading mb-4 flex items-center gap-2 text-base">
-              <Plus size={17} className="text-brand-500" /> Add a to-do
-            </h2>
-            <form onSubmit={addTask} className="space-y-3">
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-muted">Task</span>
-                <input
-                  className="input"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  placeholder="e.g. Review Ohm's Law problems"
-                  required
-                />
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-muted">Date</span>
-                  <input
-                    className="input"
-                    type="date"
-                    value={selectedDate}
-                    onChange={(event) => jumpToDate(event.target.value)}
-                    required
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-muted">Time (optional)</span>
-                  <input className="input" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
-                </label>
-              </div>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-muted">Program (optional)</span>
-                <select
-                  className="input"
-                  value={taskProgram}
-                  onChange={(event) => setTaskProgram(event.target.value as ProgramId | '')}
-                >
-                  <option value="">Any program</option>
-                  {availablePrograms.map((program) => (
-                    <option key={program.id} value={program.id}>{program.code}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-muted">Notes (optional)</span>
-                <textarea
-                  className="input min-h-16 resize-y"
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Topics, pages, reminders…"
-                />
-              </label>
-              <button type="submit" className="btn btn-primary w-full">
-                <Plus size={16} /> Schedule task
-              </button>
-              <p className="text-center text-[0.7rem] text-muted">
-                It will appear on {fromKey(selectedDate).toDateString()}.
-              </p>
-            </form>
-          </section>
-
-          <section className="card p-5">
-            <h2 className="heading mb-4 flex items-center gap-2 text-base">
-              <CalendarPlus size={17} className="text-purple-500" /> Add event / activity
-            </h2>
-            <form onSubmit={addNewEvent} className="space-y-3">
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-muted">Event or activity</span>
-                <input
-                  className="input"
-                  value={eventTitle}
-                  onChange={(event) => setEventTitle(event.target.value)}
-                  placeholder="e.g. Review session with study group"
-                  required
-                />
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-muted">Date</span>
-                  <input
-                    className="input"
-                    type="date"
-                    value={selectedDate}
-                    onChange={(event) => jumpToDate(event.target.value)}
-                    required
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-muted">Time (optional)</span>
-                  <input className="input" type="time" value={eventTime} onChange={(event) => setEventTime(event.target.value)} />
-                </label>
-              </div>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-muted">Description (optional)</span>
-                <textarea
-                  className="input min-h-16 resize-y"
-                  value={eventDescription}
-                  onChange={(event) => setEventDescription(event.target.value)}
-                  placeholder="Location, topics, reminders…"
-                />
-              </label>
-              <button type="submit" className="btn btn-secondary w-full">
-                <CalendarPlus size={16} /> Add event
-              </button>
-            </form>
-          </section>
-
-          <section className="card p-5">
-            <h2 className="heading mb-3 flex items-center gap-2 text-sm">
-              <ListTodo size={16} className="text-brand-500" /> Upcoming to-dos
-            </h2>
-            {upcoming.length === 0 ? (
-              <p className="text-xs text-muted">Nothing scheduled yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {upcoming.map((task) => (
-                  <button
-                    key={task.id}
-                    type="button"
-                    onClick={() => jumpToDate(task.date)}
-                    className="flex w-full items-center gap-2 rounded-lg border border-line bg-surface-2 p-2.5 text-left text-xs hover:border-brand-300"
-                  >
-                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-brand-50 text-[0.65rem] font-bold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
-                      {fromKey(task.date).getDate()}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{task.title}</span>
-                      <span className="block text-[0.65rem] text-muted">
-                        {task.time || 'Anytime'} · {fromKey(task.date).toLocaleDateString('en-PH', { month: 'short' })}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="card p-5">
-            <h2 className="heading mb-3 flex items-center gap-2 text-sm">
-              <CalendarPlus size={16} className="text-purple-500" /> Upcoming events & activities
-            </h2>
-            {upcomingEvents.length === 0 ? (
-              <p className="text-xs text-muted">No upcoming events yet.</p>
-            ) : (
-              <div className="space-y-2">
-                {upcomingEvents.map((event) => (
-                  <button
-                    key={event.id}
-                    type="button"
-                    onClick={() => jumpToDate(event.date)}
-                    className="flex w-full items-center gap-2 rounded-lg border border-line bg-surface-2 p-2.5 text-left text-xs hover:border-purple-300"
-                  >
-                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-purple-50 text-[0.65rem] font-bold text-purple-700 dark:bg-purple-500/10 dark:text-purple-300">
-                      {fromKey(event.date).getDate()}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{event.title}</span>
-                      <span className="block text-[0.65rem] text-muted">
-                        {event.time || 'Anytime'} · {fromKey(event.date).toLocaleDateString('en-PH', { month: 'short' })}
-                      </span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
+      {/* Calendar on top */}
+      <section className="card mb-6 p-4 sm:p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="heading flex items-center gap-2 text-base">
+            <CalendarDays size={18} className="text-brand-500" /> {monthLabel(viewDate)}
+          </h2>
+          <div className="flex items-center gap-1">
+            <button type="button" className="btn btn-secondary size-8 !px-0" onClick={() => shiftMonth(-1)} aria-label="Previous month">
+              <ChevronLeft size={16} />
+            </button>
+            <button type="button" className="btn btn-secondary !text-xs" onClick={() => { setViewDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setSelectedDate(today) }}>
+              Today
+            </button>
+            <button type="button" className="btn btn-secondary size-8 !px-0" onClick={() => shiftMonth(1)} aria-label="Next month">
+              <ChevronRight size={16} />
+            </button>
+          </div>
         </div>
 
-        <div className="space-y-5">
-          <section className="card p-4 sm:p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="heading flex items-center gap-2 text-base">
-                <CalendarDays size={18} className="text-brand-500" /> {monthLabel(viewDate)}
-              </h2>
-              <div className="flex items-center gap-1">
-                <button type="button" className="btn btn-secondary size-8 !px-0" onClick={() => shiftMonth(-1)} aria-label="Previous month">
-                  <ChevronLeft size={16} />
-                </button>
-                <button type="button" className="btn btn-secondary !text-xs" onClick={() => { setViewDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setSelectedDate(today) }}>
-                  Today
-                </button>
-                <button type="button" className="btn btn-secondary size-8 !px-0" onClick={() => shiftMonth(1)} aria-label="Next month">
-                  <ChevronRight size={16} />
-                </button>
-              </div>
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {WEEKDAYS.map((day) => (
+            <div key={day} className="pb-2 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
+              {day}
             </div>
+          ))}
+          {calendarDays.map((cell) => {
+            const count = (tasksByDate.get(cell.key) ?? []).length
+            const eventCount = (eventsByDate.get(cell.key) ?? []).length
+            const examCount = (examsByDate.get(cell.key) ?? []).length
+            return (
+              <button
+                key={cell.key}
+                type="button"
+                onClick={() => jumpToDate(cell.key)}
+                className={cn(
+                  'flex min-h-16 flex-col items-center gap-1 rounded-lg border p-1.5 text-left transition',
+                  cell.key === selectedDate
+                    ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10'
+                    : 'border-line bg-surface-2 hover:border-brand-300',
+                  !cell.currentMonth && 'opacity-40',
+                )}
+              >
+                <span className={cn(
+                  'grid size-6 place-items-center rounded-full text-xs font-semibold',
+                  cell.key === today ? 'bg-brand-600 text-white' : 'text-ink',
+                )}>
+                  {cell.day}
+                </span>
+                <span className="flex flex-wrap items-center justify-center gap-1">
+                  {count > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-[0.6rem] font-bold text-white">{count}</span>}
+                  {eventCount > 0 && <span className="size-1.5 rounded-full bg-purple-500" title="Event / activity" />}
+                  {examCount > 0 && <span className="size-1.5 rounded-full bg-amber-500" title="Board exam" />}
+                </span>
+              </button>
+            )
+          })}
+        </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center">
-              {WEEKDAYS.map((day) => (
-                <div key={day} className="pb-2 text-[0.65rem] font-bold uppercase tracking-wide text-muted">
-                  {day}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-[0.65rem] text-muted">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-600" /> To-dos</span>
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-purple-500" /> Events & activities</span>
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Board exam date</span>
+          </div>
+          <span className="font-semibold text-ink">
+            Selected: {fromKey(selectedDate).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}
+            {' · '}{selectedTasks.length} tasks, {selectedEvents.length} events
+            {selectedExams.length > 0 && `, ${selectedExams.join(' / ')} exam`}
+          </span>
+        </div>
+      </section>
+
+      {/* Tasks & Events side by side */}
+      <div className="grid gap-5 md:grid-cols-2">
+        <section className="card flex flex-col p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="heading flex items-center gap-2 text-base">
+              <ListTodo size={18} className="text-brand-500" /> Tasks
+            </h2>
+            <button type="button" className="btn btn-primary !px-3 !py-1.5 !text-xs" onClick={() => setModal('task')}>
+              <Plus size={14} /> Add task
+            </button>
+          </div>
+          {taskList.length === 0 ? (
+            <p className="text-xs text-muted">No tasks yet. Click Add task to schedule one.</p>
+          ) : (
+            <div className="space-y-2">
+              {taskList.map((task) => (
+                <div
+                  key={task.id}
+                  className={cn(
+                    'flex items-start gap-3 rounded-xl border p-3',
+                    task.done ? 'border-line bg-surface-2 opacity-60' : 'border-line bg-surface',
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => void toggleTodo(task.id)}
+                    className={cn(
+                      'mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border transition',
+                      task.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-line hover:border-brand-400',
+                    )}
+                    aria-label={task.done ? 'Mark as not done' : 'Mark as done'}
+                  >
+                    {task.done && <Check size={13} />}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <button type="button" onClick={() => jumpToDate(task.date)} className="text-left">
+                      <p className={cn('text-sm font-semibold', task.done && 'line-through')}>{task.title}</p>
+                    </button>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.7rem] text-muted">
+                      <span>{shortDate(task.date)}</span>
+                      {task.time && <span className="flex items-center gap-1"><Clock3 size={11} /> {task.time}</span>}
+                      {task.programId && <Badge tone="neutral">{catalog.programs.find((item) => item.id === task.programId)?.code}</Badge>}
+                    </div>
+                    {task.notes && <p className="mt-1 text-xs text-muted">{task.notes}</p>}
+                  </div>
+                  <button type="button" onClick={() => void removeTodo(task.id)} className="btn btn-ghost size-7 !px-0" title="Delete task">
+                    <Trash2 size={13} />
+                  </button>
                 </div>
               ))}
-              {calendarDays.map((cell) => {
-                const count = (tasksByDate.get(cell.key) ?? []).length
-                const eventCount = (eventsByDate.get(cell.key) ?? []).length
-                const examCount = (examsByDate.get(cell.key) ?? []).length
-                return (
-                  <button
-                    key={cell.key}
-                    type="button"
-                    onClick={() => jumpToDate(cell.key)}
-                    className={cn(
-                      'flex min-h-16 flex-col items-center gap-1 rounded-lg border p-1.5 text-left transition',
-                      cell.key === selectedDate
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10'
-                        : 'border-line bg-surface-2 hover:border-brand-300',
-                      !cell.currentMonth && 'opacity-40',
-                    )}
-                  >
-                    <span className={cn(
-                      'grid size-6 place-items-center rounded-full text-xs font-semibold',
-                      cell.key === today ? 'bg-brand-600 text-white' : 'text-ink',
-                    )}>
-                      {cell.day}
-                    </span>
-                    <span className="flex flex-wrap items-center justify-center gap-1">
-                      {count > 0 && (
-                        <span className="rounded-full bg-brand-600 px-1.5 text-[0.6rem] font-bold text-white">
-                          {count}
-                        </span>
-                      )}
-                      {eventCount > 0 && <span className="size-1.5 rounded-full bg-purple-500" title="Event / activity" />}
-                      {examCount > 0 && <span className="size-1.5 rounded-full bg-amber-500" title="Board exam" />}
-                    </span>
-                  </button>
-                )
-              })}
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-4 text-[0.65rem] text-muted">
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-600" /> To-dos</span>
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-purple-500" /> Events & activities</span>
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Board exam date</span>
-            </div>
-          </section>
+          )}
+        </section>
 
-          <section className="card p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="heading text-base">
-                {fromKey(selectedDate).toLocaleDateString('en-PH', {
-                  weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
-                })}
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                <Badge tone="neutral">{selectedTasks.length} task{selectedTasks.length === 1 ? '' : 's'}</Badge>
-                <Badge tone="neutral">{selectedEvents.length} event{selectedEvents.length === 1 ? '' : 's'}</Badge>
-              </div>
-            </div>
-
-            {selectedExams.length > 0 && (
-              <div className="mb-4 flex flex-wrap gap-2">
-                {selectedExams.map((code, index) => (
-                  <Badge key={`${code}-${index}`} tone="warning">
-                    <CalendarDays size={11} /> {code} board exam
-                  </Badge>
-                ))}
-              </div>
-            )}
-
-            {selectedEvents.length > 0 && (
-              <div className="mb-4 space-y-2">
-                <p className="text-[0.65rem] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-                  Events & activities
-                </p>
-                {selectedEvents.map((event) => (
-                  <div key={event.id} className="flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50/50 p-3 dark:border-purple-800 dark:bg-purple-500/10">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
-                      <CalendarPlus size={16} />
-                    </span>
-                    <div className="min-w-0 flex-1">
+        <section className="card flex flex-col p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="heading flex items-center gap-2 text-base">
+              <CalendarPlus size={18} className="text-purple-500" /> Upcoming Events & Activities
+            </h2>
+            <button type="button" className="btn btn-primary !px-3 !py-1.5 !text-xs" onClick={() => setModal('event')}>
+              <Plus size={14} /> Add event
+            </button>
+          </div>
+          {upcomingEvents.length === 0 ? (
+            <p className="text-xs text-muted">No upcoming events yet. Click Add event to create one.</p>
+          ) : (
+            <div className="space-y-2">
+              {upcomingEvents.map((event) => (
+                <div key={event.id} className="flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50/50 p-3 dark:border-purple-800 dark:bg-purple-500/10">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-purple-100 text-[0.65rem] font-bold text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
+                    {shortDate(event.date)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <button type="button" onClick={() => jumpToDate(event.date)} className="text-left">
                       <p className="text-sm font-semibold">{event.title}</p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[0.7rem] text-muted">
-                        {event.time && <span className="flex items-center gap-1"><Clock3 size={12} /> {event.time}</span>}
-                      </div>
-                      {event.description && <p className="mt-1 text-xs leading-relaxed text-muted">{event.description}</p>}
-                    </div>
-                    <button type="button" onClick={() => void removeEvent(event.id)} className="btn btn-ghost size-7 !px-0" title="Delete event">
-                      <Trash2 size={13} />
                     </button>
+                    {event.time && <p className="mt-0.5 flex items-center gap-1 text-[0.7rem] text-muted"><Clock3 size={11} /> {event.time}</p>}
+                    {event.description && <p className="mt-1 text-xs text-muted">{event.description}</p>}
                   </div>
-                ))}
-              </div>
-            )}
-
-            {selectedTasks.length === 0 && selectedEvents.length === 0 ? (
-              <EmptyState
-                icon="📝"
-                title="Nothing scheduled for this day"
-                description="Add a to-do or an event on the left and it will appear here and on the calendar."
-              />
-            ) : selectedTasks.length > 0 ? (
-              <div className="space-y-2">
-                {selectedTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    className={cn(
-                      'flex items-start gap-3 rounded-xl border p-3',
-                      task.done ? 'border-line bg-surface-2 opacity-60' : 'border-line bg-surface',
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => void toggleTodo(task.id)}
-                      className={cn(
-                        'mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border transition',
-                        task.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-line hover:border-brand-400',
-                      )}
-                      aria-label={task.done ? 'Mark as not done' : 'Mark as done'}
-                    >
-                      {task.done && <Check size={13} />}
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <p className={cn('text-sm font-semibold', task.done && 'line-through')}>{task.title}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.7rem] text-muted">
-                        {task.time && <span className="flex items-center gap-1"><Clock3 size={12} /> {task.time}</span>}
-                        {task.programId && (
-                          <Badge tone="neutral">
-                            {catalog.programs.find((item) => item.id === task.programId)?.code}
-                          </Badge>
-                        )}
-                      </div>
-                      {task.notes && <p className="mt-1.5 text-xs leading-relaxed text-muted">{task.notes}</p>}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void removeTodo(task.id)}
-                      className="btn btn-ghost size-7 !px-0"
-                      title="Delete task"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </section>
-        </div>
+                  <button type="button" onClick={() => void removeEvent(event.id)} className="btn btn-ghost size-7 !px-0" title="Delete event">
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
+
+      {modal && (
+        <AddItemModal
+          mode={modal}
+          initialDate={selectedDate}
+          programs={availablePrograms.map((item) => ({ id: item.id, code: item.code }))}
+          onClose={() => setModal(null)}
+          onAddTask={(input) => void addTodo(input)}
+          onAddEvent={(input) => void addEvent(input)}
+        />
+      )}
     </div>
   )
 }
