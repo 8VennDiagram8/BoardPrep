@@ -27,6 +27,7 @@ function dateKey(date: Date): string {
 }
 
 function shortDay(key: string): string {
+  if (key === dateKey(new Date())) return 'Today'
   return new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' }).format(new Date(`${key}T00:00:00`))
 }
 
@@ -253,7 +254,10 @@ export function Dashboard() {
                       {shortDay(event.date)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold">{event.title}</span>
+                      <span className="block truncate text-xs font-semibold">
+                        {event.title}
+                        {event.date === todayKey && <Badge tone="brand" className="ml-1.5">Today</Badge>}
+                      </span>
                       <span className="block text-[0.65rem] text-muted">{event.time || 'Anytime'}</span>
                     </span>
                   </Link>

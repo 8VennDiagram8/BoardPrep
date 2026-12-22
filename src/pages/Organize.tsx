@@ -438,7 +438,10 @@ export function Organize() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <button type="button" onClick={() => jumpToDate(event.date)} className="text-left">
-                      <p className="text-sm font-semibold">{event.title}</p>
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                        {event.title}
+                        {event.date === today && <Badge tone="brand">Today</Badge>}
+                      </p>
                     </button>
                     {event.time && <p className="mt-0.5 flex items-center gap-1 text-[0.7rem] text-muted"><Clock3 size={11} /> {event.time}</p>}
                     {event.description && <p className="mt-1 text-xs text-muted">{event.description}</p>}
