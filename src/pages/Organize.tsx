@@ -2,6 +2,7 @@ import {
   CalendarDays,
   CalendarPlus,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -176,6 +177,7 @@ export function Organize() {
   const [selectedDate, setSelectedDate] = useState(today)
   const [viewDate, setViewDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [modal, setModal] = useState<ModalMode | null>(null)
+  const [showCompleted, setShowCompleted] = useState(false)
 
   const tasksByDate = useMemo(() => {
     const map = new Map<string, typeof todos>()
@@ -236,14 +238,55 @@ export function Organize() {
   const selectedEvents = eventsByDate.get(selectedDate) ?? []
   const selectedExams = examsByDate.get(selectedDate) ?? []
 
-  const taskList = [...todos]
-    .sort((a, b) => Number(a.done) - Number(b.done) || a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+  const sortedTasks = [...todos].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time),
+  )
+  const activeTasks = sortedTasks.filter((task) => !task.done)
+  const completedTasks = sortedTasks.filter((task) => task.done)
   const upcomingEvents = events
     .filter((event) => event.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
 
   function shiftMonth(delta: number) {
     setViewDate((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1))
+  }
+
+  function taskRow(task: (typeof todos)[number]) {
+    return (
+      <div
+        key={task.id}
+        className={cn(
+          'flex items-start gap-3 rounded-xl border p-3',
+          task.done ? 'border-line bg-surface-2 opacity-60' : 'border-line bg-surface',
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => void toggleTodo(task.id)}
+          className={cn(
+            'mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border transition',
+            task.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-line hover:border-brand-400',
+          )}
+          aria-label={task.done ? 'Mark as not done' : 'Mark as done'}
+        >
+          {task.done && <Check size={13} />}
+        </button>
+        <div className="min-w-0 flex-1">
+          <button type="button" onClick={() => jumpToDate(task.date)} className="text-left">
+            <p className={cn('text-sm font-semibold', task.done && 'line-through')}>{task.title}</p>
+          </button>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.7rem] text-muted">
+            <span>{shortDate(task.date)}</span>
+            {task.time && <span className="flex items-center gap-1"><Clock3 size={11} /> {task.time}</span>}
+            {task.programId && <Badge tone="neutral">{catalog.programs.find((item) => item.id === task.programId)?.code}</Badge>}
+          </div>
+          {task.notes && <p className="mt-1 text-xs text-muted">{task.notes}</p>}
+        </div>
+        <button type="button" onClick={() => void removeTodo(task.id)} className="btn btn-ghost size-7 !px-0" title="Delete task">
+          <Trash2 size={13} />
+        </button>
+      </div>
+    )
   }
 
   function jumpToDate(key: string) {
@@ -343,46 +386,33 @@ export function Organize() {
               <Plus size={14} /> Add task
             </button>
           </div>
-          {taskList.length === 0 ? (
+          {activeTasks.length === 0 && completedTasks.length === 0 ? (
             <p className="text-xs text-muted">No tasks yet. Click Add task to schedule one.</p>
           ) : (
-            <div className="space-y-2">
-              {taskList.map((task) => (
-                <div
-                  key={task.id}
-                  className={cn(
-                    'flex items-start gap-3 rounded-xl border p-3',
-                    task.done ? 'border-line bg-surface-2 opacity-60' : 'border-line bg-surface',
-                  )}
-                >
+            <>
+              {activeTasks.length > 0 ? (
+                <div className="space-y-2">{activeTasks.map(taskRow)}</div>
+              ) : (
+                <p className="text-xs text-muted">All tasks completed.</p>
+              )}
+
+              {completedTasks.length > 0 && (
+                <div className="mt-4 border-t border-line pt-3">
                   <button
                     type="button"
-                    onClick={() => void toggleTodo(task.id)}
-                    className={cn(
-                      'mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border transition',
-                      task.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-line hover:border-brand-400',
-                    )}
-                    aria-label={task.done ? 'Mark as not done' : 'Mark as done'}
+                    onClick={() => setShowCompleted((value) => !value)}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-muted hover:bg-surface-2"
+                    aria-expanded={showCompleted}
                   >
-                    {task.done && <Check size={13} />}
+                    <ChevronDown size={15} className={cn('transition-transform', showCompleted && 'rotate-180')} />
+                    Completed ({completedTasks.length})
                   </button>
-                  <div className="min-w-0 flex-1">
-                    <button type="button" onClick={() => jumpToDate(task.date)} className="text-left">
-                      <p className={cn('text-sm font-semibold', task.done && 'line-through')}>{task.title}</p>
-                    </button>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.7rem] text-muted">
-                      <span>{shortDate(task.date)}</span>
-                      {task.time && <span className="flex items-center gap-1"><Clock3 size={11} /> {task.time}</span>}
-                      {task.programId && <Badge tone="neutral">{catalog.programs.find((item) => item.id === task.programId)?.code}</Badge>}
-                    </div>
-                    {task.notes && <p className="mt-1 text-xs text-muted">{task.notes}</p>}
-                  </div>
-                  <button type="button" onClick={() => void removeTodo(task.id)} className="btn btn-ghost size-7 !px-0" title="Delete task">
-                    <Trash2 size={13} />
-                  </button>
+                  {showCompleted && (
+                    <div className="mt-2 space-y-2">{completedTasks.map(taskRow)}</div>
+                  )}
                 </div>
-              ))}
-            </div>
+              )}
+            </>
           )}
         </section>
 
