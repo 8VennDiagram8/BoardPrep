@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  CalendarPlus,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -34,10 +35,13 @@ function monthLabel(date: Date): string {
 export function Organize() {
   const {
     todos,
+    events,
     examDates,
     addTodo,
     toggleTodo,
     removeTodo,
+    addEvent,
+    removeEvent,
     availablePrograms,
     catalog,
   } = useApp()
@@ -49,6 +53,9 @@ export function Organize() {
   const [notes, setNotes] = useState('')
   const [time, setTime] = useState('')
   const [taskProgram, setTaskProgram] = useState<ProgramId | ''>('')
+  const [eventTitle, setEventTitle] = useState('')
+  const [eventTime, setEventTime] = useState('')
+  const [eventDescription, setEventDescription] = useState('')
 
   const tasksByDate = useMemo(() => {
     const map = new Map<string, typeof todos>()
@@ -60,6 +67,17 @@ export function Organize() {
     for (const list of map.values()) list.sort((a, b) => a.time.localeCompare(b.time))
     return map
   }, [todos])
+
+  const eventsByDate = useMemo(() => {
+    const map = new Map<string, typeof events>()
+    for (const event of events) {
+      const list = map.get(event.date) ?? []
+      list.push(event)
+      map.set(event.date, list)
+    }
+    for (const list of map.values()) list.sort((a, b) => a.time.localeCompare(b.time))
+    return map
+  }, [events])
 
   const examsByDate = useMemo(() => {
     const map = new Map<string, string[]>()
@@ -96,9 +114,14 @@ export function Organize() {
   }, [viewDate])
 
   const selectedTasks = tasksByDate.get(selectedDate) ?? []
+  const selectedEvents = eventsByDate.get(selectedDate) ?? []
   const selectedExams = examsByDate.get(selectedDate) ?? []
   const upcoming = todos
     .filter((task) => !task.done && task.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+    .slice(0, 6)
+  const upcomingEvents = events
+    .filter((event) => event.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
     .slice(0, 6)
 
@@ -119,6 +142,20 @@ export function Organize() {
     setTitle('')
     setNotes('')
     setTime('')
+  }
+
+  function addNewEvent(event: FormEvent) {
+    event.preventDefault()
+    if (!eventTitle.trim() || !selectedDate) return
+    void addEvent({
+      title: eventTitle.trim(),
+      date: selectedDate,
+      time: eventTime,
+      description: eventDescription.trim(),
+    })
+    setEventTitle('')
+    setEventTime('')
+    setEventDescription('')
   }
 
   function jumpToDate(key: string) {
@@ -200,8 +237,54 @@ export function Organize() {
           </section>
 
           <section className="card p-5">
+            <h2 className="heading mb-4 flex items-center gap-2 text-base">
+              <CalendarPlus size={17} className="text-purple-500" /> Add event / activity
+            </h2>
+            <form onSubmit={addNewEvent} className="space-y-3">
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-muted">Event or activity</span>
+                <input
+                  className="input"
+                  value={eventTitle}
+                  onChange={(event) => setEventTitle(event.target.value)}
+                  placeholder="e.g. Review session with study group"
+                  required
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-muted">Date</span>
+                  <input
+                    className="input"
+                    type="date"
+                    value={selectedDate}
+                    onChange={(event) => jumpToDate(event.target.value)}
+                    required
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-muted">Time (optional)</span>
+                  <input className="input" type="time" value={eventTime} onChange={(event) => setEventTime(event.target.value)} />
+                </label>
+              </div>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-muted">Description (optional)</span>
+                <textarea
+                  className="input min-h-16 resize-y"
+                  value={eventDescription}
+                  onChange={(event) => setEventDescription(event.target.value)}
+                  placeholder="Location, topics, reminders…"
+                />
+              </label>
+              <button type="submit" className="btn btn-secondary w-full">
+                <CalendarPlus size={16} /> Add event
+              </button>
+            </form>
+          </section>
+
+          <section className="card p-5">
             <h2 className="heading mb-3 flex items-center gap-2 text-sm">
-              <ListTodo size={16} className="text-brand-500" /> Upcoming
+              <ListTodo size={16} className="text-brand-500" /> Upcoming to-dos
             </h2>
             {upcoming.length === 0 ? (
               <p className="text-xs text-muted">Nothing scheduled yet.</p>
@@ -221,6 +304,36 @@ export function Organize() {
                       <span className="block truncate font-semibold">{task.title}</span>
                       <span className="block text-[0.65rem] text-muted">
                         {task.time || 'Anytime'} · {fromKey(task.date).toLocaleDateString('en-PH', { month: 'short' })}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="card p-5">
+            <h2 className="heading mb-3 flex items-center gap-2 text-sm">
+              <CalendarPlus size={16} className="text-purple-500" /> Upcoming events & activities
+            </h2>
+            {upcomingEvents.length === 0 ? (
+              <p className="text-xs text-muted">No upcoming events yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {upcomingEvents.map((event) => (
+                  <button
+                    key={event.id}
+                    type="button"
+                    onClick={() => jumpToDate(event.date)}
+                    className="flex w-full items-center gap-2 rounded-lg border border-line bg-surface-2 p-2.5 text-left text-xs hover:border-purple-300"
+                  >
+                    <span className="grid size-7 shrink-0 place-items-center rounded-md bg-purple-50 text-[0.65rem] font-bold text-purple-700 dark:bg-purple-500/10 dark:text-purple-300">
+                      {fromKey(event.date).getDate()}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{event.title}</span>
+                      <span className="block text-[0.65rem] text-muted">
+                        {event.time || 'Anytime'} · {fromKey(event.date).toLocaleDateString('en-PH', { month: 'short' })}
                       </span>
                     </span>
                   </button>
@@ -257,6 +370,7 @@ export function Organize() {
               ))}
               {calendarDays.map((cell) => {
                 const count = (tasksByDate.get(cell.key) ?? []).length
+                const eventCount = (eventsByDate.get(cell.key) ?? []).length
                 const examCount = (examsByDate.get(cell.key) ?? []).length
                 return (
                   <button
@@ -283,6 +397,7 @@ export function Organize() {
                           {count}
                         </span>
                       )}
+                      {eventCount > 0 && <span className="size-1.5 rounded-full bg-purple-500" title="Event / activity" />}
                       {examCount > 0 && <span className="size-1.5 rounded-full bg-amber-500" title="Board exam" />}
                     </span>
                   </button>
@@ -290,7 +405,8 @@ export function Organize() {
               })}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-4 text-[0.65rem] text-muted">
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-600" /> Scheduled to-dos</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-600" /> To-dos</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-purple-500" /> Events & activities</span>
               <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Board exam date</span>
             </div>
           </section>
@@ -302,7 +418,10 @@ export function Organize() {
                   weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
                 })}
               </h2>
-              <Badge tone="neutral">{selectedTasks.length} task{selectedTasks.length === 1 ? '' : 's'}</Badge>
+              <div className="flex flex-wrap gap-2">
+                <Badge tone="neutral">{selectedTasks.length} task{selectedTasks.length === 1 ? '' : 's'}</Badge>
+                <Badge tone="neutral">{selectedEvents.length} event{selectedEvents.length === 1 ? '' : 's'}</Badge>
+              </div>
             </div>
 
             {selectedExams.length > 0 && (
@@ -315,13 +434,38 @@ export function Organize() {
               </div>
             )}
 
-            {selectedTasks.length === 0 ? (
+            {selectedEvents.length > 0 && (
+              <div className="mb-4 space-y-2">
+                <p className="text-[0.65rem] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                  Events & activities
+                </p>
+                {selectedEvents.map((event) => (
+                  <div key={event.id} className="flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50/50 p-3 dark:border-purple-800 dark:bg-purple-500/10">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
+                      <CalendarPlus size={16} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold">{event.title}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[0.7rem] text-muted">
+                        {event.time && <span className="flex items-center gap-1"><Clock3 size={12} /> {event.time}</span>}
+                      </div>
+                      {event.description && <p className="mt-1 text-xs leading-relaxed text-muted">{event.description}</p>}
+                    </div>
+                    <button type="button" onClick={() => void removeEvent(event.id)} className="btn btn-ghost size-7 !px-0" title="Delete event">
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {selectedTasks.length === 0 && selectedEvents.length === 0 ? (
               <EmptyState
                 icon="📝"
-                title="No tasks for this day"
-                description="Add a to-do on the left and it will show up here and on the calendar automatically."
+                title="Nothing scheduled for this day"
+                description="Add a to-do or an event on the left and it will appear here and on the calendar."
               />
-            ) : (
+            ) : selectedTasks.length > 0 ? (
               <div className="space-y-2">
                 {selectedTasks.map((task) => (
                   <div
@@ -365,7 +509,7 @@ export function Organize() {
                   </div>
                 ))}
               </div>
-            )}
+            ) : null}
           </section>
         </div>
       </div>

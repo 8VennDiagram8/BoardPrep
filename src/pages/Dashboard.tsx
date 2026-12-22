@@ -3,8 +3,10 @@ import {
   BookOpen,
   CalendarClock,
   CalendarDays,
+  CalendarPlus,
   ChevronRight,
   Clock3,
+  ListTodo,
   Lock,
   Play,
   Sparkles,
@@ -20,12 +22,22 @@ import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing,
 import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
 import { cn, formatDate, formatDuration, greeting, percent } from '../lib/utils'
 
+function dateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function shortDay(key: string): string {
+  return new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' }).format(new Date(`${key}T00:00:00`))
+}
+
 export function Dashboard() {
   const { user } = useAuth()
   const {
     catalog,
     attempts,
     examDates,
+    todos,
+    events,
     program,
     subject,
     topic,
@@ -55,6 +67,16 @@ export function Dashboard() {
   const nextExam = examDates
     .filter((item) => new Date(item.date).getTime() > Date.now())
     .sort((a, b) => a.date.localeCompare(b.date))[0]
+
+  const todayKey = dateKey(new Date())
+  const upcomingTasks = todos
+    .filter((task) => !task.done && task.date >= todayKey)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+    .slice(0, 4)
+  const upcomingEvents = events
+    .filter((event) => event.date >= todayKey)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+    .slice(0, 4)
 
   const firstName = (user?.name ?? 'Engineer').split(' ')[0]
 
@@ -301,6 +323,70 @@ export function Dashboard() {
               })}
             </div>
           )}
+        </section>
+
+        {/* Upcoming tasks & events */}
+        <section className="mb-8">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="heading text-lg">Upcoming tasks & activities</h2>
+            <Link to="/organize" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">
+              Manage in Organize
+            </Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="card p-5">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
+                <ListTodo size={16} className="text-brand-500" /> To-dos
+              </h3>
+              {upcomingTasks.length === 0 ? (
+                <p className="text-xs text-muted">No upcoming tasks.</p>
+              ) : (
+                <div className="space-y-2">
+                  {upcomingTasks.map((task) => (
+                    <Link
+                      key={task.id}
+                      to="/organize"
+                      className="flex items-center gap-3 rounded-lg border border-line bg-surface-2 p-2.5 hover:border-brand-300"
+                    >
+                      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-brand-50 text-[0.65rem] font-bold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+                        {shortDay(task.date)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-semibold">{task.title}</span>
+                        <span className="block text-[0.65rem] text-muted">{task.time || 'Anytime'}</span>
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="card p-5">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
+                <CalendarPlus size={16} className="text-purple-500" /> Events & activities
+              </h3>
+              {upcomingEvents.length === 0 ? (
+                <p className="text-xs text-muted">No upcoming events.</p>
+              ) : (
+                <div className="space-y-2">
+                  {upcomingEvents.map((event) => (
+                    <Link
+                      key={event.id}
+                      to="/organize"
+                      className="flex items-center gap-3 rounded-lg border border-line bg-surface-2 p-2.5 hover:border-purple-300"
+                    >
+                      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-purple-50 text-[0.65rem] font-bold text-purple-700 dark:bg-purple-500/10 dark:text-purple-300">
+                        {shortDay(event.date)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-semibold">{event.title}</span>
+                        <span className="block text-[0.65rem] text-muted">{event.time || 'Anytime'}</span>
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </section>
 
         {/* Recent activity */}

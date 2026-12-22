@@ -9,15 +9,18 @@ import {
 } from 'react'
 import { seedCatalog } from '../data/seed'
 import {
+  addEvent,
   addExamDate,
   addQuestions,
   clearAttempts,
+  deleteEvent,
   deleteExamDate,
   addFlashcards,
   deleteTodo,
   getAttempts,
   getCatalog,
   deleteNote,
+  getEvents,
   getExamDates,
   getFeedback,
   getNotes,
@@ -34,6 +37,7 @@ import { readLocal, removeLocal, writeLocal } from '../lib/local'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import type {
   Attempt,
+  CalendarEvent,
   Catalog,
   ExamDate,
   FeedbackItem,
@@ -99,6 +103,7 @@ interface AppContextValue {
   loadingAttempts: boolean
   examDates: ExamDate[]
   todos: StudyTask[]
+  events: CalendarEvent[]
   feedback: FeedbackItem[]
   notes: StudyNote[]
   settings: StudySettings
@@ -110,6 +115,8 @@ interface AppContextValue {
   addTodo: (input: Pick<StudyTask, 'title' | 'notes' | 'date' | 'time' | 'programId'>) => Promise<StudyTask>
   toggleTodo: (id: string) => Promise<void>
   removeTodo: (id: string) => Promise<void>
+  addEvent: (input: { title: string; date: string; time: string; description: string }) => Promise<CalendarEvent>
+  removeEvent: (id: string) => Promise<void>
   sendFeedback: (input: {
     type: FeedbackType
     subject: string
@@ -150,6 +157,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loadingAttempts, setLoadingAttempts] = useState(false)
   const [examDates, setExamDates] = useState<ExamDate[]>([])
   const [todos, setTodos] = useState<StudyTask[]>([])
+  const [events, setEvents] = useState<CalendarEvent[]>([])
   const [feedback, setFeedback] = useState<FeedbackItem[]>([])
   const [notes, setNotes] = useState<StudyNote[]>([])
   const [settings, setSettings] = useState<StudySettings>(() => loadSettings(userId))
@@ -202,6 +210,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
     void getTodos(userId).then((items) => {
       if (active) setTodos(items)
+    })
+    void getEvents(userId).then((items) => {
+      if (active) setEvents(items)
     })
     void getFeedback(userId, feedbackAdmin).then((items) => {
       if (active) setFeedback(items)
@@ -370,6 +381,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [userId],
   )
 
+  const createEvent = useCallback(
+    async (input: { title: string; date: string; time: string; description: string }) => {
+      const event = await addEvent(input, userId)
+      setEvents((current) => [...current, event])
+      return event
+    },
+    [userId],
+  )
+
+  const removeEvent = useCallback(
+    async (id: string) => {
+      await deleteEvent(id, userId)
+      setEvents((current) => current.filter((item) => item.id !== id))
+    },
+    [userId],
+  )
+
   const refreshCatalog = useCallback(async () => {
     setCatalog(await getCatalog(userId))
   }, [userId])
@@ -475,6 +503,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       loadingAttempts,
       examDates,
       todos,
+      events,
       feedback,
       notes,
       settings,
@@ -486,6 +515,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addTodo: createTodo,
       toggleTodo,
       removeTodo,
+      addEvent: createEvent,
+      removeEvent,
       sendFeedback,
       setFeedbackStatus,
       storeNote,
@@ -529,6 +560,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     createTodo,
     toggleTodo,
     removeTodo,
+    createEvent,
+    removeEvent,
     sendFeedback,
     setFeedbackStatus,
     storeNote,

@@ -170,6 +170,18 @@ export interface FeedbackItem {
   createdAt: string
 }
 
+export interface CalendarEvent {
+  id: string
+  userId: string
+  title: string
+  /** Local calendar date, "YYYY-MM-DD". */
+  date: string
+  /** Optional 24h time, "HH:mm". */
+  time: string
+  description: string
+  createdAt: string
+}
+
 export interface UserProfile {
   id: string
   email: string

@@ -3,6 +3,7 @@ import { createId, readLocal, removeLocal, writeLocal } from './local'
 import { supabase } from './supabase'
 import type {
   Attempt,
+  CalendarEvent,
   Catalog,
   ExamDate,
   FeedbackItem,
@@ -476,6 +477,89 @@ export async function deleteTodo(id: string, userId: string): Promise<void> {
   if (!supabase) return
   try {
     await supabase.from('todos').delete().eq('id', id).eq('user_id', userId)
+  } catch {
+    /* no-op */
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Events and activities                                                      */
+/* -------------------------------------------------------------------------- */
+
+function eventsKey(userId: string): string {
+  return `events:${userId}`
+}
+
+function localEvents(userId: string): CalendarEvent[] {
+  return readLocal<CalendarEvent[]>(eventsKey(userId), [])
+}
+
+function mapEvent(row: DbRow): CalendarEvent {
+  return {
+    id: row.id as string,
+    userId: row.user_id ?? '',
+    title: row.title ?? '',
+    date: row.event_date ?? '',
+    time: row.event_time ?? '',
+    description: row.description ?? '',
+    createdAt: row.created_at ?? '',
+  }
+}
+
+export async function getEvents(userId: string): Promise<CalendarEvent[]> {
+  const local = localEvents(userId)
+  if (!supabase) return local
+  try {
+    const { data, error } = await supabase
+      .from('events')
+      .select('*')
+      .eq('user_id', userId)
+      .order('event_date', { ascending: true })
+    if (error || !data) return local
+    return data.map(mapEvent)
+  } catch {
+    return local
+  }
+}
+
+export interface CalendarEventInput {
+  title: string
+  date: string
+  time: string
+  description: string
+}
+
+export async function addEvent(input: CalendarEventInput, userId: string): Promise<CalendarEvent> {
+  const event: CalendarEvent = {
+    ...input,
+    id: `event-${createId()}`,
+    userId,
+    createdAt: new Date().toISOString(),
+  }
+  writeLocal(eventsKey(userId), [...localEvents(userId), event].slice(0, 1000))
+  if (supabase) {
+    try {
+      await supabase.from('events').insert({
+        id: event.id,
+        user_id: event.userId,
+        title: event.title,
+        event_date: event.date,
+        event_time: event.time,
+        description: event.description,
+        created_at: event.createdAt,
+      })
+    } catch {
+      /* Local copy is already saved. */
+    }
+  }
+  return event
+}
+
+export async function deleteEvent(id: string, userId: string): Promise<void> {
+  writeLocal(eventsKey(userId), localEvents(userId).filter((item) => item.id !== id))
+  if (!supabase) return
+  try {
+    await supabase.from('events').delete().eq('id', id).eq('user_id', userId)
   } catch {
     /* no-op */
   }
