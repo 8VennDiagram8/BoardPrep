@@ -402,32 +402,65 @@ export function NotesPanel() {
           ) : (
             <div className="mx-auto max-w-2xl space-y-4">
               {categoryNotes.map((note) => {
-                const contentBlocks = note.blocks.filter((block) => block.type !== 'image')
-                const images = note.blocks.filter((block) => block.type === 'image')
                 const frameColor = note.label ? note.labelColor : undefined
 
                 const body = (
                   <div className="space-y-3">
-                    {contentBlocks.map((block) => block.type === 'equation' ? (
-                      <div key={block.id} className="rounded-lg bg-surface-2 p-3">
-                        <div
-                          className="overflow-x-auto text-sm"
-                          dangerouslySetInnerHTML={{ __html: renderFormula(block.content) }}
-                        />
-                        {block.caption && (
-                          <p className="mt-2 whitespace-pre-wrap font-sans text-xs leading-relaxed text-muted">
-                            {block.caption}
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <div key={block.id}>
-                        <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink/90">{block.content}</p>
-                        {block.caption && (
-                          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-muted">{block.caption}</p>
-                        )}
-                      </div>
-                    ))}
+                    {note.blocks.map((block) => {
+                      if (block.type === 'image') {
+                        const width = block.imageWidth ?? 220
+                        const height = block.imageHeight ?? 160
+                        const align = block.imageAlign ?? 'right'
+                        const floatClass = align === 'left' ? 'float-left mr-4 mb-3' : align === 'right' ? 'float-right ml-4 mb-3' : 'mx-auto mb-3'
+                        return (
+                          <div key={block.id} style={{ width, maxWidth: '100%' }} className={floatClass}>
+                            {block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content) ? (
+                              <button
+                                type="button"
+                                onClick={() => setLightbox({ src: block.content, caption: block.caption })}
+                                style={{ height }}
+                                className="flex w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2 transition hover:border-brand-400"
+                                title="Click to view full image"
+                              >
+                                <img src={block.content} alt={block.caption || 'Note image'} className="h-full w-full object-contain" />
+                              </button>
+                            ) : (
+                              <div
+                                style={{ height }}
+                                className="flex w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2"
+                              >
+                                <FileImage size={28} className="text-muted" />
+                              </div>
+                            )}
+                            {block.caption && (
+                              <p className="mt-1 whitespace-pre-wrap break-words text-[0.7rem] leading-relaxed text-muted">
+                                {block.caption}
+                              </p>
+                            )}
+                          </div>
+                        )
+                      }
+                      if (block.type === 'equation') {
+                        return (
+                          <div key={block.id} className="break-words rounded-lg bg-surface-2 p-3">
+                            <div className="overflow-x-auto text-sm" dangerouslySetInnerHTML={{ __html: renderFormula(block.content) }} />
+                            {block.caption && (
+                              <p className="mt-2 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-muted">
+                                {block.caption}
+                              </p>
+                            )}
+                          </div>
+                        )
+                      }
+                      return (
+                        <div key={block.id}>
+                          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink/90">{block.content}</p>
+                          {block.caption && (
+                            <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted">{block.caption}</p>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
                 )
 
@@ -484,55 +517,10 @@ export function NotesPanel() {
                       </div>
                     </div>
 
-                    {images.length > 0 ? (
-                      <div className="grid md:grid-cols-[1fr_240px]">
-                        <div className="p-5">{body}</div>
-                        <div className="flex flex-wrap content-start gap-3 border-t border-line bg-surface-2 p-4 md:border-l md:border-t-0">
-                          {images.map((block) => {
-                            const width = Math.min(block.imageWidth ?? 220, 240)
-                            const height = block.imageHeight ?? 160
-                            const align = block.imageAlign ?? 'center'
-                            return (
-                              <div
-                                key={block.id}
-                                className={cn(
-                                  'w-full',
-                                  align === 'left' && 'text-left',
-                                  align === 'center' && 'text-center',
-                                  align === 'right' && 'text-right',
-                                )}
-                              >
-                                {block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content) ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => setLightbox({ src: block.content, caption: block.caption })}
-                                    style={{ width, height }}
-                                    className="inline-flex items-center justify-center overflow-hidden rounded-lg border border-line bg-surface transition hover:border-brand-400"
-                                    title="Click to view full image"
-                                  >
-                                    <img src={block.content} alt={block.caption || 'Note image'} className="h-full w-full object-contain" />
-                                  </button>
-                                ) : (
-                                  <div
-                                    style={{ width, height }}
-                                    className="inline-flex items-center justify-center overflow-hidden rounded-lg border border-line bg-surface"
-                                  >
-                                    <FileImage size={28} className="text-muted" />
-                                  </div>
-                                )}
-                                {block.caption && (
-                                  <p className="mt-1 whitespace-pre-wrap text-[0.7rem] leading-relaxed text-muted">
-                                    {block.caption}
-                                  </p>
-                                )}
-                              </div>
-                            )
-                          })}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="p-5">{body}</div>
-                    )}
+                    <div className="p-5">
+                      {body}
+                      <div className="clear-both" />
+                    </div>
                   </article>
                 )
               })}
@@ -803,7 +791,7 @@ function NoteEditor({
                       src={block.content}
                       alt={block.caption || 'Note image'}
                       style={{
-                        width: Math.min(block.imageWidth ?? 220, 240),
+                        width: Math.min(block.imageWidth ?? 220, 600),
                         height: block.imageHeight ?? 160,
                       }}
                       className={cn(
@@ -820,7 +808,7 @@ function NoteEditor({
                       <input
                         type="number"
                         min={80}
-                        max={240}
+                        max={600}
                         className="input !py-1 !text-xs"
                         value={block.imageWidth ?? 220}
                         onChange={(event) => onBlock(block.id, { imageWidth: Number(event.target.value) || 220 })}
