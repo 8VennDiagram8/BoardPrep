@@ -529,7 +529,7 @@ export interface CalendarEventInput {
   description: string
 }
 
-export async function addEvent(input: CalendarEventInput, userId: string): Promise<CalendarEvent> {
+export function addEvent(input: CalendarEventInput, userId: string): CalendarEvent {
   const event: CalendarEvent = {
     ...input,
     id: `event-${createId()}`,
@@ -538,8 +538,10 @@ export async function addEvent(input: CalendarEventInput, userId: string): Promi
   }
   writeLocal(eventsKey(userId), [...localEvents(userId), event].slice(0, 1000))
   if (supabase) {
-    try {
-      await supabase.from('events').insert({
+    // Persist in the background so the UI reflects the new event immediately.
+    void supabase
+      .from('events')
+      .insert({
         id: event.id,
         user_id: event.userId,
         title: event.title,
@@ -548,9 +550,9 @@ export async function addEvent(input: CalendarEventInput, userId: string): Promi
         description: event.description,
         created_at: event.createdAt,
       })
-    } catch {
-      /* Local copy is already saved. */
-    }
+      .then(({ error }) => {
+        if (error) console.warn('Could not sync event to Supabase:', error.message)
+      })
   }
   return event
 }

@@ -211,8 +211,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void getTodos(userId).then((items) => {
       if (active) setTodos(items)
     })
+    setEvents([])
     void getEvents(userId).then((items) => {
-      if (active) setEvents(items)
+      if (!active) return
+      setEvents((current) => {
+        const merged = new Map(items.map((item) => [item.id, item]))
+        for (const item of current) merged.set(item.id, item)
+        return [...merged.values()].sort(
+          (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time),
+        )
+      })
     })
     void getFeedback(userId, feedbackAdmin).then((items) => {
       if (active) setFeedback(items)
@@ -383,7 +391,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const createEvent = useCallback(
     async (input: { title: string; date: string; time: string; description: string }) => {
-      const event = await addEvent(input, userId)
+      // Write locally and update state synchronously, before any network round-trip.
+      const event = addEvent(input, userId)
       setEvents((current) => [...current, event])
       return event
     },
@@ -392,8 +401,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const removeEvent = useCallback(
     async (id: string) => {
-      await deleteEvent(id, userId)
       setEvents((current) => current.filter((item) => item.id !== id))
+      await deleteEvent(id, userId)
     },
     [userId],
   )
