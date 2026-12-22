@@ -126,6 +126,10 @@ export interface NoteBlock {
   type: NoteBlockType
   content: string
   caption?: string
+  /** Fixed display size (px) and alignment for image blocks. */
+  imageWidth?: number
+  imageHeight?: number
+  imageAlign?: 'left' | 'center' | 'right'
   /** Structured notation with □ placeholders and the user's filled values. */
   formula?: { template: string; values: string[] }
 }
