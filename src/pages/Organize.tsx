@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import type { ProgramId } from '../lib/types'
@@ -178,6 +178,14 @@ export function Organize() {
   const [viewDate, setViewDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [modal, setModal] = useState<ModalMode | null>(null)
   const [showCompleted, setShowCompleted] = useState(false)
+  const [showPastEvents, setShowPastEvents] = useState(false)
+  const [highlightedEventId, setHighlightedEventId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!highlightedEventId) return
+    const timer = window.setTimeout(() => setHighlightedEventId(null), 4000)
+    return () => window.clearTimeout(timer)
+  }, [highlightedEventId])
 
   const tasksByDate = useMemo(() => {
     const map = new Map<string, typeof todos>()
@@ -243,9 +251,49 @@ export function Organize() {
   )
   const activeTasks = sortedTasks.filter((task) => !task.done)
   const completedTasks = sortedTasks.filter((task) => task.done)
-  const upcomingEvents = events
-    .filter((event) => event.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+  const sortedEvents = [...events].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time),
+  )
+  const upcomingEvents = sortedEvents.filter((event) => event.date >= today)
+  const pastEvents = sortedEvents.filter((event) => event.date < today)
+
+  function eventRow(event: (typeof events)[number]) {
+    const isNew = event.id === highlightedEventId
+    return (
+      <div
+        key={event.id}
+        className={cn(
+          'flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50/50 p-3 transition dark:border-purple-800 dark:bg-purple-500/10',
+          isNew && 'ring-2 ring-purple-500 ring-offset-2 ring-offset-surface',
+        )}
+      >
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-purple-100 text-[0.65rem] font-bold text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
+          {shortDate(event.date)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <button type="button" onClick={() => jumpToDate(event.date)} className="text-left">
+            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+              {event.title}
+              {event.date === today && <Badge tone="brand">Today</Badge>}
+              {isNew && <Badge tone="brand">Added</Badge>}
+            </p>
+          </button>
+          {event.time && <p className="mt-0.5 flex items-center gap-1 text-[0.7rem] text-muted"><Clock3 size={11} /> {event.time}</p>}
+          {event.description && <p className="mt-1 text-xs text-muted">{event.description}</p>}
+        </div>
+        <button type="button" onClick={() => void removeEvent(event.id)} className="btn btn-ghost size-7 !px-0" title="Delete event">
+          <Trash2 size={13} />
+        </button>
+      </div>
+    )
+  }
+
+  async function handleAddEvent(input: { title: string; date: string; time: string; description: string }) {
+    const created = await addEvent(input)
+    jumpToDate(input.date)
+    setHighlightedEventId(created.id)
+    if (input.date < today) setShowPastEvents(true)
+  }
 
   function shiftMonth(delta: number) {
     setViewDate((current) => new Date(current.getFullYear(), current.getMonth() + delta, 1))
@@ -427,31 +475,31 @@ export function Organize() {
               <Plus size={14} /> Add event
             </button>
           </div>
-          {upcomingEvents.length === 0 ? (
+          {upcomingEvents.length === 0 && pastEvents.length === 0 ? (
             <p className="text-xs text-muted">No upcoming events yet. Click Add event to create one.</p>
           ) : (
-            <div className="space-y-2">
-              {upcomingEvents.map((event) => (
-                <div key={event.id} className="flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50/50 p-3 dark:border-purple-800 dark:bg-purple-500/10">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-purple-100 text-[0.65rem] font-bold text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
-                    {shortDate(event.date)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <button type="button" onClick={() => jumpToDate(event.date)} className="text-left">
-                      <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                        {event.title}
-                        {event.date === today && <Badge tone="brand">Today</Badge>}
-                      </p>
-                    </button>
-                    {event.time && <p className="mt-0.5 flex items-center gap-1 text-[0.7rem] text-muted"><Clock3 size={11} /> {event.time}</p>}
-                    {event.description && <p className="mt-1 text-xs text-muted">{event.description}</p>}
-                  </div>
-                  <button type="button" onClick={() => void removeEvent(event.id)} className="btn btn-ghost size-7 !px-0" title="Delete event">
-                    <Trash2 size={13} />
+            <>
+              {upcomingEvents.length > 0 ? (
+                <div className="space-y-2">{upcomingEvents.map(eventRow)}</div>
+              ) : (
+                <p className="text-xs text-muted">No upcoming events.</p>
+              )}
+
+              {pastEvents.length > 0 && (
+                <div className="mt-4 border-t border-line pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowPastEvents((value) => !value)}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-muted hover:bg-surface-2"
+                    aria-expanded={showPastEvents}
+                  >
+                    <ChevronDown size={15} className={cn('transition-transform', showPastEvents && 'rotate-180')} />
+                    Past events ({pastEvents.length})
                   </button>
+                  {showPastEvents && <div className="mt-2 space-y-2">{pastEvents.map(eventRow)}</div>}
                 </div>
-              ))}
-            </div>
+              )}
+            </>
           )}
         </section>
       </div>
@@ -463,7 +511,7 @@ export function Organize() {
           programs={availablePrograms.map((item) => ({ id: item.id, code: item.code }))}
           onClose={() => setModal(null)}
           onAddTask={(input) => void addTodo(input)}
-          onAddEvent={(input) => void addEvent(input)}
+          onAddEvent={(input) => void handleAddEvent(input)}
         />
       )}
     </div>

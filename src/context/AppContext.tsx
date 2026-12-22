@@ -558,6 +558,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     loadingAttempts,
     examDates,
     todos,
+    events,
     feedback,
     notes,
     settings,
