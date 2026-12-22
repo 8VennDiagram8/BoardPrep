@@ -264,12 +264,14 @@ export function Organize() {
           type="button"
           onClick={() => void toggleTodo(task.id)}
           className={cn(
-            'mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border transition',
-            task.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-line hover:border-brand-400',
+            'mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg border-2 transition shadow-sm',
+            task.done
+              ? 'border-emerald-600 bg-emerald-600 text-white'
+              : 'border-brand-500 bg-brand-50/70 text-transparent hover:border-brand-600 hover:bg-brand-100 dark:bg-brand-500/10',
           )}
           aria-label={task.done ? 'Mark as not done' : 'Mark as done'}
         >
-          {task.done && <Check size={13} />}
+          <Check size={15} strokeWidth={3} className={cn(task.done ? 'opacity-100' : 'opacity-0')} />
         </button>
         <div className="min-w-0 flex-1">
           <button type="button" onClick={() => jumpToDate(task.date)} className="text-left">
