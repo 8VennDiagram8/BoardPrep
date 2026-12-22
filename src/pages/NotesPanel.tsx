@@ -404,63 +404,77 @@ export function NotesPanel() {
               {categoryNotes.map((note) => {
                 const frameColor = note.label ? note.labelColor : undefined
 
+                const images = note.blocks.filter((block) => block.type === 'image')
+                const contentBlocks = note.blocks.filter((block) => block.type !== 'image')
+
                 const body = (
-                  <div className="space-y-3">
-                    {note.blocks.map((block) => {
-                      if (block.type === 'image') {
-                        const width = block.imageWidth ?? 220
-                        const height = block.imageHeight ?? 160
-                        const align = block.imageAlign ?? 'right'
-                        const floatClass = align === 'left' ? 'float-left mr-4 mb-3' : align === 'right' ? 'float-right ml-4 mb-3' : 'mx-auto mb-3'
-                        return (
-                          <div key={block.id} style={{ width, maxWidth: '100%' }} className={floatClass}>
-                            {block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content) ? (
-                              <button
-                                type="button"
-                                onClick={() => setLightbox({ src: block.content, caption: block.caption })}
-                                style={{ height }}
-                                className="flex w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2 transition hover:border-brand-400"
-                                title="Click to view full image"
-                              >
-                                <img src={block.content} alt={block.caption || 'Note image'} className="h-full w-full object-contain" />
-                              </button>
-                            ) : (
-                              <div
-                                style={{ height }}
-                                className="flex w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2"
-                              >
-                                <FileImage size={28} className="text-muted" />
-                              </div>
-                            )}
-                            {block.caption && (
-                              <p className="mt-1 whitespace-pre-wrap break-words text-[0.7rem] leading-relaxed text-muted">
-                                {block.caption}
-                              </p>
-                            )}
-                          </div>
-                        )
-                      }
-                      if (block.type === 'equation') {
-                        return (
-                          <div key={block.id} className="break-words rounded-lg bg-surface-2 p-3">
-                            <div className="overflow-x-auto text-sm" dangerouslySetInnerHTML={{ __html: renderFormula(block.content) }} />
-                            {block.caption && (
-                              <p className="mt-2 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-muted">
-                                {block.caption}
-                              </p>
-                            )}
-                          </div>
-                        )
-                      }
+                  <div>
+                    {images.map((block, imageIndex) => {
+                      const width = block.imageWidth ?? 220
+                      const height = block.imageHeight ?? 160
+                      const align = block.imageAlign ?? 'right'
+                      const floatClass = align === 'left'
+                        ? 'float-left mr-4 mb-3'
+                        : align === 'right'
+                          ? 'float-right ml-4 mb-3'
+                          : 'mx-auto mb-3'
                       return (
+                        <div
+                          key={block.id}
+                          style={{ width, maxWidth: '100%' }}
+                          className={floatClass}
+                          data-image-order={imageIndex + 1}
+                        >
+                          {block.content.startsWith('data:image/') || /^https?:\/\//.test(block.content) ? (
+                            <button
+                              type="button"
+                              onClick={() => setLightbox({ src: block.content, caption: block.caption })}
+                              style={{ height }}
+                              className="flex w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2 transition hover:border-brand-400"
+                              title="Click to view full image"
+                            >
+                              <img src={block.content} alt={block.caption || 'Note image'} className="h-full w-full object-contain" />
+                            </button>
+                          ) : (
+                            <div
+                              style={{ height }}
+                              className="flex w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2"
+                            >
+                              <FileImage size={28} className="text-muted" />
+                            </div>
+                          )}
+                          {block.caption && (
+                            <p className="mt-1 whitespace-pre-wrap break-words text-[0.7rem] leading-relaxed text-muted">
+                              {block.caption}
+                            </p>
+                          )}
+                        </div>
+                      )
+                    })}
+
+                    <div className="space-y-3">
+                      {contentBlocks.map((block) => block.type === 'equation' ? (
+                        <div key={block.id} className="rounded-lg bg-surface-2 p-3">
+                          <div
+                            className="text-sm"
+                            dangerouslySetInnerHTML={{ __html: renderFormula(block.content) }}
+                          />
+                          {block.caption && (
+                            <p className="mt-2 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-muted">
+                              {block.caption}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
                         <div key={block.id}>
                           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink/90">{block.content}</p>
                           {block.caption && (
                             <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted">{block.caption}</p>
                           )}
                         </div>
-                      )
-                    })}
+                      ))}
+                    </div>
+                    <div className="clear-both" />
                   </div>
                 )
 
@@ -598,6 +612,26 @@ function NoteEditor({
     ids.splice(to, 0, ...ids.splice(from, 1))
     const byId = new Map(draft.blocks.map((block) => [block.id, block]))
     onDraft({ blocks: ids.map((id) => byId.get(id)!).filter(Boolean) })
+  }
+
+  /** Reorders only the image slots so remaining images fill deleted gaps tightly. */
+  function moveImage(draggedId: string, targetId: string) {
+    if (draggedId === targetId) return
+    const slots = draft.blocks
+      .map((block, index) => (block.type === 'image' ? index : -1))
+      .filter((index) => index >= 0)
+    const ids = slots.map((index) => draft.blocks[index].id)
+    const from = ids.indexOf(draggedId)
+    const to = ids.indexOf(targetId)
+    if (from === -1 || to === -1) return
+    ids.splice(to, 0, ...ids.splice(from, 1))
+    const byId = new Map(draft.blocks.map((block) => [block.id, block]))
+    const next = [...draft.blocks]
+    slots.forEach((slot, position) => {
+      const block = byId.get(ids[position])
+      if (block) next[slot] = block
+    })
+    onDraft({ blocks: next })
   }
 
   function blockField(block: NoteBlock) {
@@ -757,7 +791,7 @@ function NoteEditor({
                   onDragStart={() => setDraggedBlock(block.id)}
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={() => {
-                    if (draggedBlock) moveBlock(draggedBlock, block.id)
+                    if (draggedBlock) moveImage(draggedBlock, block.id)
                     setDraggedBlock(null)
                   }}
                   onDragEnd={() => setDraggedBlock(null)}
