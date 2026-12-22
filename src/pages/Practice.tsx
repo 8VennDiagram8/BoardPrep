@@ -278,8 +278,7 @@ export function Practice() {
           </p>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-          <div className="space-y-5">
+        <div className="space-y-5">
             {/* Program */}
             <section className="card p-5 sm:p-6">
               <h2 className="heading mb-4 text-base">1. Choose a program</h2>
@@ -464,10 +463,9 @@ export function Practice() {
                 </div>
               )}
             </section>
-          </div>
 
           {/* Summary */}
-          <aside className="card h-fit p-5 sm:p-6">
+          <aside className="card p-5 sm:p-6">
             <h2 className="heading mb-4 text-base">Session summary</h2>
             <dl className="space-y-3 text-sm">
               <div className="flex justify-between gap-3">
