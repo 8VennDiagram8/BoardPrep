@@ -279,6 +279,7 @@ export function Practice() {
         </div>
 
         <div className="space-y-5">
+          <div className="grid gap-5 md:grid-cols-2">
             {/* Program */}
             <section className="card p-5 sm:p-6">
               <h2 className="heading mb-4 text-base">1. Choose a program</h2>
@@ -361,7 +362,9 @@ export function Practice() {
                 })}
               </div>
             </section>
+          </div>
 
+          <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
             {/* Scope */}
             <section className="card p-5 sm:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -513,6 +516,7 @@ export function Practice() {
               Your answers and time are saved when you finish the session.
             </p>
           </aside>
+          </div>
         </div>
       </div>
     )
