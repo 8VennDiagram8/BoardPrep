@@ -8,6 +8,7 @@ import {
   Clock3,
   ListTodo,
   Plus,
+  Timer,
   Trash2,
   TrendingUp,
   X,
@@ -48,6 +49,7 @@ export function Organize() {
     events,
     examDates,
     attempts,
+    studySessions,
     catalog,
     addTodo,
     editTodo,
@@ -56,6 +58,7 @@ export function Organize() {
     addEvent,
     editEvent,
     removeEvent,
+    removeStudySession,
     availablePrograms,
   } = useApp()
 
@@ -107,6 +110,16 @@ export function Organize() {
     }
     return map
   }, [attempts])
+
+  const studySessionsByDate = useMemo(() => {
+    const map = new Map<string, typeof studySessions>()
+    for (const session of studySessions) {
+      const list = map.get(session.date) ?? []
+      list.push(session)
+      map.set(session.date, list)
+    }
+    return map
+  }, [studySessions])
 
   const examsByDate = useMemo(() => {
     const map = new Map<string, string[]>()
@@ -313,6 +326,7 @@ export function Organize() {
             const count = (tasksByDate.get(cell.key) ?? []).length
             const eventCount = (eventsByDate.get(cell.key) ?? []).length
             const sessionCount = (attemptsByDate.get(cell.key) ?? []).length
+            const studyCount = (studySessionsByDate.get(cell.key) ?? []).length
             const examCount = (examsByDate.get(cell.key) ?? []).length
             return (
               <button
@@ -337,6 +351,7 @@ export function Organize() {
                   {count > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-[0.6rem] font-bold text-white">{count}</span>}
                   {eventCount > 0 && <span className="rounded-full bg-purple-600 px-1.5 text-[0.6rem] font-bold text-white" title="Events & activities">{eventCount}</span>}
                   {sessionCount > 0 && <span className="rounded-full bg-emerald-600 px-1.5 text-[0.6rem] font-bold text-white" title="Practice / mock sessions">{sessionCount}</span>}
+                  {studyCount > 0 && <span className="rounded-full bg-sky-600 px-1.5 text-[0.6rem] font-bold text-white" title="Study timer sessions">{studyCount}</span>}
                   {examCount > 0 && <span className="size-1.5 rounded-full bg-amber-500" title="Board exam" />}
                 </span>
               </button>
@@ -348,12 +363,13 @@ export function Organize() {
           <div className="flex flex-wrap items-center gap-4">
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-600" /> To-dos</span>
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-purple-600" /> Events & activities</span>
-            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-600" /> Study sessions</span>
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-600" /> Practice / mock</span>
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-sky-600" /> Study timer</span>
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Board exam date</span>
           </div>
           <span className="font-semibold text-ink">
             Selected: {fromKey(selectedDate).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}
-            {' · '}{selectedTasks.length} tasks, {selectedEvents.length} events, {(attemptsByDate.get(selectedDate) ?? []).length} sessions
+            {' · '}{selectedTasks.length} tasks, {selectedEvents.length} events, {(attemptsByDate.get(selectedDate) ?? []).length} drills, {(studySessionsByDate.get(selectedDate) ?? []).length} study sessions
             {selectedExams.length > 0 && `, ${selectedExams.join(' / ')} exam`}
           </span>
         </div>
@@ -448,7 +464,7 @@ export function Organize() {
                   })}
                 </h3>
                 <p className="text-xs text-muted">
-                  {(tasksByDate.get(dayPopupDate) ?? []).length} tasks · {(eventsByDate.get(dayPopupDate) ?? []).length} events · {(attemptsByDate.get(dayPopupDate) ?? []).length} sessions
+                  {(tasksByDate.get(dayPopupDate) ?? []).length} tasks · {(eventsByDate.get(dayPopupDate) ?? []).length} events · {(attemptsByDate.get(dayPopupDate) ?? []).length} drills · {(studySessionsByDate.get(dayPopupDate) ?? []).length} study sessions
                   {(examsByDate.get(dayPopupDate) ?? []).length > 0 &&
                     ` · ${(examsByDate.get(dayPopupDate) ?? []).join(' / ')} exam`}
                 </p>
@@ -491,7 +507,7 @@ export function Organize() {
 
               <section>
                 <h4 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
-                  <TrendingUp size={14} className="text-emerald-600 dark:text-emerald-400" /> Study sessions
+                  <TrendingUp size={14} className="text-emerald-600 dark:text-emerald-400" /> Practice / mock sessions
                 </h4>
                 {(attemptsByDate.get(dayPopupDate) ?? []).length === 0 ? (
                   <p className="text-xs text-muted">No practice or mock sessions on this day.</p>
@@ -523,6 +539,42 @@ export function Organize() {
                         </Link>
                       )
                     })}
+                  </div>
+                )}
+              </section>
+
+              <section>
+                <h4 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
+                  <Timer size={14} className="text-sky-600 dark:text-sky-400" /> Study timer sessions
+                </h4>
+                {(studySessionsByDate.get(dayPopupDate) ?? []).length === 0 ? (
+                  <p className="text-xs text-muted">No study timer sessions logged on this day.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {(studySessionsByDate.get(dayPopupDate) ?? []).map((session) => (
+                      <div
+                        key={session.id}
+                        className="flex items-center gap-3 rounded-xl border border-sky-200 bg-sky-50/50 p-2.5 dark:border-sky-800 dark:bg-sky-500/10"
+                      >
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300">
+                          <Timer size={15} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold">Study session · {formatDuration(session.durationSeconds)}</p>
+                          <p className="text-[0.7rem] text-muted">
+                            {new Date(session.createdAt).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void removeStudySession(session.id)}
+                          className="btn btn-ghost size-7 !px-0"
+                          title="Delete study session"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </section>

@@ -26,7 +26,8 @@ The catalog is data-driven, so more programs, subjects and topics can be added l
 - Header shows the number of users **online now** via Supabase Realtime presence and a rotating daily motivational quote
 - Guest (demo) mode is **viewing only** — guests can browse programs and topics but cannot take practice drills or mock exams, use flashcards, or access the question bank
 - Supabase email/password authentication
-- **Organize** — separate to-do and events/activities forms plus a month calendar; both appear on their scheduled dates and in the dashboard
+- **Organize** — separate to-do and events/activities forms plus a month calendar showing tasks, events, practice/mock sessions and study timer sessions; upcoming tasks/events appear in the dashboard
+- **Study timer** — header "Start study" dropdown with weekly hour targets and a pause/resume/finish stopwatch; finished sessions are logged separately from practice exams and shown on the calendar
 - **Feedback** — send feedback, bug reports, reviews (with rating) and suggestions; `venjrd@gmail.com` gets an inbox to triage and resolve them
 - **Board exam countdown** — add your exam date/time in Settings and see a live countdown on the dashboard and in the header
 - Light/dark themes, responsive layout, JSON progress export
@@ -52,7 +53,7 @@ Open http://localhost:5173. With no environment variables the app runs in **demo
 
 1. Create a Supabase project.
 2. Run [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) in the SQL editor.
-3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql`, `007_program_accents.sql`, `008_profile_program.sql`, `009_study_tasks.sql`, `010_feedback.sql`, `013_study_notes.sql`, `014_note_labels_order.sql` and `015_calendar_events.sql` in order.
+3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql`, `007_program_accents.sql`, `008_profile_program.sql`, `009_study_tasks.sql`, `010_feedback.sql`, `013_study_notes.sql`, `014_note_labels_order.sql`, `015_calendar_events.sql` and `016_study_sessions.sql` in order.
 4. Run [`supabase/seed.sql`](supabase/seed.sql) to load the starter question bank.
 5. Copy `.env.example` to `.env.local` and fill in your project URL and anon key.
 6. Restart the dev server.

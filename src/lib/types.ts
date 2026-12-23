@@ -182,6 +182,19 @@ export interface CalendarEvent {
   createdAt: string
 }
 
+export interface StudySession {
+  id: string
+  userId: string
+  /** Local calendar date, "YYYY-MM-DD". */
+  date: string
+  durationSeconds: number
+  note: string
+  createdAt: string
+}
+
+/** Target study minutes per weekday: 0 = Sunday … 6 = Saturday. */
+export type WeeklyStudyTargets = Record<number, number>
+
 export interface UserProfile {
   id: string
   email: string

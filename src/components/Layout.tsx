@@ -25,6 +25,7 @@ import { usePresence } from '../context/PresenceContext'
 import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
 import { dailyQuote } from '../lib/quotes'
 import { cn } from '../lib/utils'
+import { StudyTimer } from './StudyTimer'
 import { Avatar, ThemeToggle, accentStyles } from './ui'
 
 const mainNav = [
@@ -360,11 +361,7 @@ export function Layout() {
                 <Lock size={14} /> View only
               </span>
             ) : (
-              <NavLink to="/practice" className="btn btn-primary !px-3 sm:!px-4">
-                <Target size={16} />
-                <span className="hidden sm:inline">Start practice</span>
-                <span className="sm:hidden">Practice</span>
-              </NavLink>
+              <StudyTimer />
             )}
           </div>
         </header>

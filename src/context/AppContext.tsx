@@ -12,9 +12,12 @@ import {
   addEvent,
   addExamDate,
   addQuestions,
+  addStudySession,
   clearAttempts,
+  DEFAULT_STUDY_TARGETS,
   deleteEvent,
   deleteExamDate,
+  deleteStudySession,
   addFlashcards,
   deleteTodo,
   getAttempts,
@@ -24,10 +27,13 @@ import {
   getExamDates,
   getFeedback,
   getNotes,
+  getStudySessions,
+  getStudyTargets,
   getTodos,
   saveAttempt,
   saveNote,
   saveNoteOrder,
+  saveStudyTargets,
   saveTodo,
   submitFeedback,
   updateEvent,
@@ -49,8 +55,10 @@ import type {
   ProgramId,
   Question,
   StudyNote,
+  StudySession,
   StudySettings,
   StudyTask,
+  WeeklyStudyTargets,
   Subject,
   Topic,
 } from '../lib/types'
@@ -105,6 +113,8 @@ interface AppContextValue {
   examDates: ExamDate[]
   todos: StudyTask[]
   events: CalendarEvent[]
+  studySessions: StudySession[]
+  studyTargets: WeeklyStudyTargets
   feedback: FeedbackItem[]
   notes: StudyNote[]
   settings: StudySettings
@@ -120,6 +130,9 @@ interface AppContextValue {
   addEvent: (input: { title: string; date: string; time: string; description: string }) => Promise<CalendarEvent>
   editEvent: (event: CalendarEvent) => Promise<void>
   removeEvent: (id: string) => Promise<void>
+  logStudySession: (input: { date: string; durationSeconds: number; note: string }) => StudySession
+  removeStudySession: (id: string) => Promise<void>
+  setStudyTargets: (targets: WeeklyStudyTargets) => void
   sendFeedback: (input: {
     type: FeedbackType
     subject: string
@@ -161,6 +174,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [examDates, setExamDates] = useState<ExamDate[]>([])
   const [todos, setTodos] = useState<StudyTask[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [studySessions, setStudySessions] = useState<StudySession[]>([])
+  const [studyTargets, setStudyTargetsState] = useState<WeeklyStudyTargets>(DEFAULT_STUDY_TARGETS)
   const [feedback, setFeedback] = useState<FeedbackItem[]>([])
   const [notes, setNotes] = useState<StudyNote[]>([])
   const [settings, setSettings] = useState<StudySettings>(() => loadSettings(userId))
@@ -230,6 +245,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
     void getNotes(userId).then((items) => {
       if (active) setNotes(items)
+    })
+    setStudySessions([])
+    void getStudySessions(userId).then((items) => {
+      if (!active) return
+      setStudySessions((current) => {
+        const merged = new Map(items.map((item) => [item.id, item]))
+        for (const item of current) merged.set(item.id, item)
+        return [...merged.values()].sort((a, b) => a.date.localeCompare(b.date))
+      })
+    })
+    void getStudyTargets(userId).then((targets) => {
+      if (active) setStudyTargetsState(targets)
     })
     return () => {
       active = false
@@ -426,6 +453,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [userId],
   )
 
+  const logStudySession = useCallback(
+    (input: { date: string; durationSeconds: number; note: string }) => {
+      const session = addStudySession(input, userId)
+      setStudySessions((current) => [...current, session])
+      return session
+    },
+    [userId],
+  )
+
+  const removeStudySession = useCallback(
+    async (id: string) => {
+      setStudySessions((current) => current.filter((item) => item.id !== id))
+      await deleteStudySession(id, userId)
+    },
+    [userId],
+  )
+
+  const setStudyTargets = useCallback(
+    (targets: WeeklyStudyTargets) => {
+      setStudyTargetsState(targets)
+      saveStudyTargets(targets, userId)
+    },
+    [userId],
+  )
+
   const refreshCatalog = useCallback(async () => {
     setCatalog(await getCatalog(userId))
   }, [userId])
@@ -532,6 +584,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       examDates,
       todos,
       events,
+      studySessions,
+      studyTargets,
       feedback,
       notes,
       settings,
@@ -547,6 +601,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addEvent: createEvent,
       editEvent,
       removeEvent,
+      logStudySession,
+      removeStudySession,
+      setStudyTargets,
       sendFeedback,
       setFeedbackStatus,
       storeNote,
@@ -580,6 +637,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     examDates,
     todos,
     events,
+    studySessions,
+    studyTargets,
     feedback,
     notes,
     settings,
@@ -595,6 +654,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     createEvent,
     editEvent,
     removeEvent,
+    logStudySession,
+    removeStudySession,
+    setStudyTargets,
     sendFeedback,
     setFeedbackStatus,
     storeNote,

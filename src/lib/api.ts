@@ -13,6 +13,8 @@ import type {
   ProgramId,
   Question,
   StudyNote,
+  StudySession,
+  WeeklyStudyTargets,
   StudyTask,
   Subject,
   Topic,
@@ -587,6 +589,125 @@ export async function deleteEvent(id: string, userId: string): Promise<void> {
   } catch {
     /* no-op */
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Study timer sessions and weekly targets                                    */
+/* -------------------------------------------------------------------------- */
+
+export const DEFAULT_STUDY_TARGETS: WeeklyStudyTargets = {
+  0: 120, // Sunday
+  1: 240, // Monday
+  2: 480, // Tuesday
+  3: 240, // Wednesday
+  4: 240, // Thursday
+  5: 240, // Friday
+  6: 120, // Saturday
+}
+
+function studySessionsKey(userId: string): string {
+  return `study-sessions:${userId}`
+}
+
+function studyTargetsKey(userId: string): string {
+  return `study-targets:${userId}`
+}
+
+function localStudySessions(userId: string): StudySession[] {
+  return readLocal<StudySession[]>(studySessionsKey(userId), [])
+}
+
+function mapStudySession(row: DbRow): StudySession {
+  return {
+    id: row.id as string,
+    userId: row.user_id ?? '',
+    date: row.session_date ?? '',
+    durationSeconds: Number(row.duration_seconds ?? 0),
+    note: row.note ?? '',
+    createdAt: row.created_at ?? '',
+  }
+}
+
+export async function getStudySessions(userId: string): Promise<StudySession[]> {
+  const local = localStudySessions(userId)
+  if (!supabase) return local
+  try {
+    const { data, error } = await supabase
+      .from('study_sessions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('session_date', { ascending: true })
+    if (error || !data) return local
+    return data.map(mapStudySession)
+  } catch {
+    return local
+  }
+}
+
+export function addStudySession(
+  input: { date: string; durationSeconds: number; note: string },
+  userId: string,
+): StudySession {
+  const session: StudySession = {
+    ...input,
+    id: `study-${createId()}`,
+    userId,
+    createdAt: new Date().toISOString(),
+  }
+  writeLocal(studySessionsKey(userId), [...localStudySessions(userId), session].slice(0, 2000))
+  if (supabase) {
+    void supabase
+      .from('study_sessions')
+      .insert({
+        id: session.id,
+        user_id: session.userId,
+        session_date: session.date,
+        duration_seconds: session.durationSeconds,
+        note: session.note,
+        created_at: session.createdAt,
+      })
+      .then(({ error }) => {
+        if (error) console.warn('Could not sync study session to Supabase:', error.message)
+      })
+  }
+  return session
+}
+
+export async function deleteStudySession(id: string, userId: string): Promise<void> {
+  writeLocal(studySessionsKey(userId), localStudySessions(userId).filter((item) => item.id !== id))
+  if (!supabase) return
+  try {
+    await supabase.from('study_sessions').delete().eq('id', id).eq('user_id', userId)
+  } catch {
+    /* no-op */
+  }
+}
+
+export async function getStudyTargets(userId: string): Promise<WeeklyStudyTargets> {
+  const local = readLocal<WeeklyStudyTargets | null>(studyTargetsKey(userId), null)
+  if (!supabase) return local ?? DEFAULT_STUDY_TARGETS
+  try {
+    const { data, error } = await supabase
+      .from('study_targets')
+      .select('targets')
+      .eq('user_id', userId)
+      .maybeSingle()
+    if (error || !data?.targets) return local ?? DEFAULT_STUDY_TARGETS
+    return { ...DEFAULT_STUDY_TARGETS, ...(data.targets as WeeklyStudyTargets) }
+  } catch {
+    return local ?? DEFAULT_STUDY_TARGETS
+  }
+}
+
+export function saveStudyTargets(targets: WeeklyStudyTargets, userId: string): void {
+  writeLocal(studyTargetsKey(userId), targets)
+  if (!supabase) return
+  void supabase
+    .from('study_targets')
+    .upsert({ user_id: userId, targets, updated_at: new Date().toISOString() })
+    .then(({ error }) => {
+      if (error) console.warn('Could not sync study targets to Supabase:', error.message)
+    })
 }
 
 /* -------------------------------------------------------------------------- */
