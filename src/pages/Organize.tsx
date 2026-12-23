@@ -474,7 +474,7 @@ export function Organize() {
               </button>
             </div>
 
-            <div className="space-y-5 overflow-y-auto pr-1">
+            <div className="scrollbar-thin space-y-5 overflow-y-auto pr-1">
               {(examsByDate.get(dayPopupDate) ?? []).length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {(examsByDate.get(dayPopupDate) ?? []).map((exam) => (

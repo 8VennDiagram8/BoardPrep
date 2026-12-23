@@ -29,7 +29,7 @@ export function FixedSlotList<T>({
   const blankCount = Math.max(0, slots - items.length)
 
   return (
-    <div className={cn('overflow-y-auto pr-1', className)} style={{ height }}>
+    <div className={cn('scrollbar-thin overflow-y-auto pr-1', className)} style={{ height }}>
       <div className="flex flex-col" style={{ gap }}>
         {items.map((item) => (
           <div key={getKey(item)} className="shrink-0 overflow-hidden" style={{ height: rowHeight }}>

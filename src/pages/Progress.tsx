@@ -105,7 +105,6 @@ export function Progress() {
   }, [attempts, studySessions, trendMonth, daysInMonth])
 
   const TIME_AXIS_MAX = 10
-  const monthPracticeHours = dailyTime.reduce((sum, item) => sum + item.practiceHours, 0)
   const monthTimerHours = dailyTime.reduce((sum, item) => sum + item.timerHours, 0)
 
   /** Stepped area outline (step-after), closing down to the baseline. */
@@ -237,7 +236,7 @@ export function Progress() {
                 {trendTab === 'accuracy' ? (
                   <Badge tone="brand"><BarChart3 size={12} /> Avg {monthAverage}%</Badge>
                 ) : (
-                  <Badge tone="brand"><Clock3 size={12} /> {(monthPracticeHours + monthTimerHours).toFixed(1)}h total</Badge>
+                  <Badge tone="brand"><Clock3 size={12} /> {monthTimerHours.toFixed(1)}h total</Badge>
                 )}
               </div>
             </div>
@@ -399,7 +398,7 @@ export function Progress() {
                 {availablePrograms.map((item) => <option key={item.id} value={item.id}>{item.code}</option>)}
               </select>
             </div>
-            <div className="max-h-[34rem] overflow-y-auto p-4 sm:p-5">
+            <div className="scrollbar-thin max-h-[34rem] overflow-y-auto p-4 sm:p-5">
               <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
                 {topicRows.map(({ topic: item, mastery }) => {
                   const unlocked = mastery.answered > 0
@@ -526,7 +525,7 @@ export function Progress() {
                 </p>
               </div>
             ) : (
-              <div className="max-h-80 divide-y divide-line overflow-y-auto">
+              <div className="scrollbar-thin max-h-80 divide-y divide-line overflow-y-auto">
                 {[...studySessions]
                   .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
                   .map((session) => (
