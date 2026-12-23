@@ -174,7 +174,7 @@ export function Organize() {
             {event.description && <span className="truncate">{event.description}</span>}
           </div>
         </div>
-        <DateChip date={event.date} label={shortDate(event.date)} tone="event" />
+        <DateChip date={event.date} label={shortDate(event.date)} tone="event" isToday={isToday} />
         <button type="button" onClick={() => void removeEvent(event.id)} className="btn btn-ghost size-7 !px-0" title="Delete event">
           <Trash2 size={13} />
         </button>
@@ -235,7 +235,7 @@ export function Organize() {
             {task.notes && <span className="truncate">{task.notes}</span>}
           </div>
         </div>
-        <DateChip date={task.date} label={shortDate(task.date)} tone="task" />
+        <DateChip date={task.date} label={shortDate(task.date)} tone="task" isToday={isToday} />
         <button type="button" onClick={() => void removeTodo(task.id)} className="btn btn-ghost size-7 !px-0" title="Delete task">
           <Trash2 size={13} />
         </button>

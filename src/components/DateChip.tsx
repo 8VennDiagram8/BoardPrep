@@ -5,10 +5,12 @@ export function DateChip({
   date,
   label,
   tone,
+  isToday = false,
 }: {
   date: string
   label: string
   tone: 'task' | 'event'
+  isToday?: boolean
 }) {
   return (
     <span
@@ -20,7 +22,7 @@ export function DateChip({
           : 'bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300',
       )}
     >
-      {label}
+      {isToday ? 'Today' : label}
     </span>
   )
 }
