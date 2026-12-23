@@ -14,15 +14,18 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { DateChip } from '../components/DateChip'
 import { ExamCountdown } from '../components/ExamCountdown'
 import { FixedSlotList } from '../components/FixedSlotList'
+import { TaskEventModal } from '../components/TaskEventModal'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing, StatCard } from '../components/ui'
 import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
-import { cn, formatDate, formatDuration, greeting, percent } from '../lib/utils'
+import type { CalendarEvent, ProgramId, StudyTask } from '../lib/types'
+import { cn, formatDate, formatDuration, formatTime, greeting, percent } from '../lib/utils'
 
 function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -41,6 +44,11 @@ export function Dashboard() {
     examDates,
     todos,
     events,
+    editTodo,
+    editEvent,
+    removeTodo,
+    removeEvent,
+    availablePrograms,
     program,
     subject,
     topic,
@@ -71,13 +79,38 @@ export function Dashboard() {
     .filter((item) => new Date(item.date).getTime() > Date.now())
     .sort((a, b) => a.date.localeCompare(b.date))[0]
 
-  const todayKey = dateKey(new Date())
+  const now = new Date()
+  const todayKey = dateKey(now)
+  const weekEndKey = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7))
   const upcomingTasks = todos
-    .filter((task) => !task.done && task.date >= todayKey)
+    .filter((task) => !task.done && task.date >= todayKey && task.date <= weekEndKey)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
   const upcomingEvents = events
-    .filter((event) => event.date >= todayKey)
+    .filter((event) => event.date >= todayKey && event.date <= weekEndKey)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+
+  const [editing, setEditing] = useState<{ mode: 'task' | 'event'; item: StudyTask | CalendarEvent } | null>(null)
+
+  function handleEditSubmit(values: {
+    title: string
+    date: string
+    time: string
+    notes: string
+    programId: ProgramId | null
+  }) {
+    if (!editing) return
+    if (editing.mode === 'task' && 'done' in editing.item) {
+      void editTodo({ ...editing.item, ...values })
+    } else {
+      void editEvent({
+        ...(editing.item as CalendarEvent),
+        title: values.title,
+        date: values.date,
+        time: values.time,
+        description: values.notes,
+      })
+    }
+  }
 
   const firstName = (user?.name ?? 'Engineer').split(' ')[0]
 
@@ -204,7 +237,10 @@ export function Dashboard() {
       {/* Upcoming tasks & events */}
       <section className="mb-8">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="heading text-lg">Upcoming tasks & activities</h2>
+          <div>
+            <h2 className="heading text-lg">Upcoming tasks & activities</h2>
+            <p className="text-xs text-muted">Scheduled within the next 7 days · click an item to view or edit</p>
+          </div>
           <Link to="/organize" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">
             Manage in Organize
           </Link>
@@ -223,19 +259,21 @@ export function Dashboard() {
               renderItem={(task) => {
                 const isToday = task.date === todayKey
                 return (
-                  <Link
-                    to="/organize"
+                  <button
+                    type="button"
+                    onClick={() => setEditing({ mode: 'task', item: task })}
                     className={cn(
-                      'flex h-full items-center gap-3 rounded-lg border bg-surface-2 p-2 transition hover:border-brand-300',
+                      'flex h-full w-full items-center gap-3 rounded-lg border bg-surface-2 p-2 text-left transition hover:border-brand-300',
                       isToday ? 'border-brand-500 ring-1 ring-brand-500/50' : 'border-line',
                     )}
+                    title="View or edit details"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{task.title}</span>
-                      <span className="block text-[0.65rem] text-muted">{task.time || 'Anytime'}</span>
+                      <span className="block text-[0.65rem] text-muted">{formatTime(task.time)}</span>
                     </span>
                     <DateChip date={task.date} label={shortDay(task.date)} tone="task" />
-                  </Link>
+                  </button>
                 )
               }}
             />
@@ -253,19 +291,21 @@ export function Dashboard() {
               renderItem={(event) => {
                 const isToday = event.date === todayKey
                 return (
-                  <Link
-                    to="/organize"
+                  <button
+                    type="button"
+                    onClick={() => setEditing({ mode: 'event', item: event })}
                     className={cn(
-                      'flex h-full items-center gap-3 rounded-lg border bg-surface-2 p-2 transition hover:border-purple-300',
+                      'flex h-full w-full items-center gap-3 rounded-lg border bg-surface-2 p-2 text-left transition hover:border-purple-300',
                       isToday ? 'border-purple-500 ring-1 ring-purple-500/60' : 'border-line',
                     )}
+                    title="View or edit details"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{event.title}</span>
-                      <span className="block text-[0.65rem] text-muted">{event.time || 'Anytime'}</span>
+                      <span className="block text-[0.65rem] text-muted">{formatTime(event.time)}</span>
                     </span>
                     <DateChip date={event.date} label={shortDay(event.date)} tone="event" />
-                  </Link>
+                  </button>
                 )
               }}
             />
@@ -441,6 +481,37 @@ export function Dashboard() {
           )}
         </section>
       </div>
+
+      {editing && (
+        <TaskEventModal
+          mode={editing.mode}
+          isEditing
+          initial={
+            'done' in editing.item
+              ? {
+                  title: editing.item.title,
+                  date: editing.item.date,
+                  time: editing.item.time,
+                  notes: editing.item.notes,
+                  programId: editing.item.programId ?? '',
+                }
+              : {
+                  title: editing.item.title,
+                  date: editing.item.date,
+                  time: editing.item.time,
+                  notes: editing.item.description,
+                  programId: '',
+                }
+          }
+          programs={availablePrograms.map((item) => ({ id: item.id, code: item.code }))}
+          onClose={() => setEditing(null)}
+          onSubmit={handleEditSubmit}
+          onDelete={() => {
+            if (editing.mode === 'task') void removeTodo(editing.item.id)
+            else void removeEvent(editing.item.id)
+          }}
+        />
+      )}
     </div>
   )
 }

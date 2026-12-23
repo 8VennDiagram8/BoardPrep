@@ -30,6 +30,7 @@ import {
   saveNoteOrder,
   saveTodo,
   submitFeedback,
+  updateEvent,
   updateFeedbackStatus,
   type ExamDateInput,
 } from '../lib/api'
@@ -113,9 +114,11 @@ interface AppContextValue {
   addExamDate: (input: ExamDateInput) => Promise<ExamDate>
   removeExamDate: (id: string) => Promise<void>
   addTodo: (input: Pick<StudyTask, 'title' | 'notes' | 'date' | 'time' | 'programId'>) => Promise<StudyTask>
+  editTodo: (task: StudyTask) => Promise<void>
   toggleTodo: (id: string) => Promise<void>
   removeTodo: (id: string) => Promise<void>
   addEvent: (input: { title: string; date: string; time: string; description: string }) => Promise<CalendarEvent>
+  editEvent: (event: CalendarEvent) => Promise<void>
   removeEvent: (id: string) => Promise<void>
   sendFeedback: (input: {
     type: FeedbackType
@@ -302,6 +305,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [userId],
   )
 
+  const editTodo = useCallback(
+    async (task: StudyTask) => {
+      setTodos((current) => current.map((item) => (item.id === task.id ? task : item)))
+      await saveTodo(task, userId)
+    },
+    [userId],
+  )
+
   const toggleTodo = useCallback(
     async (id: string) => {
       const task = todos.find((item) => item.id === id)
@@ -395,6 +406,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const event = addEvent(input, userId)
       setEvents((current) => [...current, event])
       return event
+    },
+    [userId],
+  )
+
+  const editEvent = useCallback(
+    async (event: CalendarEvent) => {
+      setEvents((current) => current.map((item) => (item.id === event.id ? event : item)))
+      await updateEvent(event, userId)
     },
     [userId],
   )
@@ -522,9 +541,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       addExamDate: createExamDate,
       removeExamDate,
       addTodo: createTodo,
+      editTodo,
       toggleTodo,
       removeTodo,
       addEvent: createEvent,
+      editEvent,
       removeEvent,
       sendFeedback,
       setFeedbackStatus,
@@ -568,9 +589,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     createExamDate,
     removeExamDate,
     createTodo,
+    editTodo,
     toggleTodo,
     removeTodo,
     createEvent,
+    editEvent,
     removeEvent,
     sendFeedback,
     setFeedbackStatus,

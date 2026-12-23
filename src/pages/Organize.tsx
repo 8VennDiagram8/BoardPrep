@@ -11,13 +11,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { DateChip } from '../components/DateChip'
 import { FixedSlotList } from '../components/FixedSlotList'
+import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEventModal'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
-import type { ProgramId } from '../lib/types'
-import { cn } from '../lib/utils'
+import type { CalendarEvent, StudyTask } from '../lib/types'
+import { cn, formatTime } from '../lib/utils'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -39,137 +40,17 @@ function monthLabel(date: Date): string {
 
 type ModalMode = 'task' | 'event'
 
-function AddItemModal({
-  mode,
-  initialDate,
-  programs,
-  onClose,
-  onAddTask,
-  onAddEvent,
-}: {
-  mode: ModalMode
-  initialDate: string
-  programs: Array<{ id: ProgramId; code: string }>
-  onClose: () => void
-  onAddTask: (input: { title: string; date: string; time: string; notes: string; programId: ProgramId | null }) => void
-  onAddEvent: (input: { title: string; date: string; time: string; description: string }) => void
-}) {
-  const [title, setTitle] = useState('')
-  const [date, setDate] = useState(initialDate)
-  const [time, setTime] = useState('')
-  const [notes, setNotes] = useState('')
-  const [programId, setProgramId] = useState<ProgramId | ''>('')
-  const isTask = mode === 'task'
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (!title.trim() || !date) return
-    if (isTask) {
-      onAddTask({
-        title: title.trim(),
-        date,
-        time,
-        notes: notes.trim(),
-        programId: programId || null,
-      })
-    } else {
-      onAddEvent({
-        title: title.trim(),
-        date,
-        time,
-        description: notes.trim(),
-      })
-    }
-    onClose()
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
-      role="presentation"
-    >
-      <div
-        className="animate-pop-in w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h3 className="heading flex items-center gap-2 text-lg">
-            {isTask ? <ListTodo size={19} className="text-brand-500" /> : <CalendarPlus size={19} className="text-purple-500" />}
-            {isTask ? 'Add a task' : 'Add event / activity'}
-          </h3>
-          <button type="button" className="btn btn-ghost size-8 !px-0" onClick={onClose} aria-label="Close">
-            <X size={17} />
-          </button>
-        </div>
-
-        <form onSubmit={submit} className="space-y-3">
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-muted">
-              {isTask ? 'Task' : 'Event or activity'}
-            </span>
-            <input
-              className="input"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder={isTask ? "e.g. Review Ohm's Law problems" : 'e.g. Group review session'}
-              autoFocus
-              required
-            />
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-muted">Date</span>
-              <input className="input" type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-muted">Time (optional)</span>
-              <input className="input" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
-            </label>
-          </div>
-          {isTask && (
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-muted">Program (optional)</span>
-              <select className="input" value={programId} onChange={(event) => setProgramId(event.target.value as ProgramId | '')}>
-                <option value="">Any program</option>
-                {programs.map((program) => (
-                  <option key={program.id} value={program.id}>{program.code}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold text-muted">
-              {isTask ? 'Notes (optional)' : 'Description (optional)'}
-            </span>
-            <textarea
-              className="input min-h-16 resize-y"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              placeholder={isTask ? 'Topics, pages, reminders…' : 'Location, topics, reminders…'}
-            />
-          </label>
-          <div className="flex gap-2 pt-2">
-            <button type="button" className="btn btn-secondary flex-1" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn btn-primary flex-1">
-              <Plus size={15} /> Add {isTask ? 'task' : 'event'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  )
-}
-
 export function Organize() {
   const {
     todos,
     events,
     examDates,
     addTodo,
+    editTodo,
     toggleTodo,
     removeTodo,
     addEvent,
+    editEvent,
     removeEvent,
     availablePrograms,
     catalog,
@@ -179,6 +60,7 @@ export function Organize() {
   const [selectedDate, setSelectedDate] = useState(today)
   const [viewDate, setViewDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [modal, setModal] = useState<ModalMode | null>(null)
+  const [editing, setEditing] = useState<{ mode: ModalMode; item: StudyTask | CalendarEvent } | null>(null)
   const [dayPopupDate, setDayPopupDate] = useState<string | null>(null)
   const [showCompleted, setShowCompleted] = useState(false)
   const [showPastEvents, setShowPastEvents] = useState(false)
@@ -276,14 +158,19 @@ export function Organize() {
           <CalendarPlus size={16} />
         </span>
         <div className="min-w-0 flex-1">
-          <button type="button" onClick={() => jumpToDate(event.date)} className="block w-full text-left">
+          <button
+            type="button"
+            onClick={() => openEditor('event', event)}
+            className="block w-full text-left"
+            title="View or edit details"
+          >
             <p className="flex items-center gap-1.5 text-sm font-semibold">
               <span className="truncate">{event.title}</span>
               {isNew && <Badge tone="brand" className="shrink-0">Added</Badge>}
             </p>
           </button>
           <div className="mt-0.5 flex items-center gap-2 text-[0.7rem] text-muted">
-            <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {event.time || 'Anytime'}</span>
+            <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {formatTime(event.time)}</span>
             {event.description && <span className="truncate">{event.description}</span>}
           </div>
         </div>
@@ -334,11 +221,16 @@ export function Organize() {
           <Check size={15} strokeWidth={3} className={cn(task.done ? 'opacity-100' : 'opacity-0')} />
         </button>
         <div className="min-w-0 flex-1">
-          <button type="button" onClick={() => jumpToDate(task.date)} className="block w-full text-left">
+          <button
+            type="button"
+            onClick={() => openEditor('task', task)}
+            className="block w-full text-left"
+            title="View or edit details"
+          >
             <p className={cn('truncate text-sm font-semibold', task.done && 'line-through')}>{task.title}</p>
           </button>
           <div className="mt-0.5 flex items-center gap-2 overflow-hidden text-[0.7rem] text-muted">
-            {task.time && <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {task.time}</span>}
+            <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {formatTime(task.time)}</span>
             {task.programId && <Badge tone="neutral" className="shrink-0">{catalog.programs.find((item) => item.id === task.programId)?.code}</Badge>}
             {task.notes && <span className="truncate">{task.notes}</span>}
           </div>
@@ -356,6 +248,22 @@ export function Organize() {
     const date = fromKey(key)
     setViewDate(new Date(date.getFullYear(), date.getMonth(), 1))
     if (openPopup) setDayPopupDate(key)
+  }
+
+  function openEditor(mode: ModalMode, item: StudyTask | CalendarEvent) {
+    setDayPopupDate(null)
+    setEditing({ mode, item })
+  }
+
+  function handleEditSubmit(values: TaskEventFormValues) {
+    if (!editing) return
+    if (editing.mode === 'task' && 'done' in editing.item) {
+      void editTodo({ ...editing.item, ...values })
+      jumpToDate(values.date)
+    } else if (editing.mode === 'event') {
+      void editEvent({ ...(editing.item as CalendarEvent), title: values.title, date: values.date, time: values.time, description: values.notes })
+      jumpToDate(values.date)
+    }
   }
 
   return (
@@ -427,7 +335,7 @@ export function Organize() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-[0.65rem] text-muted">
           <div className="flex flex-wrap items-center gap-4">
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-600" /> To-dos</span>
-            <span className="flex items-center gap-1.5"><span className="rounded-full bg-purple-600 px-1.5 text-[0.55rem] font-bold text-white">N</span> Events & activities</span>
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-purple-600" /> Events & activities</span>
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Board exam date</span>
           </div>
           <span className="font-semibold text-ink">
@@ -593,13 +501,55 @@ export function Organize() {
       )}
 
       {modal && (
-        <AddItemModal
+        <TaskEventModal
           mode={modal}
-          initialDate={selectedDate}
+          initial={{ title: '', date: selectedDate, time: '', notes: '', programId: '' }}
           programs={availablePrograms.map((item) => ({ id: item.id, code: item.code }))}
           onClose={() => setModal(null)}
-          onAddTask={(input) => void addTodo(input)}
-          onAddEvent={(input) => void handleAddEvent(input)}
+          onSubmit={(values) => {
+            if (modal === 'task') {
+              void addTodo(values)
+              jumpToDate(values.date)
+            } else {
+              void handleAddEvent({
+                title: values.title,
+                date: values.date,
+                time: values.time,
+                description: values.notes,
+              })
+            }
+          }}
+        />
+      )}
+
+      {editing && (
+        <TaskEventModal
+          mode={editing.mode}
+          isEditing
+          initial={
+            'done' in editing.item
+              ? {
+                  title: editing.item.title,
+                  date: editing.item.date,
+                  time: editing.item.time,
+                  notes: editing.item.notes,
+                  programId: editing.item.programId ?? '',
+                }
+              : {
+                  title: editing.item.title,
+                  date: editing.item.date,
+                  time: editing.item.time,
+                  notes: editing.item.description,
+                  programId: '',
+                }
+          }
+          programs={availablePrograms.map((item) => ({ id: item.id, code: item.code }))}
+          onClose={() => setEditing(null)}
+          onSubmit={handleEditSubmit}
+          onDelete={() => {
+            if (editing.mode === 'task') void removeTodo(editing.item.id)
+            else void removeEvent(editing.item.id)
+          }}
         />
       )}
     </div>

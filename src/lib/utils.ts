@@ -23,6 +23,17 @@ export function formatClock(totalSeconds: number): string {
   return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
+/** Format a stored "HH:mm" time as 12-hour time, or "Anytime" when empty. */
+export function formatTime(value: string): string {
+  if (!value) return 'Anytime'
+  const [hourText, minuteText = '00'] = value.split(':')
+  const hour = Number(hourText)
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return value
+  const suffix = hour >= 12 ? 'PM' : 'AM'
+  const hour12 = hour % 12 || 12
+  return `${hour12}:${minuteText} ${suffix}`
+}
+
 export function formatDate(iso: string): string {
   return new Intl.DateTimeFormat('en-PH', {
     month: 'short',

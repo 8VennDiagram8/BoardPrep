@@ -557,6 +557,28 @@ export function addEvent(input: CalendarEventInput, userId: string): CalendarEve
   return event
 }
 
+export async function updateEvent(event: CalendarEvent, userId: string): Promise<void> {
+  const current = localEvents(userId)
+  const next = current.some((item) => item.id === event.id)
+    ? current.map((item) => (item.id === event.id ? event : item))
+    : [...current, event]
+  writeLocal(eventsKey(userId), next)
+  if (!supabase) return
+  try {
+    await supabase.from('events').upsert({
+      id: event.id,
+      user_id: event.userId,
+      title: event.title,
+      event_date: event.date,
+      event_time: event.time,
+      description: event.description,
+      created_at: event.createdAt,
+    })
+  } catch {
+    /* Local copy is already saved. */
+  }
+}
+
 export async function deleteEvent(id: string, userId: string): Promise<void> {
   writeLocal(eventsKey(userId), localEvents(userId).filter((item) => item.id !== id))
   if (!supabase) return
