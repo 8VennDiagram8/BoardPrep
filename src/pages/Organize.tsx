@@ -283,11 +283,11 @@ export function Organize() {
             </p>
           </button>
           <div className="mt-0.5 flex items-center gap-2 text-[0.7rem] text-muted">
-            {event.time && <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {event.time}</span>}
+            <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {event.time || 'Anytime'}</span>
             {event.description && <span className="truncate">{event.description}</span>}
           </div>
         </div>
-        <DateChip date={event.date} label={shortDate(event.date)} tone="event" isToday={isToday} />
+        <DateChip date={event.date} label={shortDate(event.date)} tone="event" />
         <button type="button" onClick={() => void removeEvent(event.id)} className="btn btn-ghost size-7 !px-0" title="Delete event">
           <Trash2 size={13} />
         </button>
@@ -343,7 +343,7 @@ export function Organize() {
             {task.notes && <span className="truncate">{task.notes}</span>}
           </div>
         </div>
-        <DateChip date={task.date} label={shortDate(task.date)} tone="task" isToday={isToday} />
+        <DateChip date={task.date} label={shortDate(task.date)} tone="task" />
         <button type="button" onClick={() => void removeTodo(task.id)} className="btn btn-ghost size-7 !px-0" title="Delete task">
           <Trash2 size={13} />
         </button>
@@ -416,7 +416,7 @@ export function Organize() {
                 </span>
                 <span className="flex flex-wrap items-center justify-center gap-1">
                   {count > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-[0.6rem] font-bold text-white">{count}</span>}
-                  {eventCount > 0 && <span className="size-1.5 rounded-full bg-purple-500" title="Event / activity" />}
+                  {eventCount > 0 && <span className="rounded-full bg-purple-600 px-1.5 text-[0.6rem] font-bold text-white" title="Events & activities">{eventCount}</span>}
                   {examCount > 0 && <span className="size-1.5 rounded-full bg-amber-500" title="Board exam" />}
                 </span>
               </button>
@@ -427,7 +427,7 @@ export function Organize() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-[0.65rem] text-muted">
           <div className="flex flex-wrap items-center gap-4">
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-600" /> To-dos</span>
-            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-purple-500" /> Events & activities</span>
+            <span className="flex items-center gap-1.5"><span className="rounded-full bg-purple-600 px-1.5 text-[0.55rem] font-bold text-white">N</span> Events & activities</span>
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Board exam date</span>
           </div>
           <span className="font-semibold text-ink">

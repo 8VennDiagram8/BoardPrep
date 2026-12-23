@@ -234,7 +234,7 @@ export function Dashboard() {
                       <span className="block truncate text-xs font-semibold">{task.title}</span>
                       <span className="block text-[0.65rem] text-muted">{task.time || 'Anytime'}</span>
                     </span>
-                    <DateChip date={task.date} label={shortDay(task.date)} tone="task" isToday={isToday} />
+                    <DateChip date={task.date} label={shortDay(task.date)} tone="task" />
                   </Link>
                 )
               }}
@@ -264,7 +264,7 @@ export function Dashboard() {
                       <span className="block truncate text-xs font-semibold">{event.title}</span>
                       <span className="block text-[0.65rem] text-muted">{event.time || 'Anytime'}</span>
                     </span>
-                    <DateChip date={event.date} label={shortDay(event.date)} tone="event" isToday={isToday} />
+                    <DateChip date={event.date} label={shortDay(event.date)} tone="event" />
                   </Link>
                 )
               }}
