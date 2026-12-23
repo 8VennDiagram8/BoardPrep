@@ -17,6 +17,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
+import { DateChip } from '../components/DateChip'
 import { ExamCountdown } from '../components/ExamCountdown'
 import { FixedSlotList } from '../components/FixedSlotList'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing, StatCard } from '../components/ui'
@@ -28,7 +29,6 @@ function dateKey(date: Date): string {
 }
 
 function shortDay(key: string): string {
-  if (key === dateKey(new Date())) return 'Today'
   return new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' }).format(new Date(`${key}T00:00:00`))
 }
 
@@ -220,20 +220,24 @@ export function Dashboard() {
               rowHeight={56}
               placeholder="Add a task"
               onPlaceholderClick={() => navigate('/organize')}
-              renderItem={(task) => (
-                <Link
-                  to="/organize"
-                  className="flex h-full items-center gap-3 rounded-lg border border-line bg-surface-2 p-2 hover:border-brand-300"
-                >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-brand-50 text-[0.65rem] font-bold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
-                    {shortDay(task.date)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-semibold">{task.title}</span>
-                    <span className="block text-[0.65rem] text-muted">{task.time || 'Anytime'}</span>
-                  </span>
-                </Link>
-              )}
+              renderItem={(task) => {
+                const isToday = task.date === todayKey
+                return (
+                  <Link
+                    to="/organize"
+                    className={cn(
+                      'flex h-full items-center gap-3 rounded-lg border bg-surface-2 p-2 transition hover:border-brand-300',
+                      isToday ? 'border-brand-500 ring-1 ring-brand-500/50' : 'border-line',
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-semibold">{task.title}</span>
+                      <span className="block text-[0.65rem] text-muted">{task.time || 'Anytime'}</span>
+                    </span>
+                    <DateChip date={task.date} label={shortDay(task.date)} tone="task" isToday={isToday} />
+                  </Link>
+                )
+              }}
             />
           </div>
           <div className="card p-5">
@@ -246,23 +250,24 @@ export function Dashboard() {
               rowHeight={56}
               placeholder="Add an event / activity"
               onPlaceholderClick={() => navigate('/organize')}
-              renderItem={(event) => (
-                <Link
-                  to="/organize"
-                  className="flex h-full items-center gap-3 rounded-lg border border-line bg-surface-2 p-2 hover:border-purple-300"
-                >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-purple-50 text-[0.65rem] font-bold text-purple-700 dark:bg-purple-500/10 dark:text-purple-300">
-                    {shortDay(event.date)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 truncate text-xs font-semibold">
-                      <span className="truncate">{event.title}</span>
-                      {event.date === todayKey && <Badge tone="brand" className="shrink-0">Today</Badge>}
+              renderItem={(event) => {
+                const isToday = event.date === todayKey
+                return (
+                  <Link
+                    to="/organize"
+                    className={cn(
+                      'flex h-full items-center gap-3 rounded-lg border bg-surface-2 p-2 transition hover:border-purple-300',
+                      isToday ? 'border-purple-500 ring-1 ring-purple-500/60' : 'border-line',
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-semibold">{event.title}</span>
+                      <span className="block text-[0.65rem] text-muted">{event.time || 'Anytime'}</span>
                     </span>
-                    <span className="block text-[0.65rem] text-muted">{event.time || 'Anytime'}</span>
-                  </span>
-                </Link>
-              )}
+                    <DateChip date={event.date} label={shortDay(event.date)} tone="event" isToday={isToday} />
+                  </Link>
+                )
+              }}
             />
           </div>
         </div>

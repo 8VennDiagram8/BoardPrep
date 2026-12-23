@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { DateChip } from '../components/DateChip'
 import { FixedSlotList } from '../components/FixedSlotList'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
@@ -178,6 +179,7 @@ export function Organize() {
   const [selectedDate, setSelectedDate] = useState(today)
   const [viewDate, setViewDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [modal, setModal] = useState<ModalMode | null>(null)
+  const [dayPopupDate, setDayPopupDate] = useState<string | null>(null)
   const [showCompleted, setShowCompleted] = useState(false)
   const [showPastEvents, setShowPastEvents] = useState(false)
   const [highlightedEventId, setHighlightedEventId] = useState<string | null>(null)
@@ -260,22 +262,23 @@ export function Organize() {
 
   function eventRow(event: (typeof events)[number]) {
     const isNew = event.id === highlightedEventId
+    const isToday = event.date === today
     return (
       <div
         key={event.id}
         className={cn(
           'flex h-full items-center gap-3 rounded-xl border border-purple-200 bg-purple-50/50 p-2.5 transition dark:border-purple-800 dark:bg-purple-500/10',
+          isToday && 'border-purple-500 ring-1 ring-purple-500/60',
           isNew && 'ring-2 ring-purple-500 ring-offset-2 ring-offset-surface',
         )}
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-purple-100 text-[0.65rem] font-bold text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
-          {shortDate(event.date)}
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
+          <CalendarPlus size={16} />
         </span>
         <div className="min-w-0 flex-1">
           <button type="button" onClick={() => jumpToDate(event.date)} className="block w-full text-left">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
               <span className="truncate">{event.title}</span>
-              {event.date === today && <Badge tone="brand" className="shrink-0">Today</Badge>}
               {isNew && <Badge tone="brand" className="shrink-0">Added</Badge>}
             </p>
           </button>
@@ -284,6 +287,7 @@ export function Organize() {
             {event.description && <span className="truncate">{event.description}</span>}
           </div>
         </div>
+        <DateChip date={event.date} label={shortDate(event.date)} tone="event" isToday={isToday} />
         <button type="button" onClick={() => void removeEvent(event.id)} className="btn btn-ghost size-7 !px-0" title="Delete event">
           <Trash2 size={13} />
         </button>
@@ -303,12 +307,17 @@ export function Organize() {
   }
 
   function taskRow(task: (typeof todos)[number]) {
+    const isToday = !task.done && task.date === today
     return (
       <div
         key={task.id}
         className={cn(
           'flex h-full items-center gap-3 rounded-xl border p-2.5',
-          task.done ? 'border-line bg-surface-2 opacity-60' : 'border-line bg-surface',
+          task.done
+            ? 'border-line bg-surface-2 opacity-60'
+            : isToday
+              ? 'border-brand-500 bg-brand-50/40 ring-1 ring-brand-500/50 dark:bg-brand-500/10'
+              : 'border-line bg-surface',
         )}
       >
         <button
@@ -329,12 +338,12 @@ export function Organize() {
             <p className={cn('truncate text-sm font-semibold', task.done && 'line-through')}>{task.title}</p>
           </button>
           <div className="mt-0.5 flex items-center gap-2 overflow-hidden text-[0.7rem] text-muted">
-            <span className="shrink-0">{shortDate(task.date)}</span>
             {task.time && <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {task.time}</span>}
             {task.programId && <Badge tone="neutral" className="shrink-0">{catalog.programs.find((item) => item.id === task.programId)?.code}</Badge>}
             {task.notes && <span className="truncate">{task.notes}</span>}
           </div>
         </div>
+        <DateChip date={task.date} label={shortDate(task.date)} tone="task" isToday={isToday} />
         <button type="button" onClick={() => void removeTodo(task.id)} className="btn btn-ghost size-7 !px-0" title="Delete task">
           <Trash2 size={13} />
         </button>
@@ -342,10 +351,11 @@ export function Organize() {
     )
   }
 
-  function jumpToDate(key: string) {
+  function jumpToDate(key: string, openPopup = false) {
     setSelectedDate(key)
     const date = fromKey(key)
     setViewDate(new Date(date.getFullYear(), date.getMonth(), 1))
+    if (openPopup) setDayPopupDate(key)
   }
 
   return (
@@ -389,7 +399,7 @@ export function Organize() {
               <button
                 key={cell.key}
                 type="button"
-                onClick={() => jumpToDate(cell.key)}
+                onClick={() => jumpToDate(cell.key, true)}
                 className={cn(
                   'flex min-h-16 flex-col items-center gap-1 rounded-lg border p-1.5 text-left transition',
                   cell.key === selectedDate
@@ -498,6 +508,89 @@ export function Organize() {
           )}
         </section>
       </div>
+
+      {dayPopupDate && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          onClick={() => setDayPopupDate(null)}
+          role="presentation"
+        >
+          <div
+            className="animate-pop-in flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-line bg-surface p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3">
+              <div>
+                <h3 className="heading text-lg">
+                  {fromKey(dayPopupDate).toLocaleDateString('en-PH', {
+                    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+                  })}
+                </h3>
+                <p className="text-xs text-muted">
+                  {(tasksByDate.get(dayPopupDate) ?? []).length} tasks · {(eventsByDate.get(dayPopupDate) ?? []).length} events
+                  {(examsByDate.get(dayPopupDate) ?? []).length > 0 &&
+                    ` · ${(examsByDate.get(dayPopupDate) ?? []).join(' / ')} exam`}
+                </p>
+              </div>
+              <button type="button" className="btn btn-ghost size-8 !px-0" onClick={() => setDayPopupDate(null)} aria-label="Close">
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="space-y-5 overflow-y-auto pr-1">
+              {(examsByDate.get(dayPopupDate) ?? []).length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {(examsByDate.get(dayPopupDate) ?? []).map((exam) => (
+                    <Badge key={exam} tone="warning">{exam} board exam</Badge>
+                  ))}
+                </div>
+              )}
+
+              <section>
+                <h4 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
+                  <ListTodo size={14} className="text-brand-500" /> Tasks
+                </h4>
+                {(tasksByDate.get(dayPopupDate) ?? []).length === 0 ? (
+                  <p className="text-xs text-muted">No tasks scheduled for this day.</p>
+                ) : (
+                  <div className="space-y-2">{(tasksByDate.get(dayPopupDate) ?? []).map(taskRow)}</div>
+                )}
+              </section>
+
+              <section>
+                <h4 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
+                  <CalendarPlus size={14} className="text-purple-500" /> Events & activities
+                </h4>
+                {(eventsByDate.get(dayPopupDate) ?? []).length === 0 ? (
+                  <p className="text-xs text-muted">No events or activities scheduled for this day.</p>
+                ) : (
+                  <div className="space-y-2">{(eventsByDate.get(dayPopupDate) ?? []).map(eventRow)}</div>
+                )}
+              </section>
+            </div>
+
+            <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+              <button
+                type="button"
+                className="btn btn-secondary !text-xs"
+                onClick={() => { setDayPopupDate(null); setModal('task') }}
+              >
+                <Plus size={14} /> Add task
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary !text-xs"
+                onClick={() => { setDayPopupDate(null); setModal('event') }}
+              >
+                <CalendarPlus size={14} /> Add event
+              </button>
+              <button type="button" className="btn btn-primary !text-xs" onClick={() => setDayPopupDate(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {modal && (
         <AddItemModal
