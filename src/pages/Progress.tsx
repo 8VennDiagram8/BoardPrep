@@ -31,6 +31,7 @@ export function Progress() {
   )
   const [showAllHistory, setShowAllHistory] = useState(false)
   const [trendMonth, setTrendMonth] = useState(() => localDateKey(new Date().toISOString()).slice(0, 7))
+  const [trendTab, setTrendTab] = useState<'accuracy' | 'time'>('accuracy')
 
   const allAnswers = attempts.flatMap((attempt) => attempt.answers)
   const answered = allAnswers.length
@@ -103,21 +104,33 @@ export function Progress() {
     })
   }, [attempts, studySessions, trendMonth, daysInMonth])
 
-  const timeMax = Math.max(
-    1,
-    Math.min(10, Math.ceil(Math.max(0, ...dailyTime.map((item) => item.overallHours)))),
-  )
+  const TIME_AXIS_MAX = 10
   const monthPracticeHours = dailyTime.reduce((sum, item) => sum + item.practiceHours, 0)
   const monthTimerHours = dailyTime.reduce((sum, item) => sum + item.timerHours, 0)
 
-  function linePoints(values: number[]): string {
-    return values
-      .map((value, index) => {
-        const x = ((index + 0.5) / values.length) * 100
-        const y = 100 - Math.min(1, value / timeMax) * 100
-        return `${x.toFixed(2)},${y.toFixed(2)}`
-      })
-      .join(' ')
+  /** Stepped area outline (step-after), closing down to the baseline. */
+  function steppedArea(values: number[]): string {
+    if (values.length === 0) return ''
+    const width = 100 / values.length
+    const y = (value: number) => 100 - Math.min(1, value / TIME_AXIS_MAX) * 100
+    let path = `M0,${y(values[0]).toFixed(2)}`
+    values.forEach((value, index) => {
+      const nextX = ((index + 1) * width).toFixed(2)
+      path += ` H${nextX} V${y(values[index + 1] ?? value).toFixed(2)}`
+    })
+    return `${path} V100 H0 Z`
+  }
+
+  function steppedLine(values: number[]): string {
+    if (values.length === 0) return ''
+    const width = 100 / values.length
+    const y = (value: number) => 100 - Math.min(1, value / TIME_AXIS_MAX) * 100
+    let path = `M0,${y(values[0]).toFixed(2)}`
+    values.forEach((value, index) => {
+      const nextX = ((index + 1) * width).toFixed(2)
+      path += ` H${nextX} V${y(values[index + 1] ?? value).toFixed(2)}`
+    })
+    return path
   }
 
   function shiftTrendMonth(delta: number) {
@@ -189,10 +202,26 @@ export function Progress() {
         <>
           {/* Trend */}
           <section className="card mb-6 p-5 sm:p-6">
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="heading text-base">Accuracy trend</h2>
-                <p className="text-xs text-muted">Daily average accuracy · {monthLabel(trendYear, trendMonthNumber)}</p>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Trend charts">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={trendTab === 'accuracy'}
+                  onClick={() => setTrendTab('accuracy')}
+                  className={cn('btn !px-3 !py-1.5 !text-xs', trendTab === 'accuracy' ? 'btn-primary' : 'btn-secondary')}
+                >
+                  <BarChart3 size={14} /> Accuracy trend
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={trendTab === 'time'}
+                  onClick={() => setTrendTab('time')}
+                  className={cn('btn !px-3 !py-1.5 !text-xs', trendTab === 'time' ? 'btn-primary' : 'btn-secondary')}
+                >
+                  <Clock3 size={14} /> Time trend
+                </button>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-1">
@@ -205,131 +234,122 @@ export function Progress() {
                   </button>
                 </div>
                 <Badge tone="warning"><Flame size={12} /> {highestStreak}-day streak</Badge>
-                <Badge tone="brand"><BarChart3 size={12} /> Avg {monthAverage}%</Badge>
+                {trendTab === 'accuracy' ? (
+                  <Badge tone="brand"><BarChart3 size={12} /> Avg {monthAverage}%</Badge>
+                ) : (
+                  <Badge tone="brand"><Clock3 size={12} /> {(monthPracticeHours + monthTimerHours).toFixed(1)}h total</Badge>
+                )}
               </div>
             </div>
 
-            <div className="flex gap-2">
-              <div className="flex w-10 shrink-0 flex-col justify-between pb-5 text-right text-[0.6rem] tabular-nums text-muted" aria-hidden="true">
-                <span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="relative h-44">
-                  {[0, 25, 50, 75, 100].map((tick) => (
-                    <div key={tick} className="absolute inset-x-0 border-t border-line" style={{ bottom: `${tick}%` }} />
-                  ))}
-                  <div className="relative flex h-full items-end gap-px">
-                    {dailyAccuracy.map(({ day, value, sessions }) => (
-                      <div
-                        key={day}
-                        className="group relative flex h-full flex-1 items-end justify-center"
-                        title={value === null
-                          ? `Day ${day}: no sessions`
-                          : `Day ${day}: ${value}% (${sessions.length} session${sessions.length === 1 ? '' : 's'})`}
-                      >
-                        {value !== null && (
-                          <span className="pointer-events-none absolute -top-4 hidden rounded bg-surface px-1 text-[0.6rem] font-bold shadow group-hover:block">
-                            {value}%
-                          </span>
-                        )}
-                        <div
-                          className={cn(
-                            'w-full rounded-t-sm transition group-hover:opacity-100',
-                            value === null
-                              ? 'bg-line/60'
-                              : value >= 75 ? 'bg-emerald-500 opacity-85' : value >= 50 ? 'bg-amber-500 opacity-85' : 'bg-rose-500 opacity-85',
-                          )}
-                          style={{ height: `${value === null ? 2 : Math.max(4, value)}%` }}
-                        />
-                      </div>
-                    ))}
+            {trendTab === 'accuracy' ? (
+              <>
+                <p className="mb-4 text-xs text-muted">Daily average accuracy · {monthLabel(trendYear, trendMonthNumber)}</p>
+                <div className="flex gap-2">
+                  <div className="flex w-10 shrink-0 flex-col justify-between pb-5 text-right text-[0.6rem] tabular-nums text-muted" aria-hidden="true">
+                    <span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span>
                   </div>
-                </div>
-                <div className="mt-1 flex gap-px">
-                  {dailyAccuracy.map(({ day }) => (
-                    <span
-                      key={day}
-                      className="flex-1 text-center text-[0.5rem] tabular-nums text-muted"
-                    >
-                      {day}
-                    </span>
-                  ))}
-                </div>
-                <p className="mt-2 text-right text-[0.6rem] text-muted">Day of month</p>
-              </div>
-            </div>
-
-            {/* Time trend */}
-            <div className="mt-8 border-t border-line pt-6">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="heading text-sm">Time trend</h3>
-                  <p className="text-xs text-muted">Hours per day · max {timeMax}h scale</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 text-[0.65rem] text-muted">
-                  <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-sky-500" /> Overall study</span>
-                  <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-emerald-500" /> Practice time</span>
-                  <span className="font-semibold text-ink">
-                    {(monthPracticeHours + monthTimerHours).toFixed(1)}h total · {monthTimerHours.toFixed(1)}h timer
-                  </span>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <div className="flex w-10 shrink-0 flex-col justify-between pb-5 text-right text-[0.6rem] tabular-nums text-muted" aria-hidden="true">
-                  {Array.from({ length: 6 }, (_, index) => (
-                    <span key={index}>{Math.round(timeMax - (timeMax / 5) * index)}h</span>
-                  ))}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="relative h-44 overflow-hidden">
-                    {Array.from({ length: 6 }, (_, index) => (
-                      <div key={index} className="absolute inset-x-0 border-t border-line" style={{ bottom: `${(index / 5) * 100}%` }} />
-                    ))}
-                    <svg
-                      className="absolute inset-0 size-full"
-                      viewBox="0 0 100 100"
-                      preserveAspectRatio="none"
-                      aria-label="Study time trend line graph"
-                    >
-                      <polyline
-                        points={linePoints(dailyTime.map((item) => item.overallHours))}
-                        fill="none"
-                        stroke="#0ea5e9"
-                        strokeWidth="1.6"
-                        vectorEffect="non-scaling-stroke"
-                        strokeLinejoin="round"
-                        strokeLinecap="round"
-                      />
-                      <polyline
-                        points={linePoints(dailyTime.map((item) => item.practiceHours))}
-                        fill="none"
-                        stroke="#10b981"
-                        strokeWidth="1.6"
-                        strokeDasharray="4 3"
-                        vectorEffect="non-scaling-stroke"
-                        strokeLinejoin="round"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <div className="absolute inset-0 flex">
-                      {dailyTime.map(({ day, overallHours, practiceHours }) => (
-                        <div
-                          key={day}
-                          className="h-full flex-1"
-                          title={`Day ${day} · Overall ${overallHours.toFixed(2)}h · Practice ${practiceHours.toFixed(2)}h`}
-                        />
+                  <div className="min-w-0 flex-1">
+                    <div className="relative h-44">
+                      {[0, 25, 50, 75, 100].map((tick) => (
+                        <div key={tick} className="absolute inset-x-0 border-t border-line" style={{ bottom: `${tick}%` }} />
+                      ))}
+                      <div className="relative flex h-full items-end gap-px">
+                        {dailyAccuracy.map(({ day, value, sessions }) => (
+                          <div
+                            key={day}
+                            className="group relative flex h-full flex-1 items-end justify-center"
+                            title={value === null
+                              ? `Day ${day}: no sessions`
+                              : `Day ${day}: ${value}% (${sessions.length} session${sessions.length === 1 ? '' : 's'})`}
+                          >
+                            {value !== null && (
+                              <span className="pointer-events-none absolute -top-4 hidden rounded bg-surface px-1 text-[0.6rem] font-bold shadow group-hover:block">
+                                {value}%
+                              </span>
+                            )}
+                            <div
+                              className={cn(
+                                'w-full rounded-t-sm transition group-hover:opacity-100',
+                                value === null
+                                  ? 'bg-line/60'
+                                  : value >= 75 ? 'bg-emerald-500 opacity-85' : value >= 50 ? 'bg-amber-500 opacity-85' : 'bg-rose-500 opacity-85',
+                              )}
+                              style={{ height: `${value === null ? 2 : Math.max(4, value)}%` }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mt-1 flex gap-px">
+                      {dailyAccuracy.map(({ day }) => (
+                        <span key={day} className="flex-1 text-center text-[0.5rem] tabular-nums text-muted">{day}</span>
                       ))}
                     </div>
+                    <p className="mt-2 text-right text-[0.6rem] text-muted">Day of month</p>
                   </div>
-                  <div className="mt-1 flex gap-px">
-                    {dailyTime.map(({ day }) => (
-                      <span key={day} className="flex-1 text-center text-[0.5rem] tabular-nums text-muted">{day}</span>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-right text-[0.6rem] text-muted">Day of month</p>
                 </div>
-              </div>
-            </div>
+              </>
+            ) : (
+              <>
+                <div className="mb-4 flex flex-wrap items-center gap-3 text-[0.65rem] text-muted">
+                  <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-sky-500/75" /> Overall study</span>
+                  <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-emerald-500/75" /> Practice time</span>
+                  <span className="ml-auto">{monthTimerHours.toFixed(1)}h timer sessions</span>
+                </div>
+                <div className="flex gap-2">
+                  <div className="flex w-10 shrink-0 flex-col justify-between pb-5 text-right text-[0.6rem] tabular-nums text-muted" aria-hidden="true">
+                    <span>10h</span><span>8h</span><span>6h</span><span>4h</span><span>2h</span><span>0h</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="relative h-44 overflow-hidden">
+                      {[0, 2, 4, 6, 8, 10].map((tick) => (
+                        <div key={tick} className="absolute inset-x-0 border-t border-line" style={{ bottom: `${(tick / 10) * 100}%` }} />
+                      ))}
+                      <svg
+                        className="absolute inset-0 size-full"
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        aria-label="Stepped area chart of study hours per day"
+                      >
+                        <path d={steppedArea(dailyTime.map((item) => item.overallHours))} fill="#0ea5e9" fillOpacity="0.28" stroke="none" />
+                        <path
+                          d={steppedLine(dailyTime.map((item) => item.overallHours))}
+                          fill="none"
+                          stroke="#0ea5e9"
+                          strokeWidth="1.6"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                        <path d={steppedArea(dailyTime.map((item) => item.practiceHours))} fill="#10b981" fillOpacity="0.22" stroke="none" />
+                        <path
+                          d={steppedLine(dailyTime.map((item) => item.practiceHours))}
+                          fill="none"
+                          stroke="#10b981"
+                          strokeWidth="1.4"
+                          strokeDasharray="4 3"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      </svg>
+                      <div className="absolute inset-0 flex">
+                        {dailyTime.map(({ day, overallHours, practiceHours }) => (
+                          <div
+                            key={day}
+                            className="h-full flex-1"
+                            title={`Day ${day} · Overall ${overallHours.toFixed(2)}h · Practice ${practiceHours.toFixed(2)}h`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mt-1 flex gap-px">
+                      {dailyTime.map(({ day }) => (
+                        <span key={day} className="flex-1 text-center text-[0.5rem] tabular-nums text-muted">{day}</span>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-right text-[0.6rem] text-muted">Day of month</p>
+                  </div>
+                </div>
+              </>
+            )}
           </section>
 
           {/* Program mastery */}
@@ -383,37 +403,67 @@ export function Progress() {
               <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
                 {topicRows.map(({ topic: item, mastery }) => {
                   const unlocked = mastery.answered > 0
+                  const progress = unlocked ? mastery.accuracy : 0
                   const level = mastery.accuracy >= 75 ? 'gold' : mastery.accuracy >= 50 ? 'silver' : 'bronze'
                   const styles = accentStyles[program(item.programId)?.accent ?? 'indigo']
+                  const radius = 16
+                  const circumference = 2 * Math.PI * radius
                   return (
                     <Link
                       key={item.id}
                       to={`/practice?program=${item.programId}&topic=${item.id}`}
                       title={`${item.name} · ${program(item.programId)?.code ?? ''} · ${unlocked ? `${mastery.accuracy}% accuracy from ${mastery.answered} answers` : 'Not started'}`}
                       className={cn(
-                        'group flex aspect-square min-w-0 flex-col items-center justify-center gap-1 rounded-xl border p-1.5 text-center transition',
+                        'group flex min-w-0 flex-col items-center gap-2 rounded-xl border p-2 text-center transition sm:p-3',
                         unlocked
-                          ? cn(styles.tile, 'border-transparent hover:scale-[1.03]')
+                          ? cn(styles.tile, 'border-transparent hover:scale-[1.02]')
                           : 'border-dashed border-line bg-surface-2 text-muted hover:border-brand-300',
                       )}
                     >
-                      <span className={cn(
-                        'grid size-7 shrink-0 place-items-center rounded-full text-sm',
-                        unlocked
-                          ? level === 'gold'
-                            ? 'bg-amber-400/30 text-amber-700 dark:text-amber-300'
-                            : level === 'silver'
-                              ? 'bg-slate-300/40 text-slate-700 dark:text-slate-200'
-                              : 'bg-orange-300/30 text-orange-700 dark:text-orange-300'
-                          : 'bg-line/60',
-                      )}>
-                        {unlocked ? (level === 'gold' ? '🥇' : level === 'silver' ? '🥈' : '🥉') : '🔒'}
+                      <span className="relative grid size-16 shrink-0 place-items-center sm:size-20">
+                        <svg viewBox="0 0 36 36" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
+                          <circle
+                            cx="18"
+                            cy="18"
+                            r={radius}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            className="text-line/70"
+                          />
+                          <circle
+                            cx="18"
+                            cy="18"
+                            r={radius}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeDasharray={`${(progress / 100) * circumference} ${circumference}`}
+                            className={cn(
+                              'transition-all',
+                              !unlocked
+                                ? 'text-line'
+                                : level === 'gold'
+                                  ? 'text-amber-500'
+                                  : level === 'silver'
+                                    ? 'text-slate-400'
+                                    : 'text-orange-500',
+                            )}
+                          />
+                        </svg>
+                        <span className="text-2xl sm:text-3xl">
+                          {unlocked ? (level === 'gold' ? '🥇' : level === 'silver' ? '🥈' : '🥉') : '🔒'}
+                        </span>
                       </span>
-                      <span className="line-clamp-2 w-full text-[0.55rem] font-semibold leading-tight sm:text-[0.6rem]">
+                      <span className="text-xs font-bold tabular-nums">
+                        {unlocked ? `${mastery.accuracy}%` : '0%'}
+                      </span>
+                      <span className="line-clamp-2 w-full text-[0.6rem] font-semibold leading-tight sm:text-[0.65rem]">
                         {item.name}
                       </span>
-                      <span className="text-[0.55rem] font-bold tabular-nums opacity-80">
-                        {unlocked ? `${mastery.accuracy}%` : program(item.programId)?.code}
+                      <span className="text-[0.55rem] uppercase tracking-wider opacity-70">
+                        {program(item.programId)?.code}
                       </span>
                     </Link>
                   )
