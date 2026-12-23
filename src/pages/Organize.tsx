@@ -9,16 +9,18 @@ import {
   ListTodo,
   Plus,
   Trash2,
+  TrendingUp,
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { DateChip } from '../components/DateChip'
 import { FixedSlotList } from '../components/FixedSlotList'
 import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEventModal'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import type { CalendarEvent, StudyTask } from '../lib/types'
-import { cn, compareSchedule, formatTime } from '../lib/utils'
+import { cn, compareSchedule, formatDuration, formatTime, localDateKey, percent } from '../lib/utils'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -45,6 +47,8 @@ export function Organize() {
     todos,
     events,
     examDates,
+    attempts,
+    catalog,
     addTodo,
     editTodo,
     toggleTodo,
@@ -53,7 +57,6 @@ export function Organize() {
     editEvent,
     removeEvent,
     availablePrograms,
-    catalog,
   } = useApp()
 
   const today = dateKey(new Date())
@@ -93,6 +96,17 @@ export function Organize() {
     for (const list of map.values()) list.sort(compareSchedule)
     return map
   }, [events])
+
+  const attemptsByDate = useMemo(() => {
+    const map = new Map<string, typeof attempts>()
+    for (const attempt of attempts) {
+      const key = localDateKey(attempt.completedAt)
+      const list = map.get(key) ?? []
+      list.push(attempt)
+      map.set(key, list)
+    }
+    return map
+  }, [attempts])
 
   const examsByDate = useMemo(() => {
     const map = new Map<string, string[]>()
@@ -298,6 +312,7 @@ export function Organize() {
           {calendarDays.map((cell) => {
             const count = (tasksByDate.get(cell.key) ?? []).length
             const eventCount = (eventsByDate.get(cell.key) ?? []).length
+            const sessionCount = (attemptsByDate.get(cell.key) ?? []).length
             const examCount = (examsByDate.get(cell.key) ?? []).length
             return (
               <button
@@ -321,6 +336,7 @@ export function Organize() {
                 <span className="flex flex-wrap items-center justify-center gap-1">
                   {count > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-[0.6rem] font-bold text-white">{count}</span>}
                   {eventCount > 0 && <span className="rounded-full bg-purple-600 px-1.5 text-[0.6rem] font-bold text-white" title="Events & activities">{eventCount}</span>}
+                  {sessionCount > 0 && <span className="rounded-full bg-emerald-600 px-1.5 text-[0.6rem] font-bold text-white" title="Practice / mock sessions">{sessionCount}</span>}
                   {examCount > 0 && <span className="size-1.5 rounded-full bg-amber-500" title="Board exam" />}
                 </span>
               </button>
@@ -332,11 +348,12 @@ export function Organize() {
           <div className="flex flex-wrap items-center gap-4">
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-600" /> To-dos</span>
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-purple-600" /> Events & activities</span>
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-600" /> Study sessions</span>
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Board exam date</span>
           </div>
           <span className="font-semibold text-ink">
             Selected: {fromKey(selectedDate).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}
-            {' · '}{selectedTasks.length} tasks, {selectedEvents.length} events
+            {' · '}{selectedTasks.length} tasks, {selectedEvents.length} events, {(attemptsByDate.get(selectedDate) ?? []).length} sessions
             {selectedExams.length > 0 && `, ${selectedExams.join(' / ')} exam`}
           </span>
         </div>
@@ -431,7 +448,7 @@ export function Organize() {
                   })}
                 </h3>
                 <p className="text-xs text-muted">
-                  {(tasksByDate.get(dayPopupDate) ?? []).length} tasks · {(eventsByDate.get(dayPopupDate) ?? []).length} events
+                  {(tasksByDate.get(dayPopupDate) ?? []).length} tasks · {(eventsByDate.get(dayPopupDate) ?? []).length} events · {(attemptsByDate.get(dayPopupDate) ?? []).length} sessions
                   {(examsByDate.get(dayPopupDate) ?? []).length > 0 &&
                     ` · ${(examsByDate.get(dayPopupDate) ?? []).join(' / ')} exam`}
                 </p>
@@ -469,6 +486,44 @@ export function Organize() {
                   <p className="text-xs text-muted">No events or activities scheduled for this day.</p>
                 ) : (
                   <div className="space-y-2">{(eventsByDate.get(dayPopupDate) ?? []).map(eventRow)}</div>
+                )}
+              </section>
+
+              <section>
+                <h4 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
+                  <TrendingUp size={14} className="text-emerald-600 dark:text-emerald-400" /> Study sessions
+                </h4>
+                {(attemptsByDate.get(dayPopupDate) ?? []).length === 0 ? (
+                  <p className="text-xs text-muted">No practice or mock sessions on this day.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {(attemptsByDate.get(dayPopupDate) ?? []).map((attempt) => {
+                      const score = percent(attempt.score, attempt.total)
+                      return (
+                        <Link
+                          key={attempt.id}
+                          to={`/results/${attempt.id}`}
+                          onClick={() => setDayPopupDate(null)}
+                          className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-2.5 transition hover:border-emerald-400 dark:border-emerald-800 dark:bg-emerald-500/10"
+                        >
+                          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-100 text-[0.65rem] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                            {attempt.mode === 'mock' ? 'Mock' : 'Drill'}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold">
+                              {attempt.mode === 'mock' ? 'Mock exam' : 'Practice'} · {catalog.programs.find((item) => item.id === attempt.programId)?.code}
+                            </span>
+                            <span className="block text-[0.7rem] text-muted">
+                              {formatDuration(attempt.durationSeconds)} · {new Date(attempt.completedAt).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}
+                            </span>
+                          </span>
+                          <span className={cn('shrink-0 text-sm font-bold', score >= 75 ? 'text-emerald-600 dark:text-emerald-400' : score >= 50 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400')}>
+                            {score}%
+                          </span>
+                        </Link>
+                      )
+                    })}
+                  </div>
                 )}
               </section>
             </div>

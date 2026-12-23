@@ -23,6 +23,13 @@ export function formatClock(totalSeconds: number): string {
   return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
+/** Local "YYYY-MM-DD" key for an ISO timestamp (avoids UTC day shifts). */
+export function localDateKey(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 /** Sort scheduled items from nearest to farthest date, then by time of day. */
 export function compareSchedule(a: { date: string; time: string }, b: { date: string; time: string }): number {
   return a.date.localeCompare(b.date) || a.time.localeCompare(b.time)

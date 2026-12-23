@@ -1,23 +1,34 @@
-import { ArrowRight, BarChart3, Clock3, Flame, Target, Trash2, TrendingUp, Trophy } from 'lucide-react'
+import { ArrowRight, BarChart3, ChevronLeft, ChevronRight, Clock3, Flame, Target, Trash2, TrendingUp, Trophy } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, StatCard } from '../components/ui'
 import { useApp } from '../context/AppContext'
-import { formatDate, formatDuration, percent } from '../lib/utils'
+import { useAuth } from '../context/AuthContext'
+import type { ProgramId } from '../lib/types'
+import { cn, formatDate, formatDuration, localDateKey, percent } from '../lib/utils'
+
+function monthLabel(year: number, month: number): string {
+  return new Intl.DateTimeFormat('en-PH', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1))
+}
 
 export function Progress() {
+  const { user } = useAuth()
   const {
     catalog,
     attempts,
     loadingAttempts,
+    availablePrograms,
     program,
     topic,
     programMastery,
     topicMastery,
     clearProgress,
   } = useApp()
-  const [filterProgram, setFilterProgram] = useState('all')
+  const [filterProgram, setFilterProgram] = useState<ProgramId | 'all'>(
+    () => user?.programId ?? availablePrograms[0]?.id ?? 'all',
+  )
   const [showAllHistory, setShowAllHistory] = useState(false)
+  const [trendMonth, setTrendMonth] = useState(() => localDateKey(new Date().toISOString()).slice(0, 7))
 
   const allAnswers = attempts.flatMap((attempt) => attempt.answers)
   const answered = allAnswers.length
@@ -38,10 +49,40 @@ export function Progress() {
     return streak
   }, [attempts])
 
-  const trend = [...attempts].reverse().slice(-12).map((attempt) => ({
-    attempt,
-    value: percent(attempt.score, attempt.total),
-  }))
+  const [trendYear, trendMonthNumber] = trendMonth.split('-').map(Number)
+  const daysInMonth = new Date(trendYear, trendMonthNumber, 0).getDate()
+  const dailyAccuracy = useMemo(() => {
+    const buckets = new Map<number, { score: number; total: number; sessions: typeof attempts }>()
+    for (const attempt of attempts) {
+      const key = localDateKey(attempt.completedAt)
+      if (!key.startsWith(trendMonth)) continue
+      const day = Number(key.slice(8, 10))
+      const bucket = buckets.get(day) ?? { score: 0, total: 0, sessions: [] }
+      bucket.score += attempt.score
+      bucket.total += attempt.total
+      bucket.sessions.push(attempt)
+      buckets.set(day, bucket)
+    }
+    return Array.from({ length: daysInMonth }, (_, index) => {
+      const day = index + 1
+      const bucket = buckets.get(day)
+      return {
+        day,
+        value: bucket && bucket.total > 0 ? percent(bucket.score, bucket.total) : null,
+        sessions: bucket?.sessions ?? [],
+      }
+    })
+  }, [attempts, trendMonth, daysInMonth])
+
+  const activeDays = dailyAccuracy.filter((item) => item.value !== null)
+  const monthAverage = Math.round(
+    activeDays.reduce((sum, item) => sum + (item.value ?? 0), 0) / Math.max(1, activeDays.length),
+  )
+
+  function shiftTrendMonth(delta: number) {
+    const date = new Date(trendYear, trendMonthNumber - 1 + delta, 1)
+    setTrendMonth(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`)
+  }
 
   const topicRows = catalog.topics
     .filter((item) => filterProgram === 'all' || item.programId === filterProgram)
@@ -110,35 +151,71 @@ export function Progress() {
             <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="heading text-base">Accuracy trend</h2>
-                <p className="text-xs text-muted">Your last {trend.length} sessions</p>
+                <p className="text-xs text-muted">Daily average accuracy · {monthLabel(trendYear, trendMonthNumber)}</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <button type="button" className="btn btn-secondary size-7 !px-0" onClick={() => shiftTrendMonth(-1)} aria-label="Previous month">
+                    <ChevronLeft size={14} />
+                  </button>
+                  <span className="min-w-28 text-center text-xs font-semibold">{monthLabel(trendYear, trendMonthNumber)}</span>
+                  <button type="button" className="btn btn-secondary size-7 !px-0" onClick={() => shiftTrendMonth(1)} aria-label="Next month">
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
                 <Badge tone="warning"><Flame size={12} /> {highestStreak}-day streak</Badge>
-                <Badge tone="brand"><BarChart3 size={12} /> Avg {Math.round(trend.reduce((sum, item) => sum + item.value, 0) / Math.max(1, trend.length))}%</Badge>
+                <Badge tone="brand"><BarChart3 size={12} /> Avg {monthAverage}%</Badge>
               </div>
             </div>
-            <div className="flex h-44 items-end gap-2">
-              {trend.map(({ attempt, value }) => {
-                const styles = accentStyles[program(attempt.programId)?.accent ?? 'indigo']
-                return (
-                  <Link
-                    key={attempt.id}
-                    to={`/results/${attempt.id}`}
-                    className="group flex h-full min-w-6 flex-1 flex-col items-center justify-end gap-2"
-                    title={`${value}% · ${formatDate(attempt.completedAt)}`}
-                  >
-                    <span className="text-[0.65rem] font-bold text-muted opacity-0 transition group-hover:opacity-100">{value}%</span>
-                    <div
-                      className={`w-full max-w-12 rounded-t-md ${styles.bar} opacity-80 transition group-hover:opacity-100`}
-                      style={{ height: `${Math.max(4, value)}%` }}
-                    />
-                    <span className="text-[0.6rem] text-muted">{attempt.mode === 'mock' ? 'M' : 'P'}</span>
-                  </Link>
-                )
-              })}
-            </div>
-            <div className="mt-3 flex justify-between text-[0.65rem] text-muted">
-              <span>Older</span><span>Recent</span>
+
+            <div className="flex gap-2">
+              <div className="flex w-10 shrink-0 flex-col justify-between pb-5 text-right text-[0.6rem] tabular-nums text-muted" aria-hidden="true">
+                <span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="relative h-44">
+                  {[0, 25, 50, 75, 100].map((tick) => (
+                    <div key={tick} className="absolute inset-x-0 border-t border-line" style={{ bottom: `${tick}%` }} />
+                  ))}
+                  <div className="relative flex h-full items-end gap-px">
+                    {dailyAccuracy.map(({ day, value, sessions }) => (
+                      <div
+                        key={day}
+                        className="group relative flex h-full flex-1 items-end justify-center"
+                        title={value === null
+                          ? `Day ${day}: no sessions`
+                          : `Day ${day}: ${value}% (${sessions.length} session${sessions.length === 1 ? '' : 's'})`}
+                      >
+                        {value !== null && (
+                          <span className="pointer-events-none absolute -top-4 hidden rounded bg-surface px-1 text-[0.6rem] font-bold shadow group-hover:block">
+                            {value}%
+                          </span>
+                        )}
+                        <div
+                          className={cn(
+                            'w-full rounded-t-sm transition group-hover:opacity-100',
+                            value === null
+                              ? 'bg-line/60'
+                              : value >= 75 ? 'bg-emerald-500 opacity-85' : value >= 50 ? 'bg-amber-500 opacity-85' : 'bg-rose-500 opacity-85',
+                          )}
+                          style={{ height: `${value === null ? 2 : Math.max(4, value)}%` }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-1 flex gap-px">
+                  {dailyAccuracy.map(({ day }) => (
+                    <span
+                      key={day}
+                      className="flex-1 text-center text-[0.5rem] tabular-nums text-muted"
+                    >
+                      {day}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-2 text-right text-[0.6rem] text-muted">Day of month</p>
+              </div>
             </div>
           </section>
 
@@ -180,9 +257,9 @@ export function Progress() {
                 <h2 className="heading text-base">Topic mastery</h2>
                 <p className="text-xs text-muted">Weakest topics appear first.</p>
               </div>
-              <select className="input !w-auto min-w-40 !py-1.5 !text-xs" value={filterProgram} onChange={(event) => setFilterProgram(event.target.value)}>
+              <select className="input !w-auto min-w-40 !py-1.5 !text-xs" value={filterProgram} onChange={(event) => setFilterProgram(event.target.value as ProgramId | 'all')}>
                 <option value="all">All programs</option>
-                {catalog.programs.map((item) => <option key={item.id} value={item.id}>{item.code}</option>)}
+                {availablePrograms.map((item) => <option key={item.id} value={item.id}>{item.code}</option>)}
               </select>
             </div>
             <div className="divide-y divide-line">
