@@ -11,6 +11,7 @@ import {
   Play,
   Sparkles,
   Target,
+  Timer,
   Trophy,
   Zap,
 } from 'lucide-react'
@@ -44,6 +45,7 @@ export function Dashboard() {
     examDates,
     todos,
     events,
+    studySessions,
     editTodo,
     editEvent,
     removeTodo,
@@ -78,6 +80,10 @@ export function Dashboard() {
   const nextExam = examDates
     .filter((item) => new Date(item.date).getTime() > Date.now())
     .sort((a, b) => a.date.localeCompare(b.date))[0]
+
+  const practiceSeconds = attempts.reduce((sum, attempt) => sum + attempt.durationSeconds, 0)
+  const timerSeconds = studySessions.reduce((sum, session) => sum + session.durationSeconds, 0)
+  const totalStudySeconds = practiceSeconds + timerSeconds
 
   const now = new Date()
   const todayKey = dateKey(now)
@@ -184,9 +190,16 @@ export function Dashboard() {
       </div>
 
       {/* Stats */}
-      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <StatCard icon={<Target size={18} />} label="Questions answered" value={answered.toLocaleString()} hint="Across all programs" />
         <StatCard icon={<Zap size={18} />} label="Accuracy" value={`${accuracy}%`} hint="Correct over attempted" tone="emerald" />
+        <StatCard
+          icon={<Timer size={18} />}
+          label="Total study time"
+          value={`${(totalStudySeconds / 3600).toFixed(1)} h`}
+          hint={`${(timerSeconds / 3600).toFixed(1)} h timer · ${(practiceSeconds / 3600).toFixed(1)} h drills`}
+          tone="cyan"
+        />
         <StatCard icon={<Clock3 size={18} />} label="Mock exams" value={mocks} hint="Timed full-length runs" tone="amber" />
         <StatCard icon={<BookOpen size={18} />} label="Topics covered" value={`${touchedTopics}/${catalog.topics.length}`} hint="Unique topics practiced" tone="cyan" />
       </div>

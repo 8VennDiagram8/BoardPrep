@@ -1,7 +1,7 @@
-import { ArrowRight, BarChart3, ChevronLeft, ChevronRight, Clock3, Flame, Target, Trash2, TrendingUp, Trophy } from 'lucide-react'
+import { ArrowRight, BarChart3, ChevronLeft, ChevronRight, Clock3, Flame, Target, Timer, Trash2, TrendingUp, Trophy } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, StatCard } from '../components/ui'
+import { accentStyles, Badge, EmptyState, PageHeader, StatCard } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import type { ProgramId } from '../lib/types'
@@ -22,6 +22,8 @@ export function Progress() {
     topic,
     programMastery,
     topicMastery,
+    studySessions,
+    removeStudySession,
     clearProgress,
   } = useApp()
   const [filterProgram, setFilterProgram] = useState<ProgramId | 'all'>(
@@ -78,6 +80,45 @@ export function Progress() {
   const monthAverage = Math.round(
     activeDays.reduce((sum, item) => sum + (item.value ?? 0), 0) / Math.max(1, activeDays.length),
   )
+
+  const dailyTime = useMemo(() => {
+    const practice = new Map<number, number>()
+    const timer = new Map<number, number>()
+    for (const attempt of attempts) {
+      const key = localDateKey(attempt.completedAt)
+      if (!key.startsWith(trendMonth)) continue
+      const day = Number(key.slice(8, 10))
+      practice.set(day, (practice.get(day) ?? 0) + attempt.durationSeconds)
+    }
+    for (const session of studySessions) {
+      if (!session.date.startsWith(trendMonth)) continue
+      const day = Number(session.date.slice(8, 10))
+      timer.set(day, (timer.get(day) ?? 0) + session.durationSeconds)
+    }
+    return Array.from({ length: daysInMonth }, (_, index) => {
+      const day = index + 1
+      const practiceHours = (practice.get(day) ?? 0) / 3600
+      const timerHours = (timer.get(day) ?? 0) / 3600
+      return { day, practiceHours, timerHours, overallHours: practiceHours + timerHours }
+    })
+  }, [attempts, studySessions, trendMonth, daysInMonth])
+
+  const timeMax = Math.max(
+    1,
+    Math.min(10, Math.ceil(Math.max(0, ...dailyTime.map((item) => item.overallHours)))),
+  )
+  const monthPracticeHours = dailyTime.reduce((sum, item) => sum + item.practiceHours, 0)
+  const monthTimerHours = dailyTime.reduce((sum, item) => sum + item.timerHours, 0)
+
+  function linePoints(values: number[]): string {
+    return values
+      .map((value, index) => {
+        const x = ((index + 0.5) / values.length) * 100
+        const y = 100 - Math.min(1, value / timeMax) * 100
+        return `${x.toFixed(2)},${y.toFixed(2)}`
+      })
+      .join(' ')
+  }
 
   function shiftTrendMonth(delta: number) {
     const date = new Date(trendYear, trendMonthNumber - 1 + delta, 1)
@@ -217,6 +258,78 @@ export function Progress() {
                 <p className="mt-2 text-right text-[0.6rem] text-muted">Day of month</p>
               </div>
             </div>
+
+            {/* Time trend */}
+            <div className="mt-8 border-t border-line pt-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="heading text-sm">Time trend</h3>
+                  <p className="text-xs text-muted">Hours per day · max {timeMax}h scale</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-[0.65rem] text-muted">
+                  <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-sky-500" /> Overall study</span>
+                  <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-emerald-500" /> Practice time</span>
+                  <span className="font-semibold text-ink">
+                    {(monthPracticeHours + monthTimerHours).toFixed(1)}h total · {monthTimerHours.toFixed(1)}h timer
+                  </span>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <div className="flex w-10 shrink-0 flex-col justify-between pb-5 text-right text-[0.6rem] tabular-nums text-muted" aria-hidden="true">
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <span key={index}>{Math.round(timeMax - (timeMax / 5) * index)}h</span>
+                  ))}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="relative h-44 overflow-hidden">
+                    {Array.from({ length: 6 }, (_, index) => (
+                      <div key={index} className="absolute inset-x-0 border-t border-line" style={{ bottom: `${(index / 5) * 100}%` }} />
+                    ))}
+                    <svg
+                      className="absolute inset-0 size-full"
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                      aria-label="Study time trend line graph"
+                    >
+                      <polyline
+                        points={linePoints(dailyTime.map((item) => item.overallHours))}
+                        fill="none"
+                        stroke="#0ea5e9"
+                        strokeWidth="1.6"
+                        vectorEffect="non-scaling-stroke"
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                      />
+                      <polyline
+                        points={linePoints(dailyTime.map((item) => item.practiceHours))}
+                        fill="none"
+                        stroke="#10b981"
+                        strokeWidth="1.6"
+                        strokeDasharray="4 3"
+                        vectorEffect="non-scaling-stroke"
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex">
+                      {dailyTime.map(({ day, overallHours, practiceHours }) => (
+                        <div
+                          key={day}
+                          className="h-full flex-1"
+                          title={`Day ${day} · Overall ${overallHours.toFixed(2)}h · Practice ${practiceHours.toFixed(2)}h`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="mt-1 flex gap-px">
+                    {dailyTime.map(({ day }) => (
+                      <span key={day} className="flex-1 text-center text-[0.5rem] tabular-nums text-muted">{day}</span>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-right text-[0.6rem] text-muted">Day of month</p>
+                </div>
+              </div>
+            </div>
           </section>
 
           {/* Program mastery */}
@@ -250,47 +363,67 @@ export function Progress() {
             </div>
           </section>
 
-          {/* Topic mastery */}
+          {/* Topic mastery achievement board */}
           <section className="card mb-6 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-5">
               <div>
                 <h2 className="heading text-base">Topic mastery</h2>
-                <p className="text-xs text-muted">Weakest topics appear first.</p>
+                <p className="text-xs text-muted">
+                  Earn a badge for every topic. Rows scroll after five.
+                  {' · '}
+                  {topicRows.filter((row) => row.mastery.answered > 0).length}/{topicRows.length} unlocked
+                </p>
               </div>
               <select className="input !w-auto min-w-40 !py-1.5 !text-xs" value={filterProgram} onChange={(event) => setFilterProgram(event.target.value as ProgramId | 'all')}>
                 <option value="all">All programs</option>
                 {availablePrograms.map((item) => <option key={item.id} value={item.id}>{item.code}</option>)}
               </select>
             </div>
-            <div className="divide-y divide-line">
-              {topicRows.map(({ topic: item, mastery }) => (
-                <Link
-                  key={item.id}
-                  to={`/practice?program=${item.programId}&topic=${item.id}`}
-                  className="flex items-center gap-4 p-4 transition hover:bg-surface-2 sm:px-5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold">{item.name}</p>
-                      <Badge>{program(item.programId)?.code}</Badge>
-                    </div>
-                    <ProgressBar
-                      value={mastery.accuracy}
-                      className="mt-2 max-w-md"
-                      barClassName={mastery.answered === 0 ? 'bg-line' : mastery.accuracy >= 75 ? 'bg-emerald-500' : mastery.accuracy >= 50 ? 'bg-amber-500' : 'bg-rose-500'}
-                    />
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-sm font-bold">{mastery.answered > 0 ? `${mastery.accuracy}%` : '—'}</p>
-                    <p className="text-[0.65rem] text-muted">{mastery.answered} answers</p>
-                  </div>
-                  <ArrowRight size={15} className="shrink-0 text-muted" />
-                </Link>
-              ))}
+            <div className="max-h-[34rem] overflow-y-auto p-4 sm:p-5">
+              <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
+                {topicRows.map(({ topic: item, mastery }) => {
+                  const unlocked = mastery.answered > 0
+                  const level = mastery.accuracy >= 75 ? 'gold' : mastery.accuracy >= 50 ? 'silver' : 'bronze'
+                  const styles = accentStyles[program(item.programId)?.accent ?? 'indigo']
+                  return (
+                    <Link
+                      key={item.id}
+                      to={`/practice?program=${item.programId}&topic=${item.id}`}
+                      title={`${item.name} · ${program(item.programId)?.code ?? ''} · ${unlocked ? `${mastery.accuracy}% accuracy from ${mastery.answered} answers` : 'Not started'}`}
+                      className={cn(
+                        'group flex aspect-square min-w-0 flex-col items-center justify-center gap-1 rounded-xl border p-1.5 text-center transition',
+                        unlocked
+                          ? cn(styles.tile, 'border-transparent hover:scale-[1.03]')
+                          : 'border-dashed border-line bg-surface-2 text-muted hover:border-brand-300',
+                      )}
+                    >
+                      <span className={cn(
+                        'grid size-7 shrink-0 place-items-center rounded-full text-sm',
+                        unlocked
+                          ? level === 'gold'
+                            ? 'bg-amber-400/30 text-amber-700 dark:text-amber-300'
+                            : level === 'silver'
+                              ? 'bg-slate-300/40 text-slate-700 dark:text-slate-200'
+                              : 'bg-orange-300/30 text-orange-700 dark:text-orange-300'
+                          : 'bg-line/60',
+                      )}>
+                        {unlocked ? (level === 'gold' ? '🥇' : level === 'silver' ? '🥈' : '🥉') : '🔒'}
+                      </span>
+                      <span className="line-clamp-2 w-full text-[0.55rem] font-semibold leading-tight sm:text-[0.6rem]">
+                        {item.name}
+                      </span>
+                      <span className="text-[0.55rem] font-bold tabular-nums opacity-80">
+                        {unlocked ? `${mastery.accuracy}%` : program(item.programId)?.code}
+                      </span>
+                    </Link>
+                  )
+                })}
+              </div>
             </div>
           </section>
 
           {/* History */}
+          <div className="grid gap-6 lg:grid-cols-2">
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-line p-5">
               <h2 className="heading text-base">Session history</h2>
@@ -324,6 +457,54 @@ export function Progress() {
               })}
             </div>
           </section>
+
+          {/* Study time history */}
+          <section className="card overflow-hidden">
+            <div className="flex items-center justify-between border-b border-line p-5">
+              <div>
+                <h2 className="heading text-base">Study time history</h2>
+                <p className="text-xs text-muted">
+                  Timer sessions · {(studySessions.reduce((sum, item) => sum + item.durationSeconds, 0) / 3600).toFixed(1)}h total
+                </p>
+              </div>
+              <Timer size={16} className="text-sky-500" />
+            </div>
+            {studySessions.length === 0 ? (
+              <div className="p-5">
+                <p className="text-xs text-muted">
+                  No timer sessions yet. Use “Start study” in the header to time your study periods.
+                </p>
+              </div>
+            ) : (
+              <div className="max-h-80 divide-y divide-line overflow-y-auto">
+                {[...studySessions]
+                  .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+                  .map((session) => (
+                    <div key={session.id} className="flex items-center gap-3 p-4 sm:px-5">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-300">
+                        <Timer size={15} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{formatDuration(session.durationSeconds)}</p>
+                        <p className="truncate text-[0.7rem] text-muted">
+                          {formatDate(`${session.date}T${new Date(session.createdAt).toTimeString().slice(0, 8)}`)} ·{' '}
+                          {new Date(session.createdAt).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost size-7 !px-0"
+                        title="Delete study session"
+                        onClick={() => void removeStudySession(session.id)}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </section>
+          </div>
         </>
       )}
     </div>
