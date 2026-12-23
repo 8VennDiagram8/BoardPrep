@@ -196,7 +196,9 @@ export function Organize() {
             </p>
           </button>
           <div className="mt-0.5 flex items-center gap-2 text-[0.7rem] text-muted">
-            <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {formatTime(event.time, settings.timeFormat24)}</span>
+            <span className="flex shrink-0 items-center gap-1 font-medium text-purple-600 dark:text-purple-400">
+              <Clock3 size={11} /> {formatTime(event.time, settings.timeFormat24)}
+            </span>
             {event.description && <span className="truncate">{event.description}</span>}
           </div>
         </div>
@@ -266,7 +268,9 @@ export function Organize() {
                 <Clock3 size={11} /> Overdue
               </span>
             ) : (
-              <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {formatTime(task.time, settings.timeFormat24)}</span>
+              <span className="flex shrink-0 items-center gap-1 font-medium text-brand-600 dark:text-brand-400">
+                <Clock3 size={11} /> {formatTime(task.time, settings.timeFormat24)}
+              </span>
             )}
             {task.programId && <Badge tone="neutral" className="shrink-0">{catalog.programs.find((item) => item.id === task.programId)?.code}</Badge>}
             {task.notes && <span className="truncate">{task.notes}</span>}
