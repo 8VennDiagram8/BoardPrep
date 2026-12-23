@@ -1,5 +1,5 @@
 import { CalendarPlus, ListTodo, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import type { ProgramId } from '../lib/types'
 
 export interface TaskEventFormValues {
@@ -41,6 +41,7 @@ export function TaskEventModal({
   const [notes, setNotes] = useState(initial.notes)
   const [programId, setProgramId] = useState<ProgramId | ''>(initial.programId)
   const [readOnly, setReadOnly] = useState(isEditing)
+  const formRef = useRef<HTMLFormElement>(null)
   const isTask = mode === 'task'
 
   function submit(event: FormEvent) {
@@ -59,7 +60,9 @@ export function TaskEventModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
       role="presentation"
     >
       <div
@@ -78,7 +81,7 @@ export function TaskEventModal({
           </button>
         </div>
 
-        <form onSubmit={submit} className="space-y-3">
+        <form ref={formRef} onSubmit={submit} className="space-y-3">
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold text-muted">
               {isTask ? 'Task' : 'Event or activity'}
@@ -160,12 +163,22 @@ export function TaskEventModal({
             </button>
             {readOnly ? (
               isEditing ? (
-                <button type="button" className="btn btn-primary flex-1" onClick={() => setReadOnly(false)}>
+                <button
+                  key="edit-mode"
+                  type="button"
+                  className="btn btn-primary flex-1"
+                  onClick={() => setReadOnly(false)}
+                >
                   <Pencil size={15} /> Edit
                 </button>
               ) : null
             ) : (
-              <button type="submit" className="btn btn-primary flex-1">
+              <button
+                key="save-mode"
+                type="button"
+                className="btn btn-primary flex-1"
+                onClick={() => formRef.current?.requestSubmit()}
+              >
                 {isEditing ? <Save size={15} /> : <Plus size={15} />}
                 {isEditing ? 'Save' : `Add ${isTask ? 'task' : 'event'}`}
               </button>
