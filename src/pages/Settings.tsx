@@ -1,4 +1,4 @@
-import { CalendarClock, Check, Download, Moon, Plus, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
+import { Bell, BellRing, CalendarClock, Check, Download, Moon, Plus, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
@@ -35,6 +35,56 @@ function Toggle({ checked, onChange, label, description }: {
   )
 }
 
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cn('relative h-6 w-11 shrink-0 rounded-full transition-colors', checked ? 'bg-brand-600' : 'bg-line')}
+    >
+      <span
+        className={cn(
+          'absolute top-0.5 size-5 rounded-full bg-white shadow transition-transform',
+          checked ? 'translate-x-5' : 'translate-x-0.5',
+        )}
+      />
+    </button>
+  )
+}
+
+function LeadTimeInput({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
+  const [unit, setUnit] = useState<'minutes' | 'hours'>(minutes >= 60 && minutes % 60 === 0 ? 'hours' : 'minutes')
+  const value = unit === 'hours' ? minutes / 60 : minutes
+  return (
+    <span className="flex items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
+      <input
+        className="input !w-16 !py-1 !text-right !text-xs tabular-nums"
+        type="number"
+        min="1"
+        max={unit === 'hours' ? 24 : 1440}
+        value={value}
+        onChange={(event) => {
+          const next = Math.max(1, Number(event.target.value) || 1)
+          onChange(unit === 'hours' ? next * 60 : next)
+        }}
+        aria-label="Reminder lead time"
+      />
+      <select
+        className="input !w-20 !py-1 !text-xs"
+        value={unit}
+        onChange={(event) => setUnit(event.target.value as 'minutes' | 'hours')}
+        aria-label="Lead time unit"
+      >
+        <option value="minutes">min</option>
+        <option value="hours">hours</option>
+      </select>
+    </span>
+  )
+}
+
 export function Settings() {
   const { user, isDemoMode, updateName } = useAuth()
   const {
@@ -55,6 +105,15 @@ export function Settings() {
   const [examDate, setExamDate] = useState('')
   const [examError, setExamError] = useState<string | null>(null)
   const [examBusy, setExamBusy] = useState(false)
+  const [notificationPermission, setNotificationPermission] = useState<string>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported',
+  )
+
+  async function requestNotifications() {
+    if (typeof window === 'undefined' || !('Notification' in window)) return
+    const permission = await Notification.requestPermission()
+    setNotificationPermission(permission)
+  }
 
   function saveProfile(event: FormEvent) {
     event.preventDefault()
@@ -262,6 +321,129 @@ export function Settings() {
           </div>
         </section>
 
+        {/* Notifications */}
+        <section className="card p-5 sm:p-6">
+          <div className="mb-5 flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300">
+              <BellRing size={19} />
+            </span>
+            <div>
+              <h2 className="heading text-base">Notifications</h2>
+              <p className="text-xs text-muted">Reminders delivered through your browser while Studdi is open.</p>
+            </div>
+          </div>
+
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 p-3">
+            <p className="text-xs text-muted">
+              Browser notifications:{' '}
+              <span className="font-semibold text-ink">
+                {notificationPermission === 'granted'
+                  ? 'enabled'
+                  : notificationPermission === 'denied'
+                    ? 'blocked in browser settings'
+                    : notificationPermission === 'unsupported'
+                      ? 'not supported'
+                      : 'not enabled yet'}
+              </span>
+            </p>
+            {notificationPermission === 'default' && (
+              <button type="button" className="btn btn-secondary !text-xs" onClick={() => void requestNotifications()}>
+                <Bell size={14} /> Enable notifications
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            <div className="rounded-xl border border-line bg-surface-2 p-4">
+              <div className="flex items-start justify-between gap-4">
+                <span>
+                  <span className="block text-sm font-semibold">Task reminders</span>
+                  <span className="mt-0.5 block text-xs text-muted">Send a notification for tasks X minutes/hours from their scheduled time.</span>
+                </span>
+                <Switch
+                  checked={settings.notifyTasks}
+                  onChange={(value) => updateSettings({ notifyTasks: value })}
+                  label="Task reminders"
+                />
+              </div>
+              <div className={cn('mt-3 flex flex-wrap items-center gap-2 text-xs text-muted', !settings.notifyTasks && 'opacity-50')}>
+                <span>Remind me</span>
+                <LeadTimeInput
+                  minutes={settings.taskLeadMinutes}
+                  onChange={(minutes) => updateSettings({ taskLeadMinutes: minutes })}
+                />
+                <span>before a task is due.</span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-line bg-surface-2 p-4">
+              <div className="flex items-start justify-between gap-4">
+                <span>
+                  <span className="block text-sm font-semibold">Event & activity reminders</span>
+                  <span className="mt-0.5 block text-xs text-muted">Send a notification for upcoming events/activities X minutes/hours from their scheduled time.</span>
+                </span>
+                <Switch
+                  checked={settings.notifyEvents}
+                  onChange={(value) => updateSettings({ notifyEvents: value })}
+                  label="Event reminders"
+                />
+              </div>
+              <div className={cn('mt-3 flex flex-wrap items-center gap-2 text-xs text-muted', !settings.notifyEvents && 'opacity-50')}>
+                <span>Remind me</span>
+                <LeadTimeInput
+                  minutes={settings.eventLeadMinutes}
+                  onChange={(minutes) => updateSettings({ eventLeadMinutes: minutes })}
+                />
+                <span>before an event starts.</span>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-line bg-surface-2 p-4">
+              <div className="flex items-start justify-between gap-4">
+                <span>
+                  <span className="block text-sm font-semibold">Daily study reminder</span>
+                  <span className="mt-0.5 block text-xs text-muted">Nudge me to study every day at a set time, or when I’ve been idle.</span>
+                </span>
+                <Switch
+                  checked={settings.notifyDailyStudy}
+                  onChange={(value) => updateSettings({ notifyDailyStudy: value })}
+                  label="Daily study reminder"
+                />
+              </div>
+              <div className={cn('mt-3 flex flex-wrap items-center gap-2 text-xs text-muted', !settings.notifyDailyStudy && 'opacity-50')}>
+                <span>Every day at</span>
+                <input
+                  className="input !w-28 !py-1 !text-xs"
+                  type="time"
+                  value={settings.dailyStudyTime}
+                  onChange={(event) => updateSettings({ dailyStudyTime: event.target.value })}
+                  aria-label="Daily study reminder time"
+                />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                <span className="flex items-center gap-2 text-xs text-muted">
+                  <Switch
+                    checked={settings.notifyIdle}
+                    onChange={(value) => updateSettings({ notifyIdle: value })}
+                    label="Idle reminder"
+                  />
+                  Also remind me when idle for
+                  <input
+                    className="input !w-16 !py-1 !text-right !text-xs tabular-nums"
+                    type="number"
+                    min="5"
+                    max="240"
+                    value={settings.idleMinutes}
+                    onChange={(event) => updateSettings({ idleMinutes: Math.max(5, Number(event.target.value) || 5) })}
+                    aria-label="Idle minutes"
+                  />
+                  minutes
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Appearance */}
         <section className="card p-5 sm:p-6">
           <div className="mb-5 flex items-center gap-3">
@@ -290,6 +472,14 @@ export function Settings() {
                 {theme}
               </button>
             ))}
+          </div>
+          <div className="mt-3">
+            <Toggle
+              checked={settings.timeFormat24}
+              onChange={(value) => updateSettings({ timeFormat24: value })}
+              label="24-hour time format"
+              description={`Show times as ${settings.timeFormat24 ? '13:30' : '1:30 PM'} across tasks, events and schedules.`}
+            />
           </div>
         </section>
 

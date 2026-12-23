@@ -70,13 +70,15 @@ function settingsKey(userId: string): string {
 }
 
 function loadSettings(userId: string): StudySettings {
-  const scoped = readLocal<StudySettings | null>(settingsKey(userId), null)
-  if (scoped) return scoped
-  const legacy = readLocal<StudySettings | null>('settings', null)
+  // Merge with defaults so settings saved before new options existed still load.
+  const scoped = readLocal<Partial<StudySettings> | null>(settingsKey(userId), null)
+  if (scoped) return { ...DEFAULT_SETTINGS, ...scoped }
+  const legacy = readLocal<Partial<StudySettings> | null>('settings', null)
   if (legacy) {
-    writeLocal(settingsKey(userId), legacy)
+    const merged = { ...DEFAULT_SETTINGS, ...legacy }
+    writeLocal(settingsKey(userId), merged)
     removeLocal('settings')
-    return legacy
+    return merged
   }
   return DEFAULT_SETTINGS
 }

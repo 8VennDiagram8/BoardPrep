@@ -51,6 +51,7 @@ export function Dashboard() {
     removeTodo,
     removeEvent,
     availablePrograms,
+    settings,
     program,
     subject,
     topic,
@@ -283,7 +284,7 @@ export function Dashboard() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{task.title}</span>
-                      <span className="block text-[0.65rem] text-muted">{formatTime(task.time)}</span>
+                      <span className="block text-[0.65rem] text-muted">{formatTime(task.time, settings.timeFormat24)}</span>
                       {task.notes && <span className="block truncate text-[0.65rem] text-muted/80">{task.notes}</span>}
                     </span>
                     <DateChip date={task.date} label={shortDay(task.date)} tone="task" isToday={isToday} />
@@ -316,7 +317,7 @@ export function Dashboard() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{event.title}</span>
-                      <span className="block text-[0.65rem] text-muted">{formatTime(event.time)}</span>
+                      <span className="block text-[0.65rem] text-muted">{formatTime(event.time, settings.timeFormat24)}</span>
                       {event.description && <span className="block truncate text-[0.65rem] text-muted/80">{event.description}</span>}
                     </span>
                     <DateChip date={event.date} label={shortDay(event.date)} tone="event" isToday={isToday} />

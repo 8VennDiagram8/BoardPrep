@@ -25,6 +25,7 @@ import { usePresence } from '../context/PresenceContext'
 import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
 import { dailyQuote } from '../lib/quotes'
 import { cn } from '../lib/utils'
+import { ReminderWatcher } from './ReminderWatcher'
 import { StudyTimer } from './StudyTimer'
 import { Avatar, ThemeToggle, accentStyles } from './ui'
 
@@ -226,6 +227,7 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen bg-bg">
+      <ReminderWatcher />
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-r border-line bg-surface lg:block">
         <SidebarContent />
       </aside>

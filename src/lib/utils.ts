@@ -35,12 +35,13 @@ export function compareSchedule(a: { date: string; time: string }, b: { date: st
   return a.date.localeCompare(b.date) || a.time.localeCompare(b.time)
 }
 
-/** Format a stored "HH:mm" time as 12-hour time, or "Anytime" when empty. */
-export function formatTime(value: string): string {
+/** Format a stored "HH:mm" time, or "Anytime" when empty. Honors 24-hour preference. */
+export function formatTime(value: string, use24Hour = false): string {
   if (!value) return 'Anytime'
   const [hourText, minuteText = '00'] = value.split(':')
   const hour = Number(hourText)
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) return value
+  if (use24Hour) return `${String(hour).padStart(2, '0')}:${minuteText}`
   const suffix = hour >= 12 ? 'PM' : 'AM'
   const hour12 = hour % 12 || 12
   return `${hour12}:${minuteText} ${suffix}`

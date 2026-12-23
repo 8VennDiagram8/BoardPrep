@@ -209,10 +209,30 @@ export interface StudySettings {
   instantFeedback: boolean
   examMinutes: number
   theme: 'light' | 'dark'
+  /** Display times as 24-hour instead of 12-hour. */
+  timeFormat24: boolean
+  /** Reminder preferences (browser notifications). */
+  notifyTasks: boolean
+  taskLeadMinutes: number
+  notifyEvents: boolean
+  eventLeadMinutes: number
+  notifyDailyStudy: boolean
+  dailyStudyTime: string
+  notifyIdle: boolean
+  idleMinutes: number
 }
 
 export const DEFAULT_SETTINGS: StudySettings = {
   instantFeedback: true,
   examMinutes: 30,
   theme: 'light',
+  timeFormat24: false,
+  notifyTasks: true,
+  taskLeadMinutes: 30,
+  notifyEvents: true,
+  eventLeadMinutes: 60,
+  notifyDailyStudy: true,
+  dailyStudyTime: '06:00',
+  notifyIdle: false,
+  idleMinutes: 30,
 }

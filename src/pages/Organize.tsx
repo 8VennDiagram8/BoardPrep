@@ -60,9 +60,12 @@ export function Organize() {
     removeEvent,
     removeStudySession,
     availablePrograms,
+    settings,
   } = useApp()
 
-  const today = dateKey(new Date())
+  const now = new Date()
+  const today = dateKey(now)
+  const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   const [selectedDate, setSelectedDate] = useState(today)
   const [viewDate, setViewDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [modal, setModal] = useState<ModalMode | null>(null)
@@ -193,7 +196,7 @@ export function Organize() {
             </p>
           </button>
           <div className="mt-0.5 flex items-center gap-2 text-[0.7rem] text-muted">
-            <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {formatTime(event.time)}</span>
+            <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {formatTime(event.time, settings.timeFormat24)}</span>
             {event.description && <span className="truncate">{event.description}</span>}
           </div>
         </div>
@@ -218,6 +221,9 @@ export function Organize() {
 
   function taskRow(task: (typeof todos)[number]) {
     const isToday = !task.done && task.date === today
+    const isOverdue =
+      !task.done &&
+      (task.date < today || (task.date === today && task.time !== '' && task.time < nowTime))
     return (
       <div
         key={task.id}
@@ -225,9 +231,11 @@ export function Organize() {
           'flex h-full items-center gap-3 rounded-xl border p-2.5',
           task.done
             ? 'border-line bg-surface-2 opacity-60'
-            : isToday
-              ? 'border-brand-500 bg-brand-50/40 ring-1 ring-brand-500/50 dark:bg-brand-500/10'
-              : 'border-line bg-surface',
+            : isOverdue
+              ? 'border-rose-500 bg-rose-50/40 ring-1 ring-rose-500/40 dark:bg-rose-500/10'
+              : isToday
+                ? 'border-brand-500 bg-brand-50/40 ring-1 ring-brand-500/50 dark:bg-brand-500/10'
+                : 'border-line bg-surface',
         )}
       >
         <button
@@ -253,7 +261,13 @@ export function Organize() {
             <p className={cn('truncate text-sm font-semibold', task.done && 'line-through')}>{task.title}</p>
           </button>
           <div className="mt-0.5 flex items-center gap-2 overflow-hidden text-[0.7rem] text-muted">
-            <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {formatTime(task.time)}</span>
+            {isOverdue ? (
+              <span className="flex shrink-0 items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
+                <Clock3 size={11} /> Overdue
+              </span>
+            ) : (
+              <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {formatTime(task.time, settings.timeFormat24)}</span>
+            )}
             {task.programId && <Badge tone="neutral" className="shrink-0">{catalog.programs.find((item) => item.id === task.programId)?.code}</Badge>}
             {task.notes && <span className="truncate">{task.notes}</span>}
           </div>
