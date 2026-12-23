@@ -82,9 +82,8 @@ export function Dashboard() {
     .filter((item) => new Date(item.date).getTime() > Date.now())
     .sort((a, b) => a.date.localeCompare(b.date))[0]
 
-  const practiceSeconds = attempts.reduce((sum, attempt) => sum + attempt.durationSeconds, 0)
+  // Overall study time comes from the study timer only; practice/mock time is tracked separately.
   const timerSeconds = studySessions.reduce((sum, session) => sum + session.durationSeconds, 0)
-  const totalStudySeconds = practiceSeconds + timerSeconds
 
   const now = new Date()
   const todayKey = dateKey(now)
@@ -197,8 +196,8 @@ export function Dashboard() {
         <StatCard
           icon={<Timer size={18} />}
           label="Total study time"
-          value={`${(totalStudySeconds / 3600).toFixed(1)} h`}
-          hint={`${(timerSeconds / 3600).toFixed(1)} h timer · ${(practiceSeconds / 3600).toFixed(1)} h drills`}
+          value={`${(timerSeconds / 3600).toFixed(1)} h`}
+          hint={`${studySessions.length} timer session${studySessions.length === 1 ? '' : 's'}`}
           tone="cyan"
         />
         <StatCard icon={<Clock3 size={18} />} label="Mock exams" value={mocks} hint="Timed full-length runs" tone="amber" />
@@ -284,7 +283,9 @@ export function Dashboard() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{task.title}</span>
-                      <span className="block text-[0.65rem] text-muted">{formatTime(task.time, settings.timeFormat24)}</span>
+                      <span className="block text-[0.65rem] font-medium text-brand-600 dark:text-brand-400">
+                        {formatTime(task.time, settings.timeFormat24)}
+                      </span>
                       {task.notes && <span className="block truncate text-[0.65rem] text-muted/80">{task.notes}</span>}
                     </span>
                     <DateChip date={task.date} label={shortDay(task.date)} tone="task" isToday={isToday} />
@@ -317,7 +318,9 @@ export function Dashboard() {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{event.title}</span>
-                      <span className="block text-[0.65rem] text-muted">{formatTime(event.time, settings.timeFormat24)}</span>
+                      <span className="block text-[0.65rem] font-medium text-purple-600 dark:text-purple-400">
+                        {formatTime(event.time, settings.timeFormat24)}
+                      </span>
                       {event.description && <span className="block truncate text-[0.65rem] text-muted/80">{event.description}</span>}
                     </span>
                     <DateChip date={event.date} label={shortDay(event.date)} tone="event" isToday={isToday} />
