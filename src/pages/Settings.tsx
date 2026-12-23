@@ -22,13 +22,16 @@ function Toggle({ checked, onChange, label, description }: {
         <span className="block text-sm font-semibold">{label}</span>
         <span className="mt-0.5 block text-xs text-muted">{description}</span>
       </span>
-      <span className={cn(
-        'relative h-6 w-11 shrink-0 rounded-full transition-colors',
-        checked ? 'bg-brand-600' : 'bg-line',
-      )}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors',
+          checked ? 'bg-brand-600' : 'bg-line',
+        )}
+      >
         <span className={cn(
-          'absolute top-0.5 size-5 rounded-full bg-white shadow transition-transform',
-          checked ? 'translate-x-5' : 'translate-x-0.5',
+          'size-5 rounded-full bg-white shadow transition-transform',
+          checked ? 'translate-x-5' : 'translate-x-0',
         )} />
       </span>
     </button>
@@ -43,12 +46,16 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (val
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={cn('relative h-6 w-11 shrink-0 rounded-full transition-colors', checked ? 'bg-brand-600' : 'bg-line')}
+      className={cn(
+        'flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors',
+        checked ? 'bg-brand-600' : 'bg-line',
+      )}
     >
       <span
+        aria-hidden="true"
         className={cn(
-          'absolute top-0.5 size-5 rounded-full bg-white shadow transition-transform',
-          checked ? 'translate-x-5' : 'translate-x-0.5',
+          'size-5 rounded-full bg-white shadow transition-transform',
+          checked ? 'translate-x-5' : 'translate-x-0',
         )}
       />
     </button>
