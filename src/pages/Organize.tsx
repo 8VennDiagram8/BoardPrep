@@ -18,7 +18,7 @@ import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEven
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import type { CalendarEvent, StudyTask } from '../lib/types'
-import { cn, formatTime } from '../lib/utils'
+import { cn, compareSchedule, formatTime } from '../lib/utils'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -79,7 +79,7 @@ export function Organize() {
       list.push(task)
       map.set(task.date, list)
     }
-    for (const list of map.values()) list.sort((a, b) => a.time.localeCompare(b.time))
+    for (const list of map.values()) list.sort(compareSchedule)
     return map
   }, [todos])
 
@@ -90,7 +90,7 @@ export function Organize() {
       list.push(event)
       map.set(event.date, list)
     }
-    for (const list of map.values()) list.sort((a, b) => a.time.localeCompare(b.time))
+    for (const list of map.values()) list.sort(compareSchedule)
     return map
   }, [events])
 
@@ -131,14 +131,10 @@ export function Organize() {
   const selectedEvents = eventsByDate.get(selectedDate) ?? []
   const selectedExams = examsByDate.get(selectedDate) ?? []
 
-  const sortedTasks = [...todos].sort(
-    (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time),
-  )
+  const sortedTasks = [...todos].sort(compareSchedule)
   const activeTasks = sortedTasks.filter((task) => !task.done)
   const completedTasks = sortedTasks.filter((task) => task.done)
-  const sortedEvents = [...events].sort(
-    (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time),
-  )
+  const sortedEvents = [...events].sort(compareSchedule)
   const upcomingEvents = sortedEvents.filter((event) => event.date >= today)
   const pastEvents = sortedEvents.filter((event) => event.date < today)
 

@@ -23,6 +23,11 @@ export function formatClock(totalSeconds: number): string {
   return `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
+/** Sort scheduled items from nearest to farthest date, then by time of day. */
+export function compareSchedule(a: { date: string; time: string }, b: { date: string; time: string }): number {
+  return a.date.localeCompare(b.date) || a.time.localeCompare(b.time)
+}
+
 /** Format a stored "HH:mm" time as 12-hour time, or "Anytime" when empty. */
 export function formatTime(value: string): string {
   if (!value) return 'Anytime'

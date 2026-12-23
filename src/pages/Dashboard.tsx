@@ -25,7 +25,7 @@ import { TaskEventModal } from '../components/TaskEventModal'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing, StatCard } from '../components/ui'
 import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
 import type { CalendarEvent, ProgramId, StudyTask } from '../lib/types'
-import { cn, formatDate, formatDuration, formatTime, greeting, percent } from '../lib/utils'
+import { cn, compareSchedule, formatDate, formatDuration, formatTime, greeting, percent } from '../lib/utils'
 
 function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -84,10 +84,10 @@ export function Dashboard() {
   const weekEndKey = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7))
   const upcomingTasks = todos
     .filter((task) => !task.done && task.date >= todayKey && task.date <= weekEndKey)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+    .sort(compareSchedule)
   const upcomingEvents = events
     .filter((event) => event.date >= todayKey && event.date <= weekEndKey)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+    .sort(compareSchedule)
 
   const [editing, setEditing] = useState<{ mode: 'task' | 'event'; item: StudyTask | CalendarEvent } | null>(null)
 
@@ -253,7 +253,7 @@ export function Dashboard() {
             <FixedSlotList
               items={upcomingTasks}
               getKey={(task) => task.id}
-              rowHeight={56}
+              rowHeight={68}
               placeholder="Add a task"
               onPlaceholderClick={() => navigate('/organize')}
               renderItem={(task) => {
@@ -271,6 +271,7 @@ export function Dashboard() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{task.title}</span>
                       <span className="block text-[0.65rem] text-muted">{formatTime(task.time)}</span>
+                      {task.notes && <span className="block truncate text-[0.65rem] text-muted/80">{task.notes}</span>}
                     </span>
                     <DateChip date={task.date} label={shortDay(task.date)} tone="task" isToday={isToday} />
                   </button>
@@ -285,7 +286,7 @@ export function Dashboard() {
             <FixedSlotList
               items={upcomingEvents}
               getKey={(event) => event.id}
-              rowHeight={56}
+              rowHeight={68}
               placeholder="Add an event / activity"
               onPlaceholderClick={() => navigate('/organize')}
               renderItem={(event) => {
@@ -303,6 +304,7 @@ export function Dashboard() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{event.title}</span>
                       <span className="block text-[0.65rem] text-muted">{formatTime(event.time)}</span>
+                      {event.description && <span className="block truncate text-[0.65rem] text-muted/80">{event.description}</span>}
                     </span>
                     <DateChip date={event.date} label={shortDay(event.date)} tone="event" isToday={isToday} />
                   </button>
