@@ -63,9 +63,7 @@ export function Organize() {
     settings,
   } = useApp()
 
-  const now = new Date()
-  const today = dateKey(now)
-  const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  const today = dateKey(new Date())
   const [selectedDate, setSelectedDate] = useState(today)
   const [viewDate, setViewDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
   const [modal, setModal] = useState<ModalMode | null>(null)
@@ -223,9 +221,8 @@ export function Organize() {
 
   function taskRow(task: (typeof todos)[number]) {
     const isToday = !task.done && task.date === today
-    const isOverdue =
-      !task.done &&
-      (task.date < today || (task.date === today && task.time !== '' && task.time < nowTime))
+    // Only a task from an earlier day counts as overdue; today's tasks wait for the day to end.
+    const isOverdue = !task.done && task.date < today
     return (
       <div
         key={task.id}
