@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { FixedSlotList } from '../components/FixedSlotList'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import type { ProgramId } from '../lib/types'
@@ -263,7 +264,7 @@ export function Organize() {
       <div
         key={event.id}
         className={cn(
-          'flex items-start gap-3 rounded-xl border border-purple-200 bg-purple-50/50 p-3 transition dark:border-purple-800 dark:bg-purple-500/10',
+          'flex h-full items-center gap-3 rounded-xl border border-purple-200 bg-purple-50/50 p-2.5 transition dark:border-purple-800 dark:bg-purple-500/10',
           isNew && 'ring-2 ring-purple-500 ring-offset-2 ring-offset-surface',
         )}
       >
@@ -271,15 +272,17 @@ export function Organize() {
           {shortDate(event.date)}
         </span>
         <div className="min-w-0 flex-1">
-          <button type="button" onClick={() => jumpToDate(event.date)} className="text-left">
-            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-              {event.title}
-              {event.date === today && <Badge tone="brand">Today</Badge>}
-              {isNew && <Badge tone="brand">Added</Badge>}
+          <button type="button" onClick={() => jumpToDate(event.date)} className="block w-full text-left">
+            <p className="flex items-center gap-1.5 text-sm font-semibold">
+              <span className="truncate">{event.title}</span>
+              {event.date === today && <Badge tone="brand" className="shrink-0">Today</Badge>}
+              {isNew && <Badge tone="brand" className="shrink-0">Added</Badge>}
             </p>
           </button>
-          {event.time && <p className="mt-0.5 flex items-center gap-1 text-[0.7rem] text-muted"><Clock3 size={11} /> {event.time}</p>}
-          {event.description && <p className="mt-1 text-xs text-muted">{event.description}</p>}
+          <div className="mt-0.5 flex items-center gap-2 text-[0.7rem] text-muted">
+            {event.time && <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {event.time}</span>}
+            {event.description && <span className="truncate">{event.description}</span>}
+          </div>
         </div>
         <button type="button" onClick={() => void removeEvent(event.id)} className="btn btn-ghost size-7 !px-0" title="Delete event">
           <Trash2 size={13} />
@@ -304,7 +307,7 @@ export function Organize() {
       <div
         key={task.id}
         className={cn(
-          'flex items-start gap-3 rounded-xl border p-3',
+          'flex h-full items-center gap-3 rounded-xl border p-2.5',
           task.done ? 'border-line bg-surface-2 opacity-60' : 'border-line bg-surface',
         )}
       >
@@ -312,7 +315,7 @@ export function Organize() {
           type="button"
           onClick={() => void toggleTodo(task.id)}
           className={cn(
-            'mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg border-2 transition shadow-sm',
+            'grid size-6 shrink-0 place-items-center rounded-lg border-2 transition shadow-sm',
             task.done
               ? 'border-emerald-600 bg-emerald-600 text-white'
               : 'border-brand-500 bg-brand-50/70 text-transparent hover:border-brand-600 hover:bg-brand-100 dark:bg-brand-500/10',
@@ -322,15 +325,15 @@ export function Organize() {
           <Check size={15} strokeWidth={3} className={cn(task.done ? 'opacity-100' : 'opacity-0')} />
         </button>
         <div className="min-w-0 flex-1">
-          <button type="button" onClick={() => jumpToDate(task.date)} className="text-left">
-            <p className={cn('text-sm font-semibold', task.done && 'line-through')}>{task.title}</p>
+          <button type="button" onClick={() => jumpToDate(task.date)} className="block w-full text-left">
+            <p className={cn('truncate text-sm font-semibold', task.done && 'line-through')}>{task.title}</p>
           </button>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.7rem] text-muted">
-            <span>{shortDate(task.date)}</span>
-            {task.time && <span className="flex items-center gap-1"><Clock3 size={11} /> {task.time}</span>}
-            {task.programId && <Badge tone="neutral">{catalog.programs.find((item) => item.id === task.programId)?.code}</Badge>}
+          <div className="mt-0.5 flex items-center gap-2 overflow-hidden text-[0.7rem] text-muted">
+            <span className="shrink-0">{shortDate(task.date)}</span>
+            {task.time && <span className="flex shrink-0 items-center gap-1"><Clock3 size={11} /> {task.time}</span>}
+            {task.programId && <Badge tone="neutral" className="shrink-0">{catalog.programs.find((item) => item.id === task.programId)?.code}</Badge>}
+            {task.notes && <span className="truncate">{task.notes}</span>}
           </div>
-          {task.notes && <p className="mt-1 text-xs text-muted">{task.notes}</p>}
         </div>
         <button type="button" onClick={() => void removeTodo(task.id)} className="btn btn-ghost size-7 !px-0" title="Delete task">
           <Trash2 size={13} />
@@ -436,33 +439,29 @@ export function Organize() {
               <Plus size={14} /> Add task
             </button>
           </div>
-          {activeTasks.length === 0 && completedTasks.length === 0 ? (
-            <p className="text-xs text-muted">No tasks yet. Click Add task to schedule one.</p>
-          ) : (
-            <>
-              {activeTasks.length > 0 ? (
-                <div className="space-y-2">{activeTasks.map(taskRow)}</div>
-              ) : (
-                <p className="text-xs text-muted">All tasks completed.</p>
-              )}
+          <FixedSlotList
+            items={activeTasks}
+            getKey={(task) => task.id}
+            renderItem={taskRow}
+            placeholder="Add a task"
+            onPlaceholderClick={() => setModal('task')}
+          />
 
-              {completedTasks.length > 0 && (
-                <div className="mt-4 border-t border-line pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowCompleted((value) => !value)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-muted hover:bg-surface-2"
-                    aria-expanded={showCompleted}
-                  >
-                    <ChevronDown size={15} className={cn('transition-transform', showCompleted && 'rotate-180')} />
-                    Completed ({completedTasks.length})
-                  </button>
-                  {showCompleted && (
-                    <div className="mt-2 space-y-2">{completedTasks.map(taskRow)}</div>
-                  )}
-                </div>
+          {completedTasks.length > 0 && (
+            <div className="mt-4 border-t border-line pt-3">
+              <button
+                type="button"
+                onClick={() => setShowCompleted((value) => !value)}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-muted hover:bg-surface-2"
+                aria-expanded={showCompleted}
+              >
+                <ChevronDown size={15} className={cn('transition-transform', showCompleted && 'rotate-180')} />
+                Completed ({completedTasks.length})
+              </button>
+              {showCompleted && (
+                <div className="mt-2 space-y-2">{completedTasks.map(taskRow)}</div>
               )}
-            </>
+            </div>
           )}
         </section>
 
@@ -475,31 +474,27 @@ export function Organize() {
               <Plus size={14} /> Add event
             </button>
           </div>
-          {upcomingEvents.length === 0 && pastEvents.length === 0 ? (
-            <p className="text-xs text-muted">No upcoming events yet. Click Add event to create one.</p>
-          ) : (
-            <>
-              {upcomingEvents.length > 0 ? (
-                <div className="space-y-2">{upcomingEvents.map(eventRow)}</div>
-              ) : (
-                <p className="text-xs text-muted">No upcoming events.</p>
-              )}
+          <FixedSlotList
+            items={upcomingEvents}
+            getKey={(event) => event.id}
+            renderItem={eventRow}
+            placeholder="Add an event / activity"
+            onPlaceholderClick={() => setModal('event')}
+          />
 
-              {pastEvents.length > 0 && (
-                <div className="mt-4 border-t border-line pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowPastEvents((value) => !value)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-muted hover:bg-surface-2"
-                    aria-expanded={showPastEvents}
-                  >
-                    <ChevronDown size={15} className={cn('transition-transform', showPastEvents && 'rotate-180')} />
-                    Past events ({pastEvents.length})
-                  </button>
-                  {showPastEvents && <div className="mt-2 space-y-2">{pastEvents.map(eventRow)}</div>}
-                </div>
-              )}
-            </>
+          {pastEvents.length > 0 && (
+            <div className="mt-4 border-t border-line pt-3">
+              <button
+                type="button"
+                onClick={() => setShowPastEvents((value) => !value)}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-muted hover:bg-surface-2"
+                aria-expanded={showPastEvents}
+              >
+                <ChevronDown size={15} className={cn('transition-transform', showPastEvents && 'rotate-180')} />
+                Past events ({pastEvents.length})
+              </button>
+              {showPastEvents && <div className="mt-2 space-y-2">{pastEvents.map(eventRow)}</div>}
+            </div>
           )}
         </section>
       </div>

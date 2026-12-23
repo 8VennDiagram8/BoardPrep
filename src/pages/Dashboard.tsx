@@ -14,10 +14,11 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { ExamCountdown } from '../components/ExamCountdown'
+import { FixedSlotList } from '../components/FixedSlotList'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing, StatCard } from '../components/ui'
 import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
 import { cn, formatDate, formatDuration, greeting, percent } from '../lib/utils'
@@ -32,6 +33,7 @@ function shortDay(key: string): string {
 }
 
 export function Dashboard() {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const {
     catalog,
@@ -73,11 +75,9 @@ export function Dashboard() {
   const upcomingTasks = todos
     .filter((task) => !task.done && task.date >= todayKey)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
-    .slice(0, 4)
   const upcomingEvents = events
     .filter((event) => event.date >= todayKey)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
-    .slice(0, 4)
 
   const firstName = (user?.name ?? 'Engineer').split(' ')[0]
 
@@ -214,56 +214,56 @@ export function Dashboard() {
             <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
               <ListTodo size={16} className="text-brand-500" /> To-dos
             </h3>
-            {upcomingTasks.length === 0 ? (
-              <p className="text-xs text-muted">No upcoming tasks.</p>
-            ) : (
-              <div className="space-y-2">
-                {upcomingTasks.map((task) => (
-                  <Link
-                    key={task.id}
-                    to="/organize"
-                    className="flex items-center gap-3 rounded-lg border border-line bg-surface-2 p-2.5 hover:border-brand-300"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-brand-50 text-[0.65rem] font-bold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
-                      {shortDay(task.date)}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold">{task.title}</span>
-                      <span className="block text-[0.65rem] text-muted">{task.time || 'Anytime'}</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
+            <FixedSlotList
+              items={upcomingTasks}
+              getKey={(task) => task.id}
+              rowHeight={56}
+              placeholder="Add a task"
+              onPlaceholderClick={() => navigate('/organize')}
+              renderItem={(task) => (
+                <Link
+                  to="/organize"
+                  className="flex h-full items-center gap-3 rounded-lg border border-line bg-surface-2 p-2 hover:border-brand-300"
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-brand-50 text-[0.65rem] font-bold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+                    {shortDay(task.date)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-semibold">{task.title}</span>
+                    <span className="block text-[0.65rem] text-muted">{task.time || 'Anytime'}</span>
+                  </span>
+                </Link>
+              )}
+            />
           </div>
           <div className="card p-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
               <CalendarPlus size={16} className="text-purple-500" /> Events & activities
             </h3>
-            {upcomingEvents.length === 0 ? (
-              <p className="text-xs text-muted">No upcoming events.</p>
-            ) : (
-              <div className="space-y-2">
-                {upcomingEvents.map((event) => (
-                  <Link
-                    key={event.id}
-                    to="/organize"
-                    className="flex items-center gap-3 rounded-lg border border-line bg-surface-2 p-2.5 hover:border-purple-300"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-purple-50 text-[0.65rem] font-bold text-purple-700 dark:bg-purple-500/10 dark:text-purple-300">
-                      {shortDay(event.date)}
+            <FixedSlotList
+              items={upcomingEvents}
+              getKey={(event) => event.id}
+              rowHeight={56}
+              placeholder="Add an event / activity"
+              onPlaceholderClick={() => navigate('/organize')}
+              renderItem={(event) => (
+                <Link
+                  to="/organize"
+                  className="flex h-full items-center gap-3 rounded-lg border border-line bg-surface-2 p-2 hover:border-purple-300"
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-purple-50 text-[0.65rem] font-bold text-purple-700 dark:bg-purple-500/10 dark:text-purple-300">
+                    {shortDay(event.date)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 truncate text-xs font-semibold">
+                      <span className="truncate">{event.title}</span>
+                      {event.date === todayKey && <Badge tone="brand" className="shrink-0">Today</Badge>}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold">
-                        {event.title}
-                        {event.date === todayKey && <Badge tone="brand" className="ml-1.5">Today</Badge>}
-                      </span>
-                      <span className="block text-[0.65rem] text-muted">{event.time || 'Anytime'}</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
+                    <span className="block text-[0.65rem] text-muted">{event.time || 'Anytime'}</span>
+                  </span>
+                </Link>
+              )}
+            />
           </div>
         </div>
       </section>
