@@ -40,14 +40,14 @@ const mainNav = [
   { to: '/progress', label: 'Progress', icon: GraduationCap, end: false },
 ]
 
-function SidebarContent({ onNavigate, isDrawer = false }: { onNavigate?: () => void; isDrawer?: boolean }) {
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { catalog, isProgramAvailable, isGuest } = useApp()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
 
   return (
-    <div className={isDrawer ? 'min-h-full' : 'flex h-full flex-col'}>
-      <div className="flex items-center gap-2.5 px-5 py-5">
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 items-center gap-2.5 px-5 py-5">
         <img
           src="/images/studdi favicon.png"
           alt="Studdi logo"
@@ -59,10 +59,7 @@ function SidebarContent({ onNavigate, isDrawer = false }: { onNavigate?: () => v
         </div>
       </div>
 
-      <nav className={cn(
-        'scrollbar-thin px-3 pb-4',
-        isDrawer ? 'overflow-visible' : 'flex-1 overflow-y-auto overscroll-contain',
-      )}>
+      <nav className="scrollbar-thin flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-4">
         <p className="px-3 pb-2 pt-3 text-[0.65rem] font-bold uppercase tracking-[0.16em] text-muted/70">
           Study
         </p>
@@ -145,7 +142,7 @@ function SidebarContent({ onNavigate, isDrawer = false }: { onNavigate?: () => v
         </ul>
       </nav>
 
-      <div className="border-t border-line p-3">
+      <div className="shrink-0 border-t border-line p-3">
         <NavLink
           to="/settings"
           onClick={onNavigate}
@@ -257,7 +254,7 @@ export function Layout() {
             onClick={() => setDrawerOpen(false)}
             className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm"
           />
-          <aside className="scrollbar-thin animate-pop-in absolute inset-y-0 left-0 w-72 max-w-[85vw] overflow-y-auto overscroll-contain border-r border-line bg-surface shadow-2xl">
+          <aside className="animate-pop-in absolute inset-y-0 left-0 w-72 max-w-[85vw] border-r border-line bg-surface shadow-2xl">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
@@ -266,7 +263,7 @@ export function Layout() {
             >
               <X size={18} />
             </button>
-            <SidebarContent isDrawer onNavigate={() => setDrawerOpen(false)} />
+            <SidebarContent onNavigate={() => setDrawerOpen(false)} />
           </aside>
         </div>
       )}
