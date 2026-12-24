@@ -108,7 +108,7 @@ function geminiApiPlugin() {
           }
           const note = await generateStudyNote(
             {
-              programName: body.programName ?? 'Board exam',
+              programName: body.programName ?? 'Exam',
               subjectName: body.subjectName,
               topicName: body.topicName ?? 'Topic',
               questions: body.questions.map((item) => ({
@@ -133,7 +133,7 @@ function geminiApiPlugin() {
               programId: body.programId!,
               subjectId: body.subjectId!,
               topicId: body.topicId!,
-              programName: body.programName ?? body.programId?.toUpperCase() ?? 'Board exam',
+              programName: body.programName ?? body.programId?.toUpperCase() ?? 'Exam',
               subjectName: body.subjectName ?? body.subjectId ?? 'Subject',
               topicName: body.topicName ?? 'Topic',
               count: body.count ?? 5,
@@ -160,7 +160,7 @@ function geminiApiPlugin() {
               programId: body.programId!,
               subjectId: body.subjectId!,
               topicId: body.topicId!,
-              programName: body.programName ?? body.programId?.toUpperCase() ?? 'Board exam',
+              programName: body.programName ?? body.programId?.toUpperCase() ?? 'Exam',
               subjectName: body.subjectName ?? body.subjectId ?? 'Subject',
               topicName: body.topicName ?? 'Topic',
               count: 0,
@@ -200,7 +200,7 @@ function geminiApiPlugin() {
                 programId: target.programId!,
                 subjectId: target.subjectId!,
                 name: target.name ?? 'Topic',
-                programName: target.programName ?? 'Board exam',
+                programName: target.programName ?? 'Exam',
                 subjectName: target.subjectName ?? 'Subject',
               })),
               perTopic: body.perTopic ?? 5,
@@ -232,7 +232,7 @@ function geminiApiPlugin() {
               prompt: body.prompt,
               options: body.options,
               programId: body.programId ?? 'ecele',
-              programName: body.programName ?? 'Board exam',
+              programName: body.programName ?? 'Exam',
               subjectName: body.subjectName ?? 'Subject',
               topicName: body.topicName ?? 'Topic',
             },
@@ -270,9 +270,9 @@ export default defineConfig(({ mode }) => {
         registerType: 'autoUpdate',
         includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'images/studdi favicon.jpg'],
         manifest: {
-          name: 'Studdi — Board Exam Reviewer',
+          name: 'Studdi — Exam Reviewer',
           short_name: 'Studdi',
-          description: 'Interactive board exam reviewer with practice questions, mock exams, notes and flashcards.',
+          description: 'Interactive exam reviewer with practice questions, mock exams, notes and flashcards.',
           lang: 'en',
           start_url: '/',
           scope: '/',

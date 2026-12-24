@@ -2,7 +2,7 @@
   "name": "studdi",
   "private": true,
   "version": "0.1.0",
-  "description": "Interactive board exam reviewer for ECELE and ECTLE",
+  "description": "Interactive exam reviewer with practice questions, flashcards, notes and study tools",
   "type": "module",
   "scripts": {
     "dev": "vite",

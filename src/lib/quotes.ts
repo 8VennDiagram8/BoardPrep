@@ -18,7 +18,7 @@ const QUOTES = [
   'Do not wait for inspiration. Discipline will do.',
   'A little every day beats a lot once in a while.',
   'Confidence is built one solved problem at a time.',
-  'Make today count toward the engineer you are becoming.',
+  'Make today count toward the goal you are working toward.',
 ]
 
 export interface DailyQuote {

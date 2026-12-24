@@ -61,7 +61,7 @@ export function verificationEmail(name: string, link: string): string {
       <h1 style="font-size:24px;margin:0 0 16px">Verify your Studdi account</h1>
       <p style="font-size:15px;line-height:1.6">Hi ${escapeHtml(name || 'there')},</p>
       <p style="font-size:15px;line-height:1.6">
-        Confirm your email address to start reviewing for your board exam.
+        Confirm your email address to start reviewing for your exam.
       </p>
       <p style="margin:28px 0">
         <a href="${escapeHtml(link)}"

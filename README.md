@@ -109,13 +109,13 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 Open **Question Bank** in the sidebar. It has three tabs:
 
-- **Generate** — pick a board, subject and scope (single topic, all topics in a subject, or all topics in the program), choose 10–100 questions per topic from a dropdown, then generate. Every item has four options, one correct answer and a written solution.
+- **Generate** — pick an exam program, subject and scope (single topic, all topics in a subject, or all topics in the program), choose 10–100 questions per topic from a dropdown, then generate. Every item has four options, one correct answer and a written solution.
 - **Import PDF** — upload a PDF (up to 20 MB). Large files are split into page batches in the browser and processed one batch at a time, so dense questionnaires (hundreds or thousands of items) aren't cut off by a single response limit. Choose **Pages per batch** (2–10; smaller = more thorough). With **auto-detect topic per question** on (default), each question is classified into the most relevant topic — even when the questionnaire is randomly ordered — and the preview groups questions by detected topic. You can turn it off to tag everything under one chosen topic.
 - **Type manually** — enter a question and four options. If the answer isn't given, click **Generate answer & solution** to have the correct option, explanation and difficulty filled in automatically. Build a draft and save it when done; you can edit draft items before saving.
 
 ### Flashcards
 
-The **Flashcards** page has three tabs: **Study deck** (flip/shuffle/known tracking), **Generate** and **Type manually**. Generated and typed cards are **purely conceptual** — definitions, principles, textbook concepts and board-exam rules, never calculations. Generation runs in the background like the question tools and auto-saves each topic's cards.
+The **Flashcards** page has three tabs: **Study deck** (flip/shuffle/known tracking), **Generate** and **Type manually**. Generated and typed cards are **purely conceptual** — definitions, principles, textbook concepts and exam rules, never calculations. Generation runs in the background like the question tools and auto-saves each topic's cards.
 
 Saved questions immediately appear in practice, mock exams, analytics and flashcard topics.
 
@@ -173,4 +173,4 @@ Add an entry to `programs` and its subjects/topics/questions in `src/data/seed.t
 
 ---
 
-Built for engineers. Review responsibly.
+Study with purpose. Review responsibly.
