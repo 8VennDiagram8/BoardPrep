@@ -311,10 +311,12 @@ export function EquationEditor({ value, onChange }: EquationEditorProps) {
   return (
     <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface">
       <div className="border-b border-line bg-surface-2 px-3 py-2">
-        <div className="flex items-center gap-2">
-          <Sigma size={16} className="text-brand-600" />
-          <span className="text-xs font-bold">Equation editor</span>
-          <div className="ml-auto flex flex-wrap items-center gap-1">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2">
+            <Sigma size={16} className="text-brand-600" />
+            <span className="text-xs font-bold">Equation editor</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
             <button type="button" className="btn btn-ghost !px-2 !py-1 !text-xs" onClick={() => runCommand('undo')} title="Undo">
               <Undo2 size={14} />
             </button>
