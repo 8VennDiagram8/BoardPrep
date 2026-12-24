@@ -129,7 +129,7 @@ export function StudyTimer() {
       <button
         type="button"
         className={cn(
-          'btn btn-primary w-24 justify-center !px-1.5 sm:w-36 sm:!px-2',
+          'btn btn-primary w-20 justify-center !px-1 !text-xs sm:w-36 sm:!px-2 sm:!text-sm',
           running && !paused && '!bg-emerald-600 hover:!bg-emerald-700',
           running && paused && '!bg-amber-600 hover:!bg-amber-700',
         )}
@@ -137,7 +137,7 @@ export function StudyTimer() {
         aria-expanded={open}
         title={running ? (paused ? 'Study timer paused' : 'Study timer running') : 'Start study'}
       >
-        {running && paused ? <Pause size={16} /> : <Timer size={16} />}
+        {running && paused ? <Pause size={15} className="shrink-0" /> : <Timer size={15} className="shrink-0" />}
         {running ? (
           <span className="tabular-nums">{formatElapsed(elapsedSeconds)}</span>
         ) : (

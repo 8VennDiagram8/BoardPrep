@@ -411,19 +411,19 @@ export function Dashboard() {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-[1.1fr_0.9fr]">
         {/* Weak topics */}
-        <section>
-          <h2 className="heading mb-4 text-lg">Focus areas</h2>
+        <section className="card min-w-0 p-5">
+          <h2 className="heading mb-4 text-base">Focus areas</h2>
           {weakTopics.length === 0 ? (
             <EmptyState
               icon="🎯"
               title="No focus areas yet"
               description="Answer a few questions and we’ll surface the topics that need the most attention."
-              action={isGuest ? undefined : <Link to="/practice" className="btn btn-primary">Take a drill <ArrowRight size={15} /></Link>}
+              action={isGuest ? undefined : <Link to="/practice" className="btn btn-primary !text-xs">Take a drill <ArrowRight size={15} /></Link>}
             />
           ) : (
-            <div className="card divide-y divide-line">
+            <div className="-mx-2 divide-y divide-line sm:-mx-3">
               {weakTopics.map(({ topic: item, mastery }) => {
                 const parentSubject = subject(item.subjectId)
                 const styles = accentStyles[program(item.programId)?.accent ?? 'indigo']
@@ -431,7 +431,7 @@ export function Dashboard() {
                   <Link
                     key={item.id}
                     to={isGuest ? `/programs/${item.programId}` : `/practice?program=${item.programId}&topic=${item.id}`}
-                    className="flex items-center gap-3 p-4 transition hover:bg-surface-2"
+                    className="flex items-center gap-3 rounded-lg px-2 py-3 transition hover:bg-surface-2 sm:px-3"
                   >
                     <span className={`size-2 shrink-0 rounded-full ${styles.bar}`} />
                     <div className="min-w-0 flex-1">
@@ -458,9 +458,9 @@ export function Dashboard() {
         </section>
 
         {/* Recent activity */}
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="heading text-lg">Recent activity</h2>
+        <section className="card min-w-0 p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="heading text-base">Recent activity</h2>
             <Link to="/progress" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">
               View all
             </Link>
@@ -468,13 +468,13 @@ export function Dashboard() {
           {attempts.length === 0 ? (
             <EmptyState icon="📈" title="Nothing here yet" description="Your completed drills and mock exams will appear here." />
           ) : (
-            <div className="card divide-y divide-line">
+            <div className="-mx-2 divide-y divide-line sm:-mx-3">
               {attempts.slice(0, 4).map((attempt) => {
                 const item = program(attempt.programId)
                 const styles = accentStyles[item?.accent ?? 'indigo']
                 const score = percent(attempt.score, attempt.total)
                 return (
-                  <div key={attempt.id} className="flex items-center gap-3 p-4">
+                  <div key={attempt.id} className="flex items-center gap-3 rounded-lg px-2 py-3 sm:px-3">
                     <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-sm ${styles.tile}`}>
                       {attempt.mode === 'mock' ? '⏱️' : '✏️'}
                     </span>

@@ -391,8 +391,8 @@ export function Organize() {
       </section>
 
       {/* Tasks & Events side by side */}
-      <div className="grid gap-5 md:grid-cols-2">
-        <section className="card flex flex-col p-5">
+      <div className="grid min-w-0 gap-5 md:grid-cols-2">
+        <section className="card flex min-w-0 flex-col p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="heading flex items-center gap-2 text-base">
               <ListTodo size={18} className="text-brand-500" /> Tasks
@@ -427,7 +427,7 @@ export function Organize() {
           )}
         </section>
 
-        <section className="card flex flex-col p-5">
+        <section className="card flex min-w-0 flex-col p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="heading flex items-center gap-2 text-base">
               <CalendarPlus size={18} className="text-purple-500" /> Upcoming Events & Activities

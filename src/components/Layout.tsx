@@ -226,9 +226,9 @@ export function Layout() {
   const countdownLabel = `${days}d ${hours.toString().padStart(2, '0')}h ${minutes.toString().padStart(2, '0')}m`
 
   return (
-    <div className="flex min-h-screen bg-bg">
+    <div className="min-h-screen bg-bg">
       <ReminderWatcher />
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-r border-line bg-surface lg:block">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 border-r border-line bg-surface lg:block">
         <SidebarContent />
       </aside>
 
@@ -254,8 +254,8 @@ export function Layout() {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-line bg-bg/85 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+      <div className="flex min-w-0 flex-col lg:pl-60">
+        <header className="fixed inset-x-0 top-0 z-30 flex h-16 items-center justify-between border-b border-line bg-bg/95 px-3 backdrop-blur-xl sm:px-6 lg:left-60 lg:px-8">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -282,12 +282,12 @@ export function Layout() {
             {nextExam && (
               <NavLink
                 to="/"
-                className="hidden items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs font-semibold md:inline-flex"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-[0.65rem] font-semibold sm:gap-2 sm:px-2.5 sm:text-xs"
                 title={`Next ${program(nextExam.programId)?.code} exam`}
               >
-                <CalendarClock size={15} className="text-brand-500" />
-                <span className="text-muted">{program(nextExam.programId)?.code}</span>
-                <span className="font-mono tabular-nums text-brand-600 dark:text-brand-400">
+                <CalendarClock size={14} className="shrink-0 text-brand-500" />
+                <span className="hidden text-muted sm:inline">{program(nextExam.programId)?.code}</span>
+                <span className="whitespace-nowrap font-mono tabular-nums text-brand-600 dark:text-brand-400">
                   {countdownLabel}
                 </span>
               </NavLink>
@@ -368,7 +368,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-7 pt-20 sm:px-6 lg:px-8 lg:py-9">
           <Outlet />
         </main>
 

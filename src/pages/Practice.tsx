@@ -281,7 +281,7 @@ export function Practice() {
         <div className="space-y-5">
           <div className="grid gap-5 md:grid-cols-2">
             {/* Program */}
-            <section className="card p-5 sm:p-6">
+            <section className="card min-w-0 p-4 sm:p-6">
               <h2 className="heading mb-4 text-base">1. Choose a program</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {catalog.programs.map((item) => {
@@ -322,7 +322,7 @@ export function Practice() {
             </section>
 
             {/* Mode */}
-            <section className="card p-5 sm:p-6">
+            <section className="card min-w-0 p-4 sm:p-6">
               <h2 className="heading mb-4 text-base">2. Pick a mode</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {([
@@ -364,9 +364,9 @@ export function Practice() {
             </section>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+          <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
             {/* Scope */}
-            <section className="card p-5 sm:p-6">
+            <section className="card min-w-0 p-4 sm:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="heading text-base">3. Choose your scope</h2>
                 <div className="flex gap-1">
@@ -403,7 +403,7 @@ export function Practice() {
                 </select>
               </label>
 
-              <div className="scrollbar-thin max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-line bg-surface-2 p-3">
+              <div className="scrollbar-thin max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-line bg-surface-2 p-2.5 sm:max-h-56 sm:p-3">
                 {visibleTopics.map((item) => {
                   const checked = selectedTopics.includes(item.id)
                   const questionCount = catalog.questions.filter((q) => q.topicId === item.id).length
@@ -468,7 +468,7 @@ export function Practice() {
             </section>
 
           {/* Summary */}
-          <aside className="card p-5 sm:p-6">
+          <aside className="card min-w-0 p-4 sm:p-6">
             <h2 className="heading mb-4 text-base">Session summary</h2>
             <dl className="space-y-3 text-sm">
               <div className="flex justify-between gap-3">
@@ -481,7 +481,7 @@ export function Practice() {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Scope</dt>
-                <dd className="max-w-40 truncate text-right font-semibold">
+                <dd className="max-w-[55%] truncate text-right font-semibold sm:max-w-40">
                   {selectedTopics.length === 0
                     ? 'All topics'
                     : selectedTopics.length === 1

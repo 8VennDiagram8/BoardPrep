@@ -413,10 +413,11 @@ export function NotesPanel() {
                       const width = block.imageWidth ?? 220
                       const height = block.imageHeight ?? 160
                       const align = block.imageAlign ?? 'right'
+                      // On phones, keep images stacked above text so wrapping never breaks.
                       const floatClass = align === 'left'
-                        ? 'float-left mr-4 mb-3'
+                        ? 'mx-auto mb-3 md:float-left md:mr-4 md:ml-0'
                         : align === 'right'
-                          ? 'float-right ml-4 mb-3'
+                          ? 'mx-auto mb-3 md:float-right md:ml-4 md:mr-0'
                           : 'mx-auto mb-3'
                       return (
                         <div
@@ -496,7 +497,7 @@ export function NotesPanel() {
                     )}
                     style={frameColor ? { borderColor: frameColor } : undefined}
                   >
-                    <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
+                    <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
                       <h3 className="heading min-w-0 flex-1 text-base">{note.title}</h3>
                       <div className="ml-auto flex shrink-0 items-center gap-2">
                         {note.label && (
@@ -531,7 +532,7 @@ export function NotesPanel() {
                       </div>
                     </div>
 
-                    <div className="p-5">
+                    <div className="p-4 sm:p-5">
                       {body}
                       <div className="clear-both" />
                     </div>
@@ -690,8 +691,8 @@ function NoteEditor({
       className={cn('card overflow-hidden', draft.label && 'border-4')}
       style={draft.label ? { borderColor: draft.labelColor } : undefined}
     >
-      <div className="grid md:grid-cols-[1fr_300px]">
-        <div className="p-5">
+      <div className="grid min-w-0 md:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0 p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Badge tone={draft.source === 'generated' ? 'brand' : 'neutral'}>
               <Sparkles size={11} /> {draft.source === 'generated' ? 'AI fetched' : 'Manual'}
@@ -773,7 +774,7 @@ function NoteEditor({
           </div>
         </div>
 
-        <div className="border-t border-line bg-surface-2 p-5 md:border-l md:border-t-0">
+        <div className="min-w-0 border-t border-line bg-surface-2 p-4 sm:p-5 md:border-l md:border-t-0">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted">Images</p>
             <button type="button" className="btn btn-ghost !text-xs" onClick={() => onAdd('image')}>

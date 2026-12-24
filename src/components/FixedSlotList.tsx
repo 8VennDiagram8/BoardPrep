@@ -25,14 +25,25 @@ export function FixedSlotList<T>({
   slots = 5,
   className,
 }: FixedSlotListProps<T>) {
-  const height = slots * rowHeight + (slots - 1) * gap
   const blankCount = Math.max(0, slots - items.length)
 
   return (
-    <div className={cn('scrollbar-thin overflow-y-auto pr-1', className)} style={{ height }}>
+    <div
+      className={cn(
+        'fixed-slot-list scrollbar-thin h-[calc(var(--slot-count)*var(--slot-row-h)*var(--slot-scale,1)+(var(--slot-count)-1)*var(--slot-gap))] overflow-y-auto pr-1',
+        className,
+      )}
+      style={
+        {
+          '--slot-count': slots,
+          '--slot-row-h': `${rowHeight}px`,
+          '--slot-gap': `${gap}px`,
+        } as React.CSSProperties
+      }
+    >
       <div className="flex flex-col" style={{ gap }}>
         {items.map((item) => (
-          <div key={getKey(item)} className="shrink-0 overflow-hidden" style={{ height: rowHeight }}>
+          <div key={getKey(item)} className="h-[calc(var(--slot-row-h)*var(--slot-scale,1))] shrink-0 overflow-hidden">
             {renderItem(item)}
           </div>
         ))}
@@ -42,16 +53,14 @@ export function FixedSlotList<T>({
               key={`blank-${index}`}
               type="button"
               onClick={onPlaceholderClick}
-              className="flex shrink-0 items-center justify-center rounded-xl border border-dashed border-line text-[0.7rem] text-muted/80 transition hover:border-brand-400 hover:text-ink"
-              style={{ height: rowHeight }}
+              className="flex h-[calc(var(--slot-row-h)*var(--slot-scale,1))] shrink-0 items-center justify-center rounded-xl border border-dashed border-line text-[0.7rem] text-muted/80 transition hover:border-brand-400 hover:text-ink"
             >
               {placeholder}
             </button>
           ) : (
             <div
               key={`blank-${index}`}
-              className="flex shrink-0 items-center justify-center rounded-xl border border-dashed border-line text-[0.7rem] text-muted/80"
-              style={{ height: rowHeight }}
+              className="flex h-[calc(var(--slot-row-h)*var(--slot-scale,1))] shrink-0 items-center justify-center rounded-xl border border-dashed border-line text-[0.7rem] text-muted/80"
             >
               {placeholder}
             </div>

@@ -1,6 +1,7 @@
-import { ArrowRight, BarChart3, ChevronLeft, ChevronRight, Clock3, Flame, Target, Timer, Trash2, TrendingUp, Trophy } from 'lucide-react'
+import { ArrowRight, BarChart3, ChevronLeft, ChevronRight, Clock3, Flame, Maximize2, Minus, Plus, Target, Timer, Trash2, TrendingUp, Trophy, X, ZoomIn } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { TrendChart } from '../components/TrendChart'
 import { accentStyles, Badge, EmptyState, PageHeader, StatCard } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -32,6 +33,8 @@ export function Progress() {
   const [showAllHistory, setShowAllHistory] = useState(false)
   const [trendMonth, setTrendMonth] = useState(() => localDateKey(new Date().toISOString()).slice(0, 7))
   const [trendTab, setTrendTab] = useState<'accuracy' | 'time'>('accuracy')
+  const [zoomTab, setZoomTab] = useState<'accuracy' | 'time' | null>(null)
+  const [zoomLevel, setZoomLevel] = useState(2)
 
   const allAnswers = attempts.flatMap((attempt) => attempt.answers)
   const answered = allAnswers.length
@@ -105,33 +108,9 @@ export function Progress() {
     })
   }, [attempts, studySessions, trendMonth, daysInMonth])
 
-  const TIME_AXIS_MAX = 10
   const monthTimerHours = dailyTime.reduce((sum, item) => sum + item.timerHours, 0)
 
-  /** Stepped area outline (step-after), closing down to the baseline. */
-  function steppedArea(values: number[]): string {
-    if (values.length === 0) return ''
-    const width = 100 / values.length
-    const y = (value: number) => 100 - Math.min(1, value / TIME_AXIS_MAX) * 100
-    let path = `M0,${y(values[0]).toFixed(2)}`
-    values.forEach((value, index) => {
-      const nextX = ((index + 1) * width).toFixed(2)
-      path += ` H${nextX} V${y(values[index + 1] ?? value).toFixed(2)}`
-    })
-    return `${path} V100 H0 Z`
-  }
 
-  function steppedLine(values: number[]): string {
-    if (values.length === 0) return ''
-    const width = 100 / values.length
-    const y = (value: number) => 100 - Math.min(1, value / TIME_AXIS_MAX) * 100
-    let path = `M0,${y(values[0]).toFixed(2)}`
-    values.forEach((value, index) => {
-      const nextX = ((index + 1) * width).toFixed(2)
-      path += ` H${nextX} V${y(values[index + 1] ?? value).toFixed(2)}`
-    })
-    return path
-  }
 
   function shiftTrendMonth(delta: number) {
     const date = new Date(trendYear, trendMonthNumber - 1 + delta, 1)
@@ -248,114 +227,23 @@ export function Progress() {
               </div>
             </div>
 
-            {trendTab === 'accuracy' ? (
-              <>
-                <p className="mb-4 text-xs text-muted">Daily average accuracy · {monthLabel(trendYear, trendMonthNumber)}</p>
-                <div className="flex gap-2">
-                  <div className="flex w-10 shrink-0 flex-col justify-between pb-5 text-right text-[0.6rem] tabular-nums text-muted" aria-hidden="true">
-                    <span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="relative h-44">
-                      {[0, 25, 50, 75, 100].map((tick) => (
-                        <div key={tick} className="absolute inset-x-0 border-t border-line" style={{ bottom: `${tick}%` }} />
-                      ))}
-                      <div className="relative flex h-full items-end gap-px">
-                        {dailyAccuracy.map(({ day, value, sessions }) => (
-                          <div
-                            key={day}
-                            className="group relative flex h-full flex-1 items-end justify-center"
-                            title={value === null
-                              ? `Day ${day}: no sessions`
-                              : `Day ${day}: ${value}% (${sessions.length} session${sessions.length === 1 ? '' : 's'})`}
-                          >
-                            {value !== null && (
-                              <span className="pointer-events-none absolute -top-4 hidden rounded bg-surface px-1 text-[0.6rem] font-bold shadow group-hover:block">
-                                {value}%
-                              </span>
-                            )}
-                            <div
-                              className={cn(
-                                'w-full rounded-t-sm transition group-hover:opacity-100',
-                                value === null
-                                  ? 'bg-line/60'
-                                  : value >= 75 ? 'bg-emerald-500 opacity-85' : value >= 50 ? 'bg-amber-500 opacity-85' : 'bg-rose-500 opacity-85',
-                              )}
-                              style={{ height: `${value === null ? 2 : Math.max(4, value)}%` }}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="mt-1 flex gap-px">
-                      {dailyAccuracy.map(({ day }) => (
-                        <span key={day} className="flex-1 text-center text-[0.5rem] tabular-nums text-muted">{day}</span>
-                      ))}
-                    </div>
-                    <p className="mt-2 text-right text-[0.6rem] text-muted">Day of month</p>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="mb-4 flex flex-wrap items-center gap-3 text-[0.65rem] text-muted">
-                  <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-sky-500/75" /> Overall study</span>
-                  <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-emerald-500/75" /> Practice time</span>
-                  <span className="ml-auto">{monthTimerHours.toFixed(1)}h timer sessions</span>
-                </div>
-                <div className="flex gap-2">
-                  <div className="flex w-10 shrink-0 flex-col justify-between pb-5 text-right text-[0.6rem] tabular-nums text-muted" aria-hidden="true">
-                    <span>10h</span><span>8h</span><span>6h</span><span>4h</span><span>2h</span><span>0h</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="relative h-44 overflow-hidden">
-                      {[0, 2, 4, 6, 8, 10].map((tick) => (
-                        <div key={tick} className="absolute inset-x-0 border-t border-line" style={{ bottom: `${(tick / 10) * 100}%` }} />
-                      ))}
-                      <svg
-                        className="absolute inset-0 size-full"
-                        viewBox="0 0 100 100"
-                        preserveAspectRatio="none"
-                        aria-label="Stepped area chart of study hours per day"
-                      >
-                        <path d={steppedArea(dailyTime.map((item) => item.overallHours))} fill="#0ea5e9" fillOpacity="0.28" stroke="none" />
-                        <path
-                          d={steppedLine(dailyTime.map((item) => item.overallHours))}
-                          fill="none"
-                          stroke="#0ea5e9"
-                          strokeWidth="1.6"
-                          vectorEffect="non-scaling-stroke"
-                        />
-                        <path d={steppedArea(dailyTime.map((item) => item.practiceHours))} fill="#10b981" fillOpacity="0.22" stroke="none" />
-                        <path
-                          d={steppedLine(dailyTime.map((item) => item.practiceHours))}
-                          fill="none"
-                          stroke="#10b981"
-                          strokeWidth="1.4"
-                          strokeDasharray="4 3"
-                          vectorEffect="non-scaling-stroke"
-                        />
-                      </svg>
-                      <div className="absolute inset-0 flex">
-                        {dailyTime.map(({ day, overallHours, practiceHours }) => (
-                          <div
-                            key={day}
-                            className="h-full flex-1"
-                            title={`Day ${day} · Overall ${overallHours.toFixed(2)}h · Practice ${practiceHours.toFixed(2)}h`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    <div className="mt-1 flex gap-px">
-                      {dailyTime.map(({ day }) => (
-                        <span key={day} className="flex-1 text-center text-[0.5rem] tabular-nums text-muted">{day}</span>
-                      ))}
-                    </div>
-                    <p className="mt-2 text-right text-[0.6rem] text-muted">Day of month</p>
-                  </div>
-                </div>
-              </>
-            )}
+            <p className="mb-3 flex items-center gap-1.5 text-xs text-muted">
+              <ZoomIn size={13} /> Tap the graph to open a zoomable view
+            </p>
+            <button
+              type="button"
+              onClick={() => { setZoomTab(trendTab); setZoomLevel(2) }}
+              className="block w-full rounded-xl border border-transparent p-1 text-left transition hover:border-brand-300 hover:bg-surface-2"
+              aria-label={`Open zoomable ${trendTab === 'accuracy' ? 'accuracy' : 'time'} trend`}
+            >
+              <TrendChart
+                tab={trendTab}
+                dailyAccuracy={dailyAccuracy}
+                dailyTime={dailyTime}
+                monthAverage={monthAverage}
+                monthTimerHours={monthTimerHours}
+              />
+            </button>
           </section>
 
           {/* Program mastery */}
@@ -562,6 +450,67 @@ export function Progress() {
           </section>
           </div>
         </>
+      )}
+
+      {zoomTab && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setZoomTab(null)
+          }}
+          role="presentation"
+        >
+          <div
+            className="animate-pop-in flex max-h-[90vh] w-full max-w-5xl flex-col rounded-2xl border border-line bg-surface p-4 shadow-2xl sm:p-6"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+              <div>
+                <h2 className="heading flex items-center gap-2 text-base">
+                  <Maximize2 size={17} className="text-brand-500" />
+                  {zoomTab === 'accuracy' ? 'Accuracy trend' : 'Time trend'} · {monthLabel(trendYear, trendMonthNumber)}
+                </h2>
+                <p className="text-xs text-muted">Use the zoom controls or swipe sideways to see every day clearly.</p>
+              </div>
+              <button type="button" className="btn btn-ghost size-8 !px-0" onClick={() => setZoomTab(null)} aria-label="Close">
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-secondary !px-3 !py-1.5 !text-xs"
+                onClick={() => setZoomLevel((level) => Math.max(1, level - 0.5))}
+                aria-label="Zoom out"
+              >
+                <Minus size={14} /> Zoom out
+              </button>
+              <span className="min-w-14 text-center text-xs font-bold tabular-nums">{Math.round(zoomLevel * 100)}%</span>
+              <button
+                type="button"
+                className="btn btn-secondary !px-3 !py-1.5 !text-xs"
+                onClick={() => setZoomLevel((level) => Math.min(5, level + 0.5))}
+                aria-label="Zoom in"
+              >
+                <Plus size={14} /> Zoom in
+              </button>
+              <button type="button" className="btn btn-ghost !text-xs" onClick={() => setZoomLevel(2)}>Reset</button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-auto">
+              <TrendChart
+                tab={zoomTab}
+                dailyAccuracy={dailyAccuracy}
+                dailyTime={dailyTime}
+                monthAverage={monthAverage}
+                monthTimerHours={monthTimerHours}
+                zoom={zoomLevel}
+                labelSize="text-[0.65rem] sm:text-[0.7rem]"
+              />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

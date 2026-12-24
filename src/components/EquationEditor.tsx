@@ -309,7 +309,7 @@ export function EquationEditor({ value, onChange }: EquationEditorProps) {
   const activeItems = TOOLBAR.find((item) => item.category === category)?.items ?? []
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-surface">
+    <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface">
       <div className="border-b border-line bg-surface-2 px-3 py-2">
         <div className="flex items-center gap-2">
           <Sigma size={16} className="text-brand-600" />

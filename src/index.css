@@ -205,6 +205,16 @@
   scrollbar-color: var(--line) transparent;
 }
 
+.fixed-slot-list {
+  --slot-scale: 1;
+}
+
+@media (max-width: 640px) {
+  .fixed-slot-list {
+    --slot-scale: 0.84;
+  }
+}
+
 @keyframes fade-up {
   from {
     opacity: 0;
