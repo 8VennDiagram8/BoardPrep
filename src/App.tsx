@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { AppProvider } from './context/AppContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -30,17 +30,14 @@ function LoadingScreen() {
   )
 }
 
-function HomeRoute() {
+/** Landing on "/" for signed-out users; app shell with header/sidebar for signed-in users. */
+function AppLayout() {
   const { user, loading } = useAuth()
+  const location = useLocation()
   if (loading) return <LoadingScreen />
-  return user ? <Dashboard /> : <Landing />
-}
-
-function Protected({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth()
-  if (loading) return <LoadingScreen />
+  if (!user && location.pathname === '/') return <Landing />
   if (!user) return <Navigate to="/" replace />
-  return <>{children}</>
+  return <Layout />
 }
 
 export default function App() {
@@ -49,32 +46,26 @@ export default function App() {
       <AuthProvider>
         <AppProvider>
           <PresenceProvider>
-          <Routes>
-            <Route path="/" element={<HomeRoute />} />
-            <Route path="/auth" element={<Auth />} />
-            <Route path="/auth/callback" element={<AuthCallback />} />
-            <Route
-              element={
-                <Protected>
-                  <Layout />
-                </Protected>
-              }
-            >
-              <Route path="/programs" element={<Programs />} />
-              <Route path="/programs/:programId" element={<ProgramDetail />} />
-              <Route path="/practice" element={<Practice />} />
-              <Route path="/flashcards" element={<Flashcards />} />
-              <Route path="/generate" element={<QuestionGenerator />} />
-              <Route path="/questions" element={<QuestionGenerator />} />
-              <Route path="/organize" element={<Organize />} />
-              <Route path="/notes" element={<Notes />} />
-              <Route path="/feedback" element={<Feedback />} />
-              <Route path="/progress" element={<Progress />} />
-              <Route path="/results/:attemptId" element={<Results />} />
-              <Route path="/settings" element={<Settings />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+            <Routes>
+              <Route path="/auth" element={<Auth />} />
+              <Route path="/auth/callback" element={<AuthCallback />} />
+              <Route element={<AppLayout />}>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/programs" element={<Programs />} />
+                <Route path="/programs/:programId" element={<ProgramDetail />} />
+                <Route path="/practice" element={<Practice />} />
+                <Route path="/flashcards" element={<Flashcards />} />
+                <Route path="/generate" element={<QuestionGenerator />} />
+                <Route path="/questions" element={<QuestionGenerator />} />
+                <Route path="/organize" element={<Organize />} />
+                <Route path="/notes" element={<Notes />} />
+                <Route path="/feedback" element={<Feedback />} />
+                <Route path="/progress" element={<Progress />} />
+                <Route path="/results/:attemptId" element={<Results />} />
+                <Route path="/settings" element={<Settings />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
           </PresenceProvider>
         </AppProvider>
       </AuthProvider>
