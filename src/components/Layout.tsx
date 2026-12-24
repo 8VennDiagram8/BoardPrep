@@ -40,13 +40,13 @@ const mainNav = [
   { to: '/progress', label: 'Progress', icon: GraduationCap, end: false },
 ]
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({ onNavigate, isDrawer = false }: { onNavigate?: () => void; isDrawer?: boolean }) {
   const { catalog, isProgramAvailable, isGuest } = useApp()
   const { user, signOut } = useAuth()
   const navigate = useNavigate()
 
   return (
-    <div className="flex h-full flex-col">
+    <div className={isDrawer ? 'min-h-full' : 'flex h-full flex-col'}>
       <div className="flex items-center gap-2.5 px-5 py-5">
         <img
           src="/images/studdi favicon.png"
@@ -59,7 +59,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
 
-      <nav className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-4">
+      <nav className={cn(
+        'scrollbar-thin px-3 pb-4',
+        isDrawer ? 'overflow-visible' : 'flex-1 overflow-y-auto overscroll-contain',
+      )}>
         <p className="px-3 pb-2 pt-3 text-[0.65rem] font-bold uppercase tracking-[0.16em] text-muted/70">
           Study
         </p>
@@ -211,6 +214,20 @@ export function Layout() {
     setDrawerOpen(false)
   }, [location.pathname])
 
+  // While the mobile drawer is open, lock the page behind it so overscrolling
+  // inside the sidebar never chains to the in-app page.
+  useEffect(() => {
+    if (!drawerOpen) return
+    const previousOverflow = document.body.style.overflow
+    const previousOverscroll = document.documentElement.style.overscrollBehavior
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overscrollBehavior = 'none'
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.documentElement.style.overscrollBehavior = previousOverscroll
+    }
+  }, [drawerOpen])
+
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(interval)
@@ -233,23 +250,23 @@ export function Layout() {
       </aside>
 
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 overscroll-none lg:hidden">
           <button
             type="button"
             aria-label="Close navigation"
             onClick={() => setDrawerOpen(false)}
             className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm"
           />
-          <aside className="animate-pop-in absolute inset-y-0 left-0 w-72 border-r border-line bg-surface shadow-2xl">
+          <aside className="scrollbar-thin animate-pop-in absolute inset-y-0 left-0 w-72 max-w-[85vw] overflow-y-auto overscroll-contain border-r border-line bg-surface shadow-2xl">
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="btn btn-ghost absolute right-3 top-4 size-8 !px-0"
+              className="btn btn-ghost absolute right-3 top-4 z-10 size-8 !px-0"
               aria-label="Close menu"
             >
               <X size={18} />
             </button>
-            <SidebarContent onNavigate={() => setDrawerOpen(false)} />
+            <SidebarContent isDrawer onNavigate={() => setDrawerOpen(false)} />
           </aside>
         </div>
       )}
