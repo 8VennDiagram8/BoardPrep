@@ -366,8 +366,19 @@ export function Landing() {
         </div>
       </section>
 
-      <footer className="border-t border-line px-6 py-6 text-center text-xs text-muted">
-        © {new Date().getFullYear()} Studdi · Study with purpose. Your progress stays yours.
+      <footer className="border-t border-line px-6 py-8 text-center text-xs text-muted">
+        <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          <span>Questions or feedback? Contact us at</span>
+          <a
+            href="mailto:studdi.official@gmail.com"
+            className="font-semibold text-brand-600 hover:underline dark:text-brand-400"
+          >
+            studdi.official@gmail.com
+          </a>
+        </p>
+        <p className="mt-2">
+          © {new Date().getFullYear()} Studdi · Study with purpose. Your progress stays yours.
+        </p>
       </footer>
     </div>
   )
