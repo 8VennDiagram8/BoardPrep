@@ -406,7 +406,7 @@ export function Progress() {
               </select>
             </div>
             <div className="scrollbar-thin max-h-[34rem] overflow-y-auto p-4 sm:p-5">
-              <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5 sm:gap-3">
                 {topicRows.map(({ topic: item, mastery }) => {
                   const unlocked = mastery.answered > 0
                   const progress = unlocked ? mastery.accuracy : 0
@@ -426,7 +426,7 @@ export function Progress() {
                           : 'border-dashed border-line bg-surface-2 text-muted hover:border-brand-300',
                       )}
                     >
-                      <span className="relative grid size-16 shrink-0 place-items-center sm:size-20">
+                      <span className="relative grid size-14 shrink-0 place-items-center sm:size-20">
                         <svg viewBox="0 0 36 36" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
                           <circle
                             cx="18"
@@ -458,7 +458,7 @@ export function Progress() {
                             )}
                           />
                         </svg>
-                        <span className="text-2xl sm:text-3xl">
+                        <span className="text-xl sm:text-3xl">
                           {unlocked ? (level === 'gold' ? '🥇' : level === 'silver' ? '🥈' : '🥉') : '🔒'}
                         </span>
                       </span>

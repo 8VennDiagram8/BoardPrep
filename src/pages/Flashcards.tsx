@@ -137,7 +137,7 @@ function StudyPanel() {
     <div>
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <select
-          className="input !w-auto min-w-40"
+          className="input min-w-0 max-w-full !w-full sm:!w-auto sm:min-w-40"
           value={programId}
           onChange={(event) => setProgramId(event.target.value as ProgramId)}
         >
@@ -145,7 +145,7 @@ function StudyPanel() {
             <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
           ))}
         </select>
-        <select className="input !w-auto min-w-48" value={topicFilter} onChange={(event) => setTopicFilter(event.target.value)}>
+        <select className="input min-w-0 max-w-full !w-full sm:!w-auto sm:min-w-48" value={topicFilter} onChange={(event) => setTopicFilter(event.target.value)}>
           <option value="">All topics</option>
           {catalog.topics
             .filter((item) => item.programId === programId)

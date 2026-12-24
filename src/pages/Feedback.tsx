@@ -211,7 +211,7 @@ export function Feedback() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="heading text-base">All messages</h2>
             <select
-              className="input !w-auto !py-1.5 !text-xs"
+              className="input max-w-full !w-auto !py-1.5 !text-xs"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value as 'all' | FeedbackStatus)}
             >
@@ -253,7 +253,7 @@ export function Feedback() {
                     <span>{item.userEmail}</span>
                     {feedbackAdmin && (
                       <select
-                        className="input ml-auto !w-auto !py-1 !text-xs"
+                        className="input ml-auto max-w-full !w-auto !py-1 !text-xs"
                         value={item.status}
                         onChange={(event) => void setFeedbackStatus(item.id, event.target.value as FeedbackStatus)}
                       >

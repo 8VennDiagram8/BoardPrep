@@ -1,4 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" fill="#ffffff"/>
-  <image href="/images/studdi favicon.jpg" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid meet"/>
+  <defs>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#6366f1" flood-opacity="0.22"/>
+    </filter>
+    <clipPath id="tile">
+      <rect x="4.5" y="4.5" width="55" height="55" rx="14" ry="14"/>
+    </clipPath>
+  </defs>
+  <rect x="4.5" y="4.5" width="55" height="55" rx="14" ry="14" fill="#ffffff" filter="url(#shadow)"/>
+  <g clip-path="url(#tile)">
+    <rect x="4.5" y="4.5" width="55" height="55" fill="#ffffff"/>
+    <image href="/images/studdi favicon.png" x="4.5" y="4.5" width="55" height="55" preserveAspectRatio="xMidYMid meet"/>
+  </g>
 </svg>

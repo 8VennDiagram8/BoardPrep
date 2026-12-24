@@ -129,7 +129,7 @@ export function StudyTimer() {
       <button
         type="button"
         className={cn(
-          'btn btn-primary w-28 justify-center !px-2 sm:w-36',
+          'btn btn-primary w-24 justify-center !px-1.5 sm:w-36 sm:!px-2',
           running && !paused && '!bg-emerald-600 hover:!bg-emerald-700',
           running && paused && '!bg-amber-600 hover:!bg-amber-700',
         )}
@@ -149,7 +149,7 @@ export function StudyTimer() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-4 shadow-2xl">
+        <div className="absolute right-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-1rem)] rounded-2xl border border-line bg-surface p-4 shadow-2xl sm:w-80">
           <div className="mb-3 flex items-start justify-between gap-2">
             <div>
               <h3 className="heading flex items-center gap-2 text-sm">

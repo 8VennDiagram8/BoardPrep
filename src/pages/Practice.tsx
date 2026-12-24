@@ -663,7 +663,7 @@ export function Practice() {
             <h3 className="heading text-sm">Question map</h3>
             <span className="text-[0.7rem] text-muted">{answeredCount} done</span>
           </div>
-          <div className="grid grid-cols-6 gap-2 sm:grid-cols-5 lg:grid-cols-5">
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
             {questions.map((question, index) => {
               const record = answers[question.id]
               const isAnswered = record?.selectedIndex !== null && Boolean(record)

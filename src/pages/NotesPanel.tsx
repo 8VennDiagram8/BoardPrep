@@ -220,7 +220,7 @@ export function NotesPanel() {
   const breadcrumb = (
     <div className="mb-5 flex flex-wrap items-center gap-2">
       <select
-        className="input !w-auto !py-1.5 !text-xs"
+        className="input max-w-full !w-auto !py-1.5 !text-xs"
         value={programId}
         onChange={(event) => changeProgram(event.target.value as ProgramId)}
       >

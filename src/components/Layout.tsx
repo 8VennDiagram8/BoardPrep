@@ -271,7 +271,7 @@ export function Layout() {
                 alt="Studdi"
                 className="size-8 rounded-lg object-cover"
               />
-              <span className="heading text-sm">Studdi</span>
+              <span className="heading hidden text-sm sm:inline">Studdi</span>
             </div>
             <span className="hidden items-center gap-2 text-xs font-medium italic text-muted lg:flex">
               <Quote size={15} className="shrink-0 text-brand-500" />
@@ -360,7 +360,7 @@ export function Layout() {
                 title={GUEST_LOCKED_MESSAGE}
                 className="flex items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-muted"
               >
-                <Lock size={14} /> View only
+                <Lock size={14} /> <span className="hidden sm:inline">View only</span>
               </span>
             ) : (
               <StudyTimer />

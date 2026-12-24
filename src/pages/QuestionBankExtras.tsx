@@ -48,24 +48,24 @@ export function QuestionnairesPanel() {
   return (
     <div>
       <div className="card mb-5 flex flex-wrap items-center gap-3 p-4">
-        <div className="flex min-w-52 flex-1 items-center gap-2 rounded-lg border border-line bg-surface-2 px-3">
-          <Search size={15} className="text-muted" />
+        <div className="flex w-full min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 sm:min-w-52">
+          <Search size={15} className="shrink-0 text-muted" />
           <input
-            className="w-full bg-transparent py-2 text-sm outline-none"
+            className="w-full min-w-0 bg-transparent py-2 text-sm outline-none"
             placeholder="Search questions or solutions…"
             value={search}
             onChange={(event) => { setSearch(event.target.value); setLimit(40) }}
           />
         </div>
-        <select className="input !w-auto" value={programFilter} onChange={(event) => { setProgramFilter(event.target.value); setSubjectFilter('all'); setTopicFilter('all'); setLimit(40) }}>
+        <select className="input min-w-0 max-w-full !w-full sm:!w-auto" value={programFilter} onChange={(event) => { setProgramFilter(event.target.value); setSubjectFilter('all'); setTopicFilter('all'); setLimit(40) }}>
           <option value="all">All programs</option>
           {catalog.programs.map((item) => <option key={item.id} value={item.id}>{item.code}</option>)}
         </select>
-        <select className="input !w-auto" value={subjectFilter} onChange={(event) => { setSubjectFilter(event.target.value); setTopicFilter('all'); setLimit(40) }}>
+        <select className="input min-w-0 max-w-full !w-full sm:!w-auto" value={subjectFilter} onChange={(event) => { setSubjectFilter(event.target.value); setTopicFilter('all'); setLimit(40) }}>
           <option value="all">All subjects</option>
           {subjects.map((item) => <option key={item.id} value={item.id}>{item.code}</option>)}
         </select>
-        <select className="input !w-auto" value={topicFilter} onChange={(event) => { setTopicFilter(event.target.value); setLimit(40) }}>
+        <select className="input min-w-0 max-w-full !w-full sm:!w-auto" value={topicFilter} onChange={(event) => { setTopicFilter(event.target.value); setLimit(40) }}>
           <option value="all">All topics</option>
           {topics.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>

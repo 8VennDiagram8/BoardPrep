@@ -21,11 +21,12 @@ import { Settings } from './pages/Settings'
 
 function LoadingScreen() {
   return (
-    <div className="grid min-h-screen place-items-center bg-bg">
-      <div className="flex flex-col items-center gap-3 text-muted">
-        <span className="size-8 animate-spin rounded-full border-2 border-line border-t-brand-500" />
-        <span className="text-sm">Loading Studdi…</span>
-      </div>
+    <div className="grid min-h-screen place-items-center bg-white">
+      <img
+        src="/images/studdi favicon.png"
+        alt="Studdi"
+        className="size-40 rounded-[2rem] object-contain shadow-[0_18px_50px_-12px_rgba(99,102,241,0.35)] sm:size-48"
+      />
     </div>
   )
 }
