@@ -85,7 +85,7 @@ export function Auth() {
           </h1>
           <p className="mt-5 text-sm leading-relaxed text-slate-300">
             A focused reviewer with realistic practice questions, timed mock exams, flashcards and
-            honest progress tracking — built for working engineers.
+            honest progress tracking — built for every learner.
           </p>
           <ul className="mt-8 space-y-3 text-sm">
             {[

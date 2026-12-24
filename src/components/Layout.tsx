@@ -373,7 +373,7 @@ export function Layout() {
         </main>
 
         <footer className="border-t border-line px-6 py-4 text-center text-[0.7rem] text-muted">
-          Studdi · Built for engineers, by engineers. Review responsibly.
+          Studdi · Study with purpose. Review responsibly.
         </footer>
       </div>
     </div>

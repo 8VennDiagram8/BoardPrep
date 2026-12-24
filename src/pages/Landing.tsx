@@ -44,7 +44,7 @@ const benefits = [
   },
   {
     icon: NotebookPen,
-    title: 'Notes that actually work for engineering',
+    title: 'Notes that work for technical subjects',
     description: 'Organize notes by subject and topic, write equations with a built-in math editor, and attach images with captions.',
     tone: 'cyan',
     tag: 'Smart notes',
@@ -142,7 +142,7 @@ export function Landing() {
               <p className="mt-6 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
                 Studdi is the all-in-one reviewer for engineering board exams. Practice the right
                 questions, track every study hour, organize your schedule and see your readiness grow —
-                all in one focused workspace built for working engineers.
+                all in one focused workspace built for every learner who wants to pass.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link to="/auth?mode=signup" className="btn btn-primary !px-7 !py-3.5 !text-sm">
@@ -351,7 +351,7 @@ export function Landing() {
             </span>
             <h2 className="heading mt-6 text-3xl sm:text-4xl">The exam is coming. Be ready for it.</h2>
             <p className="mt-4 text-sm leading-relaxed text-white/85 sm:text-base">
-              Join engineers who study with a plan, track every hour and walk into the board room
+              Join learners who study with a plan, track every hour and walk into exam day
               knowing they put in the work. Create your Studdi account today.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -367,7 +367,7 @@ export function Landing() {
       </section>
 
       <footer className="border-t border-line px-6 py-6 text-center text-xs text-muted">
-        © {new Date().getFullYear()} Studdi · Built for engineers, by engineers. Your progress stays yours.
+        © {new Date().getFullYear()} Studdi · Study with purpose. Your progress stays yours.
       </footer>
     </div>
   )
