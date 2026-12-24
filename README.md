@@ -1,6 +1,6 @@
 # Studdi
 
-An interactive board exam reviewer built with **Vite + React + TypeScript + Tailwind CSS**, with optional **Supabase** auth/data sync and **Vercel** deployment.
+An interactive exam reviewer built with **Vite + React + TypeScript + Tailwind CSS**, with optional **Supabase** auth/data sync and **Vercel** deployment.
 
 Currently bundled programs:
 
@@ -29,7 +29,7 @@ The catalog is data-driven, so more programs, subjects and topics can be added l
 - **Organize** — separate to-do and events/activities forms plus a month calendar showing tasks, events, practice/mock sessions and study timer sessions; upcoming tasks/events appear in the dashboard
 - **Study timer** — header "Start study" dropdown with weekly hour targets and a pause/resume/finish stopwatch; finished sessions are logged separately from practice exams and shown on the calendar
 - **Feedback** — send feedback, bug reports, reviews (with rating) and suggestions; `venjrd@gmail.com` gets an inbox to triage and resolve them
-- **Board exam countdown** — add your exam date/time in Settings and see a live countdown on the dashboard and in the header
+- **Exam countdown** — add your exam date/time in Settings and see a live countdown on the dashboard and in the header
 - Light/dark themes, responsive layout, JSON progress export
 
 ## Progressive Web App

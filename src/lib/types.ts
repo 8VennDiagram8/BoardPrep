@@ -99,7 +99,7 @@ export interface Attempt {
 export interface ExamDate {
   id: string
   programId: ProgramId
-  /** Optional label, e.g. "March 2027 board exam". */
+  /** Optional label, e.g. "March 2027 exam". */
   label: string
   /** Local date-time string, e.g. "2027-03-15T08:00". */
   date: string

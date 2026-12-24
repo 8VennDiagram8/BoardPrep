@@ -294,10 +294,10 @@ function GeneratePanel() {
       <aside className="card h-fit p-5">
         <h2 className="heading mb-4 text-base">Generate conceptual cards</h2>
         <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 p-3 text-[0.7rem] leading-relaxed text-brand-800 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
-          Cards are <strong>concept only</strong> — definitions, principles, textbook concepts and board-exam rules. No numerical problems.
+          Cards are <strong>concept only</strong> — definitions, principles, textbook concepts and exam rules. No numerical problems.
         </div>
         <label className="mb-4 block">
-          <span className="mb-1.5 block text-xs font-semibold text-muted">Board / program</span>
+          <span className="mb-1.5 block text-xs font-semibold text-muted">Exam / program</span>
           <select className="input" value={programId} onChange={(event) => handleProgram(event.target.value as ProgramId)}>
             {availablePrograms.map((item) => (
               <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
@@ -504,7 +504,7 @@ function ManualPanel() {
           Keep cards conceptual: a question about a principle, definition, code rule or textbook concept — not a computation.
         </div>
         <label className="mb-4 block">
-          <span className="mb-1.5 block text-xs font-semibold text-muted">Board / program</span>
+          <span className="mb-1.5 block text-xs font-semibold text-muted">Exam / program</span>
           <select className="input" value={programId} onChange={(event) => handleProgram(event.target.value as ProgramId)}>
             {availablePrograms.map((item) => (
               <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
@@ -626,7 +626,7 @@ export function Flashcards() {
       <PageHeader
         eyebrow="Active recall"
         title="Flashcards"
-        description="Purely conceptual board-exam review — principles, definitions and textbook concepts, not calculations."
+        description="Purely conceptual exam review — principles, definitions and textbook concepts, not calculations."
       />
       <div className="mb-6 flex flex-wrap gap-2">
         {tabs.map(({ id, label, icon: Icon }) => (

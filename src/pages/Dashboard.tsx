@@ -204,7 +204,7 @@ export function Dashboard() {
         <StatCard icon={<BookOpen size={18} />} label="Topics covered" value={`${touchedTopics}/${catalog.topics.length}`} hint="Unique topics practiced" tone="cyan" />
       </div>
 
-      {/* Board exam countdown */}
+      {/* Exam countdown */}
       <section className="mb-8">
         {nextExam ? (
           <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-brand-900 p-5 text-white shadow-xl sm:p-6">
@@ -213,14 +213,14 @@ export function Dashboard() {
               <div>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Badge className="border-white/20 bg-white/15 text-white">
-                    <CalendarClock size={12} /> Next board exam
+                    <CalendarClock size={12} /> Next exam
                   </Badge>
                   <Badge className="border-white/20 bg-white/10 text-white">
                     {program(nextExam.programId)?.code}
                   </Badge>
                 </div>
                 <h2 className="heading text-xl sm:text-2xl">
-                  {nextExam.label || `${program(nextExam.programId)?.shortName} board exam`}
+                  {nextExam.label || `${program(nextExam.programId)?.shortName} exam`}
                 </h2>
                 <p className="mt-1 text-xs text-white/70">Stay consistent — every session counts.</p>
               </div>
@@ -235,7 +235,7 @@ export function Dashboard() {
               <CalendarClock size={22} />
             </span>
             <div className="flex-1">
-              <h2 className="heading text-base">Set your board exam date</h2>
+              <h2 className="heading text-base">Set your exam date</h2>
               <p className="mt-1 text-xs text-muted">
                 Add your exam date in Settings and a live countdown will appear here.
               </p>
@@ -337,7 +337,7 @@ export function Dashboard() {
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="heading text-lg">Your programs</h2>
-            <p className="text-xs text-muted">Two boards, one focused workspace.</p>
+            <p className="text-xs text-muted">Your programs, one focused workspace.</p>
           </div>
           <Link to="/programs" className="flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">
             Browse all <ChevronRight size={14} />

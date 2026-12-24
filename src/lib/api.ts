@@ -315,7 +315,7 @@ export async function clearAttempts(userId: string): Promise<void> {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Board exam dates                                                           */
+/* Exam dates                                                                 */
 /* -------------------------------------------------------------------------- */
 
 function examDatesKey(userId: string): string {

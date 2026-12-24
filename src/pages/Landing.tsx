@@ -52,7 +52,7 @@ const benefits = [
   {
     icon: CalendarDays,
     title: 'A plan you can see',
-    description: 'Put tasks, events, board exam dates and completed study sessions on one calendar so nothing sneaks up on you.',
+    description: 'Put tasks, events, exam dates and completed study sessions on one calendar so nothing sneaks up on you.',
     tone: 'emerald',
     tag: 'Organize',
   },
@@ -92,7 +92,7 @@ const toneClasses: Record<string, string> = {
 
 const promises = [
   'No scattered PDFs, spreadsheets and notes — everything in one workspace.',
-  'Questions and topics aligned to the board exam program you choose.',
+  'Questions and topics aligned to the exam program you choose.',
   'Instant clarity on your weak topics so every hour counts.',
   'A study routine you can actually sustain, built around your schedule.',
 ]
@@ -107,7 +107,7 @@ export function Landing() {
             <img src="/images/studdi favicon.png" alt="Studdi" className="size-10 rounded-xl object-cover" />
             <div>
               <p className="heading text-lg leading-none">Studdi</p>
-              <p className="text-[0.65rem] text-muted">Board Exam Reviewer</p>
+              <p className="text-[0.65rem] text-muted">Exam Reviewer</p>
             </div>
           </Link>
           <nav className="hidden items-center gap-6 text-sm font-medium text-muted md:flex">
@@ -133,14 +133,14 @@ export function Landing() {
           <div className="grid items-center gap-12 lg:grid-cols-[1.15fr_0.85fr]">
             <div>
               <span className="chip mb-6">
-                <Sparkles size={13} /> Your board exam deserves a real study system
+                <Sparkles size={13} /> Your exam deserves a real study system
               </span>
               <h1 className="heading text-4xl leading-[1.1] sm:text-5xl lg:text-6xl">
                 Stop guessing what to study.{' '}
                 <span className="text-brand-600 dark:text-brand-400">Start passing with a plan.</span>
               </h1>
               <p className="mt-6 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
-                Studdi is the all-in-one reviewer for engineering board exams. Practice the right
+                Studdi is the all-in-one reviewer for licensing and certification exams. Practice the right
                 questions, track every study hour, organize your schedule and see your readiness grow —
                 all in one focused workspace built for every learner who wants to pass.
               </p>
@@ -270,11 +270,11 @@ export function Landing() {
       <section id="programs" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mb-10 max-w-2xl">
           <span className="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400">
-            Made for your board
+            Made for your exam
           </span>
           <h2 className="heading mt-3 text-3xl sm:text-4xl">Choose your program. Own your preparation.</h2>
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            Your account is tailored to the board you’re taking, with the right subjects, topics and
+            Your account is tailored to the exam you’re taking, with the right subjects, topics and
             question mix from day one.
           </p>
         </div>

@@ -11,7 +11,7 @@ export function Programs() {
   return (
     <div>
       <PageHeader
-        eyebrow="Choose your board"
+        eyebrow="Choose your exam"
         title="Review programs"
         description="Each program has its own subjects, question bank, mock exams and flashcards. Add more programs any time."
       />

@@ -62,7 +62,7 @@ function TopicPicker({
   return (
     <>
       <label className="mb-4 block">
-        <span className="mb-1.5 block text-xs font-semibold text-muted">Board / program</span>
+        <span className="mb-1.5 block text-xs font-semibold text-muted">Exam / program</span>
         <select className="input" value={programId} onChange={(event) => onProgram(event.target.value as ProgramId)}>
           {availablePrograms.map((item) => (
             <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
@@ -909,7 +909,7 @@ export function QuestionGenerator() {
     <div>
       <PageHeader
         eyebrow="Question bank"
-        title="Add board exam questions"
+        title="Add exam questions"
         description="Generate questions, extract them from a PDF, or type them yourself — every question is saved with its answer and solution."
       />
       <div className="mb-6 flex flex-wrap gap-2">

@@ -16,7 +16,7 @@ export const programs: Program[] = [
     name: 'Electronics Engineering Licensure Examination',
     shortName: 'Electronics Engineering',
     description:
-      'The PRC board exam for Electronics Engineers. Master circuits, devices, electromagnetics and communications.',
+      'The PRC licensure exam for Electronics Engineers. Master circuits, devices, electromagnetics and communications.',
     accent: 'indigo',
     glyph: '📡',
   },
@@ -26,7 +26,7 @@ export const programs: Program[] = [
     name: 'Electronics Technician Licensure Examination',
     shortName: 'Electronics Technician',
     description:
-      'The PRC board exam for Electronics Technicians. Build hands-on mastery of devices, digital systems, troubleshooting and safety.',
+      'The PRC licensure exam for Electronics Technicians. Build hands-on mastery of devices, digital systems, troubleshooting and safety.',
     accent: 'cyan',
     glyph: '🔧',
   },
@@ -36,7 +36,7 @@ export const programs: Program[] = [
     name: 'Civil Engineering Licensure Examination',
     shortName: 'Civil Engineering',
     description:
-      'The PRC board exam for Civil Engineers. Review surveying, hydraulics, structures, geotechnics and construction management.',
+      'The PRC licensure exam for Civil Engineers. Review surveying, hydraulics, structures, geotechnics and construction management.',
     accent: 'emerald',
     glyph: '🏗️',
   },
@@ -46,7 +46,7 @@ export const programs: Program[] = [
     name: 'Mechanical Engineering Licensure Examination',
     shortName: 'Mechanical Engineering',
     description:
-      'The PRC board exam for Mechanical Engineers. Master mechanics, thermodynamics, fluids, machine design and industrial systems.',
+      'The PRC licensure exam for Mechanical Engineers. Master mechanics, thermodynamics, fluids, machine design and industrial systems.',
     accent: 'amber',
     glyph: '⚙️',
   },
@@ -56,7 +56,7 @@ export const programs: Program[] = [
     name: 'Registered Electrical Engineer Licensure Examination',
     shortName: 'Electrical Engineering',
     description:
-      'The PRC board exam for Registered Electrical Engineers. Focus on circuits, machines, power systems, codes and safety.',
+      'The PRC licensure exam for Registered Electrical Engineers. Focus on circuits, machines, power systems, codes and safety.',
     accent: 'rose',
     glyph: '⚡',
   },

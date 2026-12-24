@@ -162,7 +162,7 @@ export function Settings() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `boardprep-progress-${new Date().toISOString().slice(0, 10)}.json`
+    link.download = `studdi-progress-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -203,14 +203,14 @@ export function Settings() {
           </div>
         </section>
 
-        {/* Board exam date */}
+        {/* Exam date */}
         <section className="card p-5 sm:p-6">
           <div className="mb-5 flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
               <CalendarClock size={19} />
             </span>
             <div>
-              <h2 className="heading text-base">Board exam date</h2>
+              <h2 className="heading text-base">Exam date</h2>
               <p className="text-xs text-muted">Add your exam date to see a live countdown on the dashboard.</p>
             </div>
           </div>
@@ -230,7 +230,7 @@ export function Settings() {
                 className="input"
                 value={examLabel}
                 onChange={(event) => setExamLabel(event.target.value)}
-                placeholder="e.g. March 2027 board exam"
+                placeholder="e.g. March 2027 exam"
               />
             </label>
             <label className="block sm:col-span-2">
@@ -262,7 +262,7 @@ export function Settings() {
                     <Badge tone="brand">{itemProgram?.code}</Badge>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">
-                        {item.label || `${itemProgram?.shortName} board exam`}
+                        {item.label || `${itemProgram?.shortName} exam`}
                       </p>
                       <p className="text-xs text-muted">
                         {new Intl.DateTimeFormat('en-PH', {

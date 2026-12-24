@@ -283,7 +283,7 @@ export function Layout() {
               <NavLink
                 to="/"
                 className="hidden items-center gap-2 rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs font-semibold md:inline-flex"
-                title={`Next ${program(nextExam.programId)?.code} board exam`}
+                title={`Next ${program(nextExam.programId)?.code} exam`}
               >
                 <CalendarClock size={15} className="text-brand-500" />
                 <span className="text-muted">{program(nextExam.programId)?.code}</span>

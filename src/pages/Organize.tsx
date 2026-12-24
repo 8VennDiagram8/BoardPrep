@@ -367,7 +367,7 @@ export function Organize() {
                   {eventCount > 0 && <span className="rounded-full bg-purple-600 px-1.5 text-[0.6rem] font-bold text-white" title="Events & activities">{eventCount}</span>}
                   {sessionCount > 0 && <span className="rounded-full bg-emerald-600 px-1.5 text-[0.6rem] font-bold text-white" title="Practice / mock sessions">{sessionCount}</span>}
                   {studyCount > 0 && <span className="rounded-full bg-sky-600 px-1.5 text-[0.6rem] font-bold text-white" title="Study timer sessions">{studyCount}</span>}
-                  {examCount > 0 && <span className="size-1.5 rounded-full bg-amber-500" title="Board exam" />}
+                  {examCount > 0 && <span className="size-1.5 rounded-full bg-amber-500" title="Exam date" />}
                 </span>
               </button>
             )
@@ -380,7 +380,7 @@ export function Organize() {
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-purple-600" /> Events & activities</span>
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-600" /> Practice / mock</span>
             <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-sky-600" /> Study timer</span>
-            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Board exam date</span>
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Exam date</span>
           </div>
           <span className="font-semibold text-ink">
             Selected: {fromKey(selectedDate).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' })}
@@ -493,7 +493,7 @@ export function Organize() {
               {(examsByDate.get(dayPopupDate) ?? []).length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {(examsByDate.get(dayPopupDate) ?? []).map((exam) => (
-                    <Badge key={exam} tone="warning">{exam} board exam</Badge>
+                    <Badge key={exam} tone="warning">{exam} exam</Badge>
                   ))}
                 </div>
               )}

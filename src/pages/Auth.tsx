@@ -75,13 +75,13 @@ export function Auth() {
           />
           <div>
             <p className="heading text-lg">Studdi</p>
-            <p className="text-xs text-slate-400">Board Exam Reviewer</p>
+            <p className="text-xs text-slate-400">Exam Reviewer</p>
           </div>
         </div>
 
         <div className="relative max-w-lg">
           <h1 className="heading text-4xl leading-tight xl:text-5xl">
-            Pass the board exam, <span className="text-brand-300">one question at a time.</span>
+            Pass your exam, <span className="text-brand-300">one question at a time.</span>
           </h1>
           <p className="mt-5 text-sm leading-relaxed text-slate-300">
             A focused reviewer with realistic practice questions, timed mock exams, flashcards and
@@ -132,7 +132,7 @@ export function Auth() {
           <p className="mt-1.5 text-sm text-muted">
             {mode === 'signin'
               ? 'Sign in to continue where you left off.'
-              : 'Start tracking your board exam preparation today.'}
+              : 'Start tracking your exam preparation today.'}
           </p>
 
           <div className="mt-7 flex rounded-xl bg-bg-soft p-1">
