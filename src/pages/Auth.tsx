@@ -1,6 +1,7 @@
 import { ArrowRight, BookOpenCheck, Check, Layers3, Timer } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { cn } from '../lib/utils'
@@ -11,7 +12,8 @@ export function Auth() {
   const { user, loading, isDemoMode, signIn, signUp, continueAsGuest } = useAuth()
   const { catalog } = useApp()
   const navigate = useNavigate()
-  const [mode, setMode] = useState<Mode>('signin')
+  const [params] = useSearchParams()
+  const [mode, setMode] = useState<Mode>(() => (params.get('mode') === 'signup' ? 'signup' : 'signin'))
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -112,6 +114,9 @@ export function Auth() {
       {/* Form panel */}
       <div className="flex items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-md animate-fade-up">
+          <Link to="/" className="mb-6 inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-ink">
+            <ArrowLeft size={14} /> Back to home
+          </Link>
           <div className="mb-8 flex items-center gap-2 lg:hidden">
             <img
               src="/images/studdi favicon.png"

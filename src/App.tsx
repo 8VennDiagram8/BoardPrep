@@ -6,6 +6,7 @@ import { PresenceProvider } from './context/PresenceContext'
 import { Auth } from './pages/Auth'
 import { AuthCallback } from './pages/AuthCallback'
 import { Feedback } from './pages/Feedback'
+import { Landing } from './pages/Landing'
 import { Notes } from './pages/Notes'
 import { Dashboard } from './pages/Dashboard'
 import { Flashcards } from './pages/Flashcards'
@@ -29,10 +30,16 @@ function LoadingScreen() {
   )
 }
 
+function HomeRoute() {
+  const { user, loading } = useAuth()
+  if (loading) return <LoadingScreen />
+  return user ? <Dashboard /> : <Landing />
+}
+
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
   if (loading) return <LoadingScreen />
-  if (!user) return <Navigate to="/auth" replace />
+  if (!user) return <Navigate to="/" replace />
   return <>{children}</>
 }
 
@@ -43,6 +50,7 @@ export default function App() {
         <AppProvider>
           <PresenceProvider>
           <Routes>
+            <Route path="/" element={<HomeRoute />} />
             <Route path="/auth" element={<Auth />} />
             <Route path="/auth/callback" element={<AuthCallback />} />
             <Route
@@ -52,7 +60,6 @@ export default function App() {
                 </Protected>
               }
             >
-              <Route path="/" element={<Dashboard />} />
               <Route path="/programs" element={<Programs />} />
               <Route path="/programs/:programId" element={<ProgramDetail />} />
               <Route path="/practice" element={<Practice />} />
