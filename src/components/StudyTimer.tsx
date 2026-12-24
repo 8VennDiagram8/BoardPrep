@@ -128,16 +128,18 @@ export function StudyTimer() {
     <div ref={wrapperRef} className="relative">
       <button
         type="button"
-        className={cn('btn btn-primary !px-3 sm:!px-4', running && !paused && '!bg-emerald-600 hover:!bg-emerald-700')}
+        className={cn(
+          'btn btn-primary w-28 justify-center !px-2 sm:w-36',
+          running && !paused && '!bg-emerald-600 hover:!bg-emerald-700',
+          running && paused && '!bg-amber-600 hover:!bg-amber-700',
+        )}
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
+        title={running ? (paused ? 'Study timer paused' : 'Study timer running') : 'Start study'}
       >
-        <Timer size={16} />
+        {running && paused ? <Pause size={16} /> : <Timer size={16} />}
         {running ? (
-          <span className="tabular-nums">
-            <span className="hidden sm:inline">{paused ? 'Paused · ' : ''}{formatElapsed(elapsedSeconds)}</span>
-            <span className="sm:hidden">{paused ? 'Paused' : formatElapsed(elapsedSeconds)}</span>
-          </span>
+          <span className="tabular-nums">{formatElapsed(elapsedSeconds)}</span>
         ) : (
           <>
             <span className="hidden sm:inline">Start study</span>
