@@ -37,7 +37,8 @@ export function Progress() {
   const answered = allAnswers.length
   const correct = allAnswers.filter((answer) => answer.correct).length
   const accuracy = percent(correct, answered)
-  const totalTime = attempts.reduce((sum, item) => sum + item.durationSeconds, 0)
+  // All logged study timer records (excludes practice/mock attempt durations).
+  const totalStudySeconds = studySessions.reduce((sum, item) => sum + item.durationSeconds, 0)
   const best = attempts.reduce((max, item) => Math.max(max, percent(item.score, item.total)), 0)
   const highestStreak = useMemo(() => {
     const days = new Set(attempts.map((item) => item.completedAt.slice(0, 10)))
@@ -187,10 +188,16 @@ export function Progress() {
         <StatCard icon={<Target size={18} />} label="Total attempts" value={attempts.length} hint={`${answered} questions answered`} />
         <StatCard icon={<TrendingUp size={18} />} label="Overall accuracy" value={`${accuracy}%`} hint={`${correct} correct answers`} tone="emerald" />
         <StatCard icon={<Trophy size={18} />} label="Best score" value={`${best}%`} hint="Single session high" tone="amber" />
-        <StatCard icon={<Clock3 size={18} />} label="Study time" value={formatDuration(totalTime)} hint="All sessions combined" tone="cyan" />
+        <StatCard
+          icon={<Timer size={18} />}
+          label="Study time"
+          value={formatDuration(totalStudySeconds)}
+          hint={`${(totalStudySeconds / 3600).toFixed(1)} h · all timer records`}
+          tone="cyan"
+        />
       </div>
 
-      {attempts.length === 0 ? (
+      {attempts.length === 0 && studySessions.length === 0 ? (
         <EmptyState
           icon="📊"
           title="Your progress starts here"
@@ -236,7 +243,7 @@ export function Progress() {
                 {trendTab === 'accuracy' ? (
                   <Badge tone="brand"><BarChart3 size={12} /> Avg {monthAverage}%</Badge>
                 ) : (
-                  <Badge tone="brand"><Clock3 size={12} /> {monthTimerHours.toFixed(1)}h total</Badge>
+                  <Badge tone="brand"><Clock3 size={12} /> {monthTimerHours.toFixed(1)}h this month</Badge>
                 )}
               </div>
             </div>
