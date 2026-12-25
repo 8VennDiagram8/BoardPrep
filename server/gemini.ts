@@ -624,7 +624,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     'Keep each concept card focused on ONE idea; put its explanation and any relevant formula in the same card, never mix multiple unrelated concepts in one card.',
     'Each block has a type: "text", "equation" or "image".',
     '- "text": a short concept, definition, explanation or description.',
-    '- "equation": a formula written in plain Unicode text. NEVER use LaTeX, dollar signs or backslashes — use √ × ÷ Ω μ φ Δ Σ ∫ ≈ ≤ ≥ ² ³ and forms like "Vrms = Vp / √2". Leave "caption" empty for equation blocks; never repeat the formula in a caption.',
+    '- "equation": a formula written in plain Unicode text. NEVER use LaTeX, dollar signs or backslashes — use √ × ÷ Ω μ φ Δ Σ ∫ ≈ ≤ ≥ ² ³ and forms like "Vrms = Vp / √2". Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful (e.g. "V = voltage (V), I = current (A), R = resistance (Ω)" or "f = 60 Hz"), but NEVER repeat the formula itself as the caption.',
     '- "image": only when a diagram would genuinely help; content should be a brief description of the image to add, not a URL.',
     'Add an optional short caption when useful.',
     '',
@@ -653,8 +653,13 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
         .map((block, index) => {
           const content = typeof block.content === 'string' ? block.content.trim() : ''
           const rawCaption = typeof block.caption === 'string' ? block.caption.trim() : undefined
-          const normalize = (text: string) => text.replace(/\s+/g, ' ').toLowerCase()
-          const caption = rawCaption && normalize(rawCaption) !== normalize(content) ? rawCaption : undefined
+          // Drop captions that just repeat the formula (even if one is LaTeX and one plain Unicode).
+          const signature = (text: string) =>
+            text
+              .replace(/\\(?:frac|sqrt|text|mathrm|left|right|times|div|cdot|approx|leq|geq|pm)/g, '')
+              .replace(/[^a-z0-9]/gi, '')
+              .toLowerCase()
+          const caption = rawCaption && signature(rawCaption) !== signature(content) ? rawCaption : undefined
           return {
             id: `gen-block-${index}-${crypto.randomUUID()}`,
             type: block.type as 'text' | 'equation' | 'image',

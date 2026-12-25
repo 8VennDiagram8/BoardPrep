@@ -45,7 +45,10 @@ const LABEL_COLORS = [
 /** Renders stored LaTeX with KaTeX; plain text still renders fine. */
 function renderFormula(latex: string): string {
   try {
-    return katex.renderToString(latex, { throwOnError: false, displayMode: true })
+    return katex
+      .renderToString(latex, { throwOnError: false, displayMode: true })
+      // Some browsers/webviews show KaTeX's hidden <annotation> duplicate; strip it.
+      .replace(/<annotation[\s\S]*?<\/annotation>/g, '')
   } catch {
     return latex
   }
@@ -55,8 +58,12 @@ function renderFormula(latex: string): string {
 function visibleCaption(block: NoteBlock): string {
   const caption = (block.caption ?? '').trim()
   if (!caption) return ''
-  const normalize = (text: string) => text.replace(/\s+/g, ' ').toLowerCase()
-  if (normalize(caption) === normalize(block.content.trim())) return ''
+  const signature = (text: string) =>
+    text
+      .replace(/\\(?:frac|sqrt|text|mathrm|left|right|times|div|cdot|approx|leq|geq|pm)/g, '')
+      .replace(/[^a-z0-9]/gi, '')
+      .toLowerCase()
+  if (signature(caption) === signature(block.content.trim())) return ''
   return caption
 }
 
