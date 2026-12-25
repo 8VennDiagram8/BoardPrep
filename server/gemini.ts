@@ -556,21 +556,31 @@ export interface NoteGenerationInput {
 const noteSchema = {
   type: 'OBJECT',
   properties: {
-    title: { type: 'STRING' },
-    blocks: {
+    concepts: {
       type: 'ARRAY',
       items: {
         type: 'OBJECT',
         properties: {
-          type: { type: 'STRING', enum: ['text', 'equation', 'image'] },
-          content: { type: 'STRING' },
-          caption: { type: 'STRING' },
+          title: { type: 'STRING' },
+          label: { type: 'STRING' },
+          blocks: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                type: { type: 'STRING', enum: ['text', 'equation', 'image'] },
+                content: { type: 'STRING' },
+                caption: { type: 'STRING' },
+              },
+              required: ['type', 'content'],
+            },
+          },
         },
-        required: ['type', 'content'],
+        required: ['title', 'blocks'],
       },
     },
   },
-  required: ['title', 'blocks'],
+  required: ['concepts'],
 }
 
 export async function generateStudyNote(input: NoteGenerationInput, apiKey: string) {
@@ -580,13 +590,15 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     '',
     `Exam: ${input.programName}. Subject: ${input.subjectName}. Topic: ${input.topicName}.`,
     '',
-    'Turn the underlying ideas in these questions and solutions into a concise study note. Extract the concepts, definitions, formulas, explanations and descriptions a student should remember.',
+    'Turn the underlying ideas in these questions and solutions into SEPARATE study note cards — one card per distinct concept, topic or idea.',
     'Do NOT copy questions verbatim and do NOT write new quiz questions. Summarize the knowledge instead.',
     '',
     'Source questions and solutions:',
     ...source.map((item, index) => `${index + 1}. Q: ${item.prompt}\n   Solution: ${item.explanation}`),
     '',
-    'Return 6 to 12 blocks. Each block has a type: "text", "equation" or "image".',
+    'Return 4 to 8 concept objects in "concepts". Each concept has a short "title" naming that single idea, an optional short "label" (subtopic tag), and its own "blocks" array.',
+    'Keep each concept card focused on ONE idea; put its explanation and any relevant formula in the same card, never mix multiple unrelated concepts in one card.',
+    'Each block has a type: "text", "equation" or "image".',
     '- "text": a short concept, definition, explanation or description.',
     '- "equation": a formula written in plain Unicode text. NEVER use LaTeX, dollar signs or backslashes — use √ × ÷ Ω μ φ Δ Σ ∫ ≈ ≤ ≥ ² ³ and forms like "Vrms = Vp / √2".',
     '- "image": only when a diagram would genuinely help; content should be a brief description of the image to add, not a URL.',
@@ -598,6 +610,11 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
 
   return requestWithFallback([{ text: prompt }], apiKey, noteSchema, 16384, (text) => {
     let parsed: {
+      concepts?: Array<{
+        title?: unknown
+        label?: unknown
+        blocks?: Array<{ type?: unknown; content?: unknown; caption?: unknown }>
+      }>
       title?: unknown
       blocks?: Array<{ type?: unknown; content?: unknown; caption?: unknown }>
     }
@@ -606,21 +623,33 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     } catch {
       throw new Error('The AI service returned a response that could not be parsed. Please try again.')
     }
-    const title = typeof parsed.title === 'string' ? parsed.title.trim() : ''
-    const blocks = (parsed.blocks ?? [])
-      .filter((block) => ['text', 'equation', 'image'].includes(String(block.type)))
-      .map((block, index) => ({
-        id: `gen-block-${index}-${crypto.randomUUID()}`,
-        type: block.type as 'text' | 'equation' | 'image',
-        content: typeof block.content === 'string' ? block.content.trim() : '',
-        caption: typeof block.caption === 'string' ? block.caption.trim() : undefined,
-      }))
-      .filter((block) => block.content)
+    const mapBlocks = (blocks: Array<{ type?: unknown; content?: unknown; caption?: unknown }> = []) =>
+      blocks
+        .filter((block) => ['text', 'equation', 'image'].includes(String(block.type)))
+        .map((block, index) => ({
+          id: `gen-block-${index}-${crypto.randomUUID()}`,
+          type: block.type as 'text' | 'equation' | 'image',
+          content: typeof block.content === 'string' ? block.content.trim() : '',
+          caption: typeof block.caption === 'string' ? block.caption.trim() : undefined,
+        }))
+        .filter((block) => block.content)
 
-    if (!title || blocks.length === 0) {
+    const rawConcepts = Array.isArray(parsed.concepts) && parsed.concepts.length > 0
+      ? parsed.concepts
+      : [{ title: parsed.title, blocks: parsed.blocks }]
+
+    const concepts = rawConcepts
+      .map((concept) => ({
+        title: typeof concept.title === 'string' ? concept.title.trim() : '',
+        label: typeof concept.label === 'string' ? concept.label.trim() : undefined,
+        blocks: mapBlocks(concept.blocks),
+      }))
+      .filter((concept) => concept.title && concept.blocks.length > 0)
+
+    if (concepts.length === 0) {
       throw new Error('No usable note content was generated. Please try again.')
     }
-    return { title, blocks }
+    return { title: concepts[0].title, blocks: concepts[0].blocks, concepts }
   })
 }
 

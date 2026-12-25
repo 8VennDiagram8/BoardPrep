@@ -62,6 +62,7 @@ export function NotesPanel() {
   const [lightbox, setLightbox] = useState<{ src: string; caption?: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const subjects = catalog.subjects.filter((item) => item.programId === programId)
   const activeSubjectId = level.kind === 'subjects' ? '' : level.subjectId
@@ -119,6 +120,7 @@ export function NotesPanel() {
 
   async function fetchConcepts() {
     setError(null)
+    setNotice(null)
     if (bankQuestions.length === 0) {
       setError('No questions in this topic to build notes from.')
       return
@@ -131,21 +133,32 @@ export function NotesPanel() {
         topicName: catalog.topics.find((item) => item.id === activeTopicId)?.name ?? 'Topic',
         questions: bankQuestions.map((item) => ({ prompt: item.prompt, explanation: item.explanation })),
       })
-      setDraft({
-        id: `note-${createId()}`,
-        userId: user?.id ?? 'anonymous',
-        programId,
-        subjectId: activeSubjectId,
-        topicId: activeTopicId,
-        title: generated.title,
-        blocks: generated.blocks.map((block) => ({ ...block, id: `block-${createId()}` })),
-        label: catalog.topics.find((item) => item.id === activeTopicId)?.name ?? '',
-        labelColor: LABEL_COLORS[0],
-        position: notes.filter((item) => item.topicId === activeTopicId).length,
-        verified: false,
-        source: 'generated',
-        createdAt: new Date().toISOString(),
-      })
+      const concepts = generated.concepts?.length
+        ? generated.concepts
+        : [{ title: generated.title, label: undefined, blocks: generated.blocks }]
+      const topicLabel = catalog.topics.find((item) => item.id === activeTopicId)?.name ?? ''
+      const basePosition = notes.filter((item) => item.topicId === activeTopicId).length
+      const created: StudyNote[] = concepts
+        .filter((concept) => concept.title && concept.blocks.length > 0)
+        .map((concept, index) => ({
+          id: `note-${createId()}`,
+          userId: user?.id ?? 'anonymous',
+          programId,
+          subjectId: activeSubjectId,
+          topicId: activeTopicId,
+          title: concept.title,
+          blocks: concept.blocks.map((block) => ({ ...block, id: `block-${createId()}` })),
+          label: concept.label || topicLabel,
+          labelColor: LABEL_COLORS[index % LABEL_COLORS.length],
+          position: basePosition + index,
+          verified: false,
+          source: 'generated',
+          createdAt: new Date().toISOString(),
+        }))
+      for (const note of created) {
+        await storeNote(note)
+      }
+      setNotice(`Created ${created.length} concept card${created.length === 1 ? '' : 's'}. Review and verify each one.`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not fetch concepts.')
     } finally {
@@ -290,6 +303,13 @@ export function NotesPanel() {
     <div>
       {breadcrumb}
 
+      {notice && (
+        <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700 dark:border-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <Check size={16} className="mt-0.5 shrink-0" /> {notice}
+          <button type="button" className="ml-auto font-bold underline" onClick={() => setNotice(null)}>Dismiss</button>
+        </div>
+      )}
+
       {draft ? (
         <NoteEditor
           draft={draft}
@@ -422,7 +442,7 @@ export function NotesPanel() {
                       return (
                         <div
                           key={block.id}
-                          style={{ width, maxWidth: '100%' }}
+                          style={{ width: '100%', maxWidth: width, aspectRatio: `${width} / ${height}` }}
                           className={floatClass}
                           data-image-order={imageIndex + 1}
                         >
@@ -430,17 +450,13 @@ export function NotesPanel() {
                             <button
                               type="button"
                               onClick={() => setLightbox({ src: block.content, caption: block.caption })}
-                              style={{ height }}
-                              className="flex w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2 transition hover:border-brand-400"
+                              className="flex size-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2 transition hover:border-brand-400"
                               title="Click to view full image"
                             >
                               <img src={block.content} alt={block.caption || 'Note image'} className="h-full w-full object-contain" />
                             </button>
                           ) : (
-                            <div
-                              style={{ height }}
-                              className="flex w-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2"
-                            >
+                            <div className="flex size-full items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-2">
                               <FileImage size={28} className="text-muted" />
                             </div>
                           )}
@@ -455,9 +471,9 @@ export function NotesPanel() {
 
                     <div className="space-y-3">
                       {contentBlocks.map((block) => block.type === 'equation' ? (
-                        <div key={block.id} className="rounded-lg bg-surface-2 p-3">
+                        <div key={block.id} className="scrollbar-thin overflow-x-auto rounded-lg bg-surface-2 p-3">
                           <div
-                            className="text-sm"
+                            className="min-w-max text-sm"
                             dangerouslySetInnerHTML={{ __html: renderFormula(block.content) }}
                           />
                           {block.caption && (
@@ -512,6 +528,16 @@ export function NotesPanel() {
                         <Badge tone={note.verified ? 'success' : 'warning'}>
                           {note.verified ? <Check size={11} /> : null} {note.verified ? 'Verified' : 'Unverified'}
                         </Badge>
+                        {!note.verified && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary !px-2 !py-1 !text-[0.65rem]"
+                            onClick={() => void storeNote({ ...note, verified: true })}
+                            title="Mark this concept as verified"
+                          >
+                            <Check size={12} /> Verify
+                          </button>
+                        )}
                         <Badge tone="neutral">{note.source}</Badge>
                         <button
                           type="button"
