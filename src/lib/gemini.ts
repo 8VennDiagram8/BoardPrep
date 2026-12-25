@@ -47,15 +47,33 @@ export async function requestGeneratedNote(input: {
   subjectName: string
   topicName: string
   questions: Array<{ prompt: string; explanation: string }>
+  light?: boolean
 }): Promise<GeneratedNote> {
-  const response = await fetch('/api/generate-notes', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
-  const data = (await response.json().catch(() => ({}))) as GeneratedNote & { error?: string }
-  if (!response.ok) throw new Error(data.error ?? `Request failed with status ${response.status}.`)
-  return data
+  async function call(light: boolean) {
+    const response = await fetch('/api/generate-notes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...input, light }),
+    })
+    const data = (await response.json().catch(() => ({}))) as GeneratedNote & { error?: string }
+    if (!response.ok) {
+      throw Object.assign(new Error(data.error ?? `Request failed with status ${response.status}.`), {
+        status: response.status,
+      })
+    }
+    return data
+  }
+
+  try {
+    return await call(false)
+  } catch (error) {
+    const status = (error as { status?: number } | null)?.status
+    if (!input.light && (status === 502 || status === 503 || status === 504)) {
+      // Retry once with a lighter request if the first generation hit a gateway timeout.
+      return call(true)
+    }
+    throw error
+  }
 }
 
 export interface TopicCandidate {

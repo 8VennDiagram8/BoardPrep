@@ -101,6 +101,7 @@ function geminiApiPlugin() {
             programName?: string
             subjectName?: string
             topicName?: string
+            light?: boolean
             questions?: Array<{ prompt?: string; explanation?: string }>
           }
           if (!body.questions?.length || !body.subjectName) {
@@ -115,6 +116,7 @@ function geminiApiPlugin() {
                 prompt: item.prompt ?? '',
                 explanation: item.explanation ?? '',
               })),
+              light: body.light,
             },
             getApiKey(),
           )

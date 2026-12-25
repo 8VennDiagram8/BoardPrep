@@ -10,6 +10,7 @@ export const GEMINI_MODEL = 'gemini-3.6-flash'
 export const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const
 
 class ModelOverloadedError extends Error {}
+class ModelTimedOutError extends Error {}
 
 function isOverload(status: number, message: string): boolean {
   return (
@@ -27,27 +28,36 @@ async function callModel(
   apiKey: string,
   responseSchema: Record<string, unknown>,
   maxOutputTokens: number,
+  timeoutMs = 25_000,
 ): Promise<string> {
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema,
-          thinkingConfig: { thinkingLevel: 'LOW' },
-          maxOutputTokens,
+  let response: Response
+  try {
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
         },
-      }),
-      signal: AbortSignal.timeout(120_000),
-    },
-  )
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema,
+            thinkingConfig: { thinkingLevel: 'LOW' },
+            maxOutputTokens,
+          },
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    )
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      throw new ModelTimedOutError(`The AI service timed out on ${model}.`)
+    }
+    throw error
+  }
 
   const raw = (await response.json().catch(() => ({}))) as Record<string, unknown>
   if (!response.ok) {
@@ -71,18 +81,26 @@ async function requestWithFallback<T>(
   schema: Record<string, unknown>,
   maxOutputTokens: number,
   parse: (text: string) => T,
+  options?: { timeoutMs?: number; totalDeadlineMs?: number; models?: readonly string[] },
 ): Promise<T> {
-  const models: readonly string[] = [GEMINI_MODEL, ...FALLBACK_MODELS]
+  const models: readonly string[] = options?.models ?? [GEMINI_MODEL, ...FALLBACK_MODELS]
+  const timeoutMs = options?.timeoutMs ?? 25_000
+  const deadline = Date.now() + (options?.totalDeadlineMs ?? timeoutMs * models.length)
+  let lastError: unknown
   for (let index = 0; index < models.length; index += 1) {
+    const remaining = deadline - Date.now()
+    if (remaining < 1500) break
     const model = models[index]
     try {
-      return parse(await callModel(model, parts, apiKey, schema, maxOutputTokens))
+      return parse(await callModel(model, parts, apiKey, schema, maxOutputTokens, Math.min(timeoutMs, remaining)))
     } catch (error) {
-      if (!(error instanceof ModelOverloadedError) || index === models.length - 1) throw error
-      console.warn(`[Studdi] ${model} is overloaded — trying ${models[index + 1]}.`)
+      lastError = error
+      const retryable = error instanceof ModelOverloadedError || error instanceof ModelTimedOutError
+      if (!retryable || index === models.length - 1) throw error
+      console.warn(`[Studdi] ${model} unavailable — trying ${models[index + 1]}.`, error)
     }
   }
-  throw new Error('The AI service is at capacity. Please try again shortly.')
+  throw lastError instanceof Error ? lastError : new Error('The AI service is at capacity. Please try again shortly.')
 }
 
 export interface TopicCandidate {
@@ -551,6 +569,7 @@ export interface NoteGenerationInput {
   subjectName: string
   topicName: string
   questions: Array<{ prompt: string; explanation: string }>
+  light?: boolean
 }
 
 const noteSchema = {
@@ -584,7 +603,12 @@ const noteSchema = {
 }
 
 export async function generateStudyNote(input: NoteGenerationInput, apiKey: string) {
-  const source = input.questions.slice(0, 40)
+  // Keep the prompt small so serverless generation finishes well before gateway timeouts.
+  const maxQuestions = input.light ? 5 : 12
+  const source = input.questions.slice(0, maxQuestions).map((item) => ({
+    prompt: item.prompt.slice(0, input.light ? 220 : 320),
+    explanation: item.explanation.slice(0, input.light ? 280 : 420),
+  }))
   const prompt = [
     'You are a board exam reviewer preparing study notes from an existing question bank.',
     '',
@@ -596,7 +620,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     'Source questions and solutions:',
     ...source.map((item, index) => `${index + 1}. Q: ${item.prompt}\n   Solution: ${item.explanation}`),
     '',
-    'Return 4 to 8 concept objects in "concepts". Each concept has a short "title" naming that single idea, an optional short "label" (subtopic tag), and its own "blocks" array.',
+    `Return ${input.light ? '2 to 3' : '3 to 5'} concept objects in "concepts". Each concept has a short "title" naming that single idea, an optional short "label" (subtopic tag), and its own "blocks" array (1 to ${input.light ? 2 : 3} blocks).`,
     'Keep each concept card focused on ONE idea; put its explanation and any relevant formula in the same card, never mix multiple unrelated concepts in one card.',
     'Each block has a type: "text", "equation" or "image".',
     '- "text": a short concept, definition, explanation or description.',
@@ -608,7 +632,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     'Return ONLY a JSON object matching the response schema.',
   ].join('\n')
 
-  return requestWithFallback([{ text: prompt }], apiKey, noteSchema, 16384, (text) => {
+  return requestWithFallback([{ text: prompt }], apiKey, noteSchema, input.light ? 4096 : 8192, (text) => {
     let parsed: {
       concepts?: Array<{
         title?: unknown
@@ -650,7 +674,9 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
       throw new Error('No usable note content was generated. Please try again.')
     }
     return { title: concepts[0].title, blocks: concepts[0].blocks, concepts }
-  })
+  }, input.light
+    ? { timeoutMs: 12_000, totalDeadlineMs: 16_000, models: [FALLBACK_MODELS[0], GEMINI_MODEL] as readonly string[] }
+    : { timeoutMs: 20_000, totalDeadlineMs: 28_000 })
 }
 
 /** Extracts questions and answers from a base64-encoded PDF. */
