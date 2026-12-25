@@ -573,16 +573,16 @@ export function NotesPanel() {
                     )}
                     style={frameColor ? { borderColor: frameColor } : undefined}
                   >
-                    <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:px-5">
-                      <h3 className="heading min-w-0 flex-1 text-base">{note.title}</h3>
-                      <div className="ml-auto flex shrink-0 items-center gap-2">
+                    <div className="border-b border-line px-4 py-3 sm:px-5">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
                         {note.label && (
                           <span
-                            className="inline-flex items-center gap-1 rounded-full border-2 px-2 py-0.5 text-[0.7rem] font-bold"
+                            className="inline-flex max-w-[9rem] items-center gap-1 truncate rounded-full border-2 px-2 py-0.5 text-[0.65rem] font-bold"
                             style={{ borderColor: note.labelColor, color: note.labelColor }}
+                            title={note.label}
                           >
-                            <span className="size-2 rounded-full" style={{ backgroundColor: note.labelColor }} />
-                            {note.label}
+                            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: note.labelColor }} />
+                            <span className="truncate">{note.label}</span>
                           </span>
                         )}
                         <Badge tone={note.verified ? 'success' : 'warning'}>
@@ -616,6 +616,7 @@ export function NotesPanel() {
                           <Trash2 size={13} />
                         </button>
                       </div>
+                      <h3 className="heading mt-2 text-left text-base leading-snug">{note.title}</h3>
                     </div>
 
                     <div className="p-4 sm:p-5">

@@ -8,17 +8,62 @@ function escapeHtml(text: string): string {
 }
 
 /**
- * Wrap unbraced subscripts and superscripts so multi-letter indices stay together.
- * "V_final" -> "V_{final}", "X_2" -> "X_{2}", "e^-t" -> "e^{-t}".
+ * Convert friendly plain-Unicode scientific notation into KaTeX-ready LaTeX:
+ * - brace multi-character indices: V_final -> V_{final}, X_2 -> X_{2}
+ * - stack top-level fractions: (V_{L})/(L) -> \frac{(V_{L})}{(L)}
+ * - use proper LaTeX operators for × ÷ − √ ≈ ≤ ≥
  */
 export function braceIndices(text: string): string {
-  return text
+  let out = text
     .replace(/_(\{[^{}]+\}|[A-Za-z0-9]+)/g, (_, token: string) =>
       token.startsWith('{') ? `_${token}` : `_{${token}}`,
     )
-    .replace(/\^(\{[^{}]+\}|[A-Za-z0-9+\-]+)/g, (_, token: string) =>
+    .replace(/\^(\{[^{}]+\}|[A-Za-z0-9+\-−]+)/g, (_, token: string) =>
       token.startsWith('{') ? `^${token}` : `^{${token}}`,
     )
+    // Wrap square roots so the radical covers the full radicand.
+    .replace(/√\(([^()]+)\)/g, '\\sqrt{$1}')
+    .replace(/√([A-Za-z0-9]+)/g, '\\sqrt{$1}')
+    .replace(/−/g, '-')
+    .replace(/×/g, '\\times ')
+    .replace(/÷/g, '\\div ')
+    .replace(/≈/g, '\\approx ')
+    .replace(/≤/g, '\\leq ')
+    .replace(/≥/g, '\\geq ')
+
+  // Split on top-level '/' (outside braces) and stack each fraction.
+  const segments: string[] = []
+  let depth = 0
+  let current = ''
+  for (const ch of out) {
+    if (ch === '{') depth += 1
+    if (ch === '}' && depth > 0) depth -= 1
+    if (ch === '/' && depth === 0) {
+      segments.push(current)
+      current = ''
+    } else {
+      current += ch
+    }
+  }
+  segments.push(current)
+
+  if (segments.length > 1) {
+    let result = segments[0]
+    for (let index = 1; index < segments.length; index += 1) {
+      const leftMatch = result.match(/(\([^()]*\)|[A-Za-z0-9_{}^\\]+\s*)$/)
+      const rightMatch = segments[index].match(/^(\s*\([^()]*\)|[A-Za-z0-9_{}^\\]+)/)
+      if (leftMatch && rightMatch) {
+        const left = leftMatch[1].trim()
+        const right = rightMatch[1].trim()
+        result = `${result.slice(0, result.length - leftMatch[1].length)}\\frac{${left}}{${right}}${segments[index].slice(rightMatch[1].length)}`
+      } else {
+        result = `${result}/${segments[index]}`
+      }
+    }
+    out = result
+  }
+
+  return out
 }
 
 /** Render caption text with X_2 -> X<sub>2</sub> and R^2 -> R<sup>2</sup>. */
