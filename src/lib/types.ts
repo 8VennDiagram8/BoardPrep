@@ -126,6 +126,8 @@ export interface NoteBlock {
   type: NoteBlockType
   content: string
   caption?: string
+  /** Subtopic heading inside a section card. */
+  heading?: boolean
   /** Fixed display size (px) and alignment for image blocks. */
   imageWidth?: number
   imageHeight?: number

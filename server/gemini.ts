@@ -572,36 +572,43 @@ export interface NoteGenerationInput {
   light?: boolean
 }
 
+const noteBlockSchema = {
+  type: 'OBJECT',
+  properties: {
+    type: { type: 'STRING', enum: ['text', 'equation', 'image'] },
+    content: { type: 'STRING' },
+    caption: { type: 'STRING' },
+  },
+  required: ['type', 'content'],
+}
+
 const noteSchema = {
   type: 'OBJECT',
   properties: {
-    sectionTitle: { type: 'STRING' },
-    concepts: {
+    sections: {
       type: 'ARRAY',
       items: {
         type: 'OBJECT',
         properties: {
-          title: { type: 'STRING' },
-          label: { type: 'STRING' },
-          description: { type: 'STRING' },
-          blocks: {
+          sectionTitle: { type: 'STRING' },
+          subtopics: {
             type: 'ARRAY',
             items: {
               type: 'OBJECT',
               properties: {
-                type: { type: 'STRING', enum: ['text', 'equation', 'image'] },
-                content: { type: 'STRING' },
-                caption: { type: 'STRING' },
+                title: { type: 'STRING' },
+                description: { type: 'STRING' },
+                blocks: { type: 'ARRAY', items: noteBlockSchema },
               },
-              required: ['type', 'content'],
+              required: ['title', 'description', 'blocks'],
             },
           },
         },
-        required: ['title', 'description', 'blocks'],
+        required: ['sectionTitle', 'subtopics'],
       },
     },
   },
-  required: ['sectionTitle', 'concepts'],
+  required: ['sections'],
 }
 
 export async function generateStudyNote(input: NoteGenerationInput, apiKey: string) {
@@ -616,17 +623,19 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     '',
     `Exam: ${input.programName}. Subject: ${input.subjectName}. Topic: ${input.topicName}.`,
     '',
-    'Turn the underlying ideas in these questions and solutions into SEPARATE study note cards organised as a section with subtopics.',
+    'Turn the underlying ideas in these questions and solutions into study note cards grouped by SECTION.',
     'Do NOT copy questions verbatim and do NOT write new quiz questions. Summarize the knowledge instead.',
     '',
     'Source questions and solutions:',
     ...source.map((item, index) => `${index + 1}. Q: ${item.prompt}\n   Solution: ${item.explanation}`),
     '',
-    `Return a "sectionTitle" naming the overall section (e.g. "Transistor Operation"), and ${input.light ? '2 to 3' : '3 to 5'} "concepts" — one per distinct subtopic of that section (e.g. "Active Region", "Saturation Region", "Cutoff Region").`,
-    'Each concept has:',
-    '- "title": the short subtopic title (e.g. "Active Region").',
-    '- "description": 1 to 3 sentences explaining that subtopic.',
-    `- "blocks" (1 to ${input.light ? 2 : 3} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation" or "image" blocks after it, keeping every card focused on ONE subtopic.`,
+    `Return ${input.light ? '1 to 2' : '1 to 4'} "sections". Each section becomes ONE note card: multiple related subtopics that belong to the same section title MUST be grouped into that SINGLE section card (e.g. section "Transistor Operation" containing subtopics "Active Region", "Saturation Region", "Cutoff Region"). If subtopics belong to different section titles, put them in SEPARATE section cards — never split one section across cards and never mix subtopics from different sections in one card.`,
+    'Each section has:',
+    '- "sectionTitle": the broad section name (e.g. "Transistor Operation").',
+    `- "subtopics": ${input.light ? '2 to 3' : '2 to 5'} distinct subtopics under that section, each with:`,
+    '  - "title": the short subtopic title (e.g. "Active Region").',
+    '  - "description": 1 to 3 sentences explaining that subtopic.',
+    `  - "blocks" (1 to ${input.light ? 2 : 3} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation" or "image" blocks after it.`,
     'Each block has a type: "text", "equation" or "image".',
     '- "equation": a formula written in plain Unicode text. NEVER use LaTeX backslashes or dollar signs — use √ × ÷ Ω μ φ Δ Σ ∫ ≈ ≤ ≥ ² ³ and forms like "V_{CC} = 12 V". ALWAYS wrap subscripts and superscripts in braces so the WHOLE index is lowered/raised, e.g. "V_{final} = V_{CC} × (1 − e^{−t/τ})", "I_{C} = β × I_{B}", "X_{2}", "R_{load}", "f_{max}". NEVER write "V_final" or "Vfinal" without braces.',
     '- Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful. Put EACH variable or statement on its OWN line separated by a newline (\\n), never with commas — e.g. "V_{CC} = supply voltage (V)\\nV_{final} = final capacitor voltage (V)" or just "f = 60 Hz". NEVER repeat the formula itself as the caption.',
@@ -637,16 +646,15 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
   ].join('\n')
 
   return requestWithFallback([{ text: prompt }], apiKey, noteSchema, input.light ? 4096 : 8192, (text) => {
+    type RawBlock = { type?: unknown; content?: unknown; caption?: unknown }
+    type RawSubtopic = { title?: unknown; description?: unknown; blocks?: RawBlock[] }
+    type RawSection = { sectionTitle?: unknown; subtopics?: RawSubtopic[] }
     let parsed: {
+      sections?: RawSection[]
       sectionTitle?: unknown
-      concepts?: Array<{
-        title?: unknown
-        label?: unknown
-        description?: unknown
-        blocks?: Array<{ type?: unknown; content?: unknown; caption?: unknown }>
-      }>
+      concepts?: Array<RawSubtopic & { label?: unknown; sectionTitle?: unknown }>
       title?: unknown
-      blocks?: Array<{ type?: unknown; content?: unknown; caption?: unknown }>
+      blocks?: RawBlock[]
     }
     try {
       parsed = JSON.parse(stripCodeFence(text)) as typeof parsed
@@ -659,7 +667,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
         .replace(/[{}]/g, '')
         .replace(/[^a-z0-9]/gi, '')
         .toLowerCase()
-    const mapBlocks = (blocks: Array<{ type?: unknown; content?: unknown; caption?: unknown }> = []) =>
+    const mapBlocks = (blocks: RawBlock[] = []) =>
       blocks
         .filter((block) => ['text', 'equation', 'image'].includes(String(block.type)))
         .map((block, index) => {
@@ -676,19 +684,14 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
         })
         .filter((block) => block.content)
 
-    const rawConcepts = Array.isArray(parsed.concepts) && parsed.concepts.length > 0
-      ? parsed.concepts
-      : [{ title: parsed.title, description: undefined, blocks: parsed.blocks }]
-
-    const concepts = rawConcepts
-      .map((concept) => {
-        const title = typeof concept.title === 'string' ? concept.title.trim() : ''
-        const description = typeof concept.description === 'string' ? concept.description.trim() : ''
-        const mapped = mapBlocks(concept.blocks)
-        // First text block carries the subtopic title + its description/explanation caption.
-        if (title && description && mapped.length > 0 && mapped[0].type === 'text') {
+    const mapSubtopic = (raw: RawSubtopic) => {
+      const title = typeof raw.title === 'string' ? raw.title.trim() : ''
+      const description = typeof raw.description === 'string' ? raw.description.trim() : ''
+      const mapped = mapBlocks(raw.blocks)
+      if (title && description) {
+        if (mapped.length > 0 && mapped[0].type === 'text') {
           mapped[0] = { ...mapped[0], content: title, caption: description }
-        } else if (title && description) {
+        } else {
           mapped.unshift({
             id: `gen-block-0-${crypto.randomUUID()}`,
             type: 'text',
@@ -696,22 +699,51 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
             caption: description,
           })
         }
-        return {
-          title,
-          label: typeof concept.label === 'string' ? concept.label.trim() : undefined,
-          description,
-          blocks: mapped,
-        }
-      })
-      .filter((concept) => concept.title && concept.blocks.length > 0)
+      }
+      return { title, description, blocks: mapped }
+    }
 
-    if (concepts.length === 0) {
+    // Normalise both the new grouped schema and legacy concept-list responses.
+    let rawSections: RawSection[] = []
+    if (Array.isArray(parsed.sections) && parsed.sections.length > 0) {
+      rawSections = parsed.sections
+    } else if (Array.isArray(parsed.concepts) && parsed.concepts.length > 0) {
+      const groups = new Map<string, RawSubtopic[]>()
+      for (const concept of parsed.concepts) {
+        const key = typeof concept.sectionTitle === 'string' && concept.sectionTitle.trim()
+          ? concept.sectionTitle.trim()
+          : typeof concept.label === 'string' && concept.label.trim()
+            ? concept.label.trim()
+            : (typeof parsed.sectionTitle === 'string' && parsed.sectionTitle.trim()) || 'Study Notes'
+        const list = groups.get(key) ?? []
+        list.push(concept)
+        groups.set(key, list)
+      }
+      rawSections = [...groups].map(([sectionTitle, subtopics]) => ({ sectionTitle, subtopics }))
+    } else {
+      rawSections = [{
+        sectionTitle: typeof parsed.sectionTitle === 'string' ? parsed.sectionTitle.trim() : undefined,
+        subtopics: [{ title: parsed.title, description: undefined, blocks: parsed.blocks }],
+      }]
+    }
+
+    const sections = rawSections
+      .map((section) => ({
+        sectionTitle: typeof section.sectionTitle === 'string' ? section.sectionTitle.trim() : '',
+        subtopics: (section.subtopics ?? []).map(mapSubtopic).filter((s) => s.title && s.blocks.length > 0),
+      }))
+      .filter((section) => section.sectionTitle && section.subtopics.length > 0)
+
+    if (sections.length === 0) {
       throw new Error('No usable note content was generated. Please try again.')
     }
-    const sectionTitle = typeof parsed.sectionTitle === 'string' && parsed.sectionTitle.trim()
+    const concepts = sections.flatMap((section) =>
+      section.subtopics.map((subtopic) => ({ ...subtopic, sectionTitle: section.sectionTitle })),
+    )
+    const fallbackTitle = typeof parsed.sectionTitle === 'string' && parsed.sectionTitle.trim()
       ? parsed.sectionTitle.trim()
-      : concepts[0].title
-    return { sectionTitle, title: sectionTitle, blocks: concepts[0].blocks, concepts }
+      : sections[0].sectionTitle
+    return { sectionTitle: fallbackTitle, title: fallbackTitle, blocks: sections[0].subtopics[0].blocks, concepts, sections }
   }, input.light
     ? { timeoutMs: 12_000, totalDeadlineMs: 16_000, models: [FALLBACK_MODELS[0], GEMINI_MODEL] as readonly string[] }
     : { timeoutMs: 20_000, totalDeadlineMs: 28_000 })

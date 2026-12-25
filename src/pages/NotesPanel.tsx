@@ -152,19 +152,40 @@ export function NotesPanel() {
         questions: bankQuestions.map((item) => ({ prompt: item.prompt, explanation: item.explanation })),
       })
       const topicLabel = catalog.topics.find((item) => item.id === activeTopicId)?.name ?? ''
-      const sectionTitle = generated.sectionTitle?.trim() || generated.title || topicLabel
-      const concepts = generated.concepts?.length
-        ? generated.concepts
-        : [{ title: generated.title, label: undefined, description: undefined, blocks: generated.blocks }]
+      // Grouped sections from Gemini; fall back to grouping flat concepts by section/label.
+      const sections = generated.sections?.length
+        ? generated.sections
+        : (() => {
+            const concepts = generated.concepts?.length
+              ? generated.concepts
+              : [{ title: generated.title, description: undefined, blocks: generated.blocks, sectionTitle: generated.sectionTitle }]
+            const groups = new Map<string, typeof concepts>()
+            for (const concept of concepts) {
+              const key = concept.sectionTitle?.trim() || concept.label?.trim() || generated.sectionTitle?.trim() || topicLabel
+              const list = groups.get(key) ?? []
+              list.push(concept)
+              groups.set(key, list)
+            }
+            return [...groups].map(([sectionTitle, subtopics]) => ({ sectionTitle, subtopics }))
+          })()
       const basePosition = notes.filter((item) => item.topicId === activeTopicId).length
-      const created: StudyNote[] = concepts
-        .filter((concept) => concept.title && concept.blocks.length > 0)
-        .map((concept, index) => {
-          const blocks = concept.blocks.map((block) => ({ ...block, id: `block-${createId()}` }))
-          if (concept.description && blocks[0]?.type === 'text') {
-            blocks[0] = { ...blocks[0], content: concept.title, caption: concept.description }
-          } else if (concept.description) {
-            blocks.unshift({ id: `block-${createId()}`, type: 'text', content: concept.title, caption: concept.description })
+      let totalSubtopics = 0
+      const created: StudyNote[] = sections
+        .filter((section) => section.sectionTitle && section.subtopics.length > 0)
+        .map((section, index) => {
+          const blocks: StudyNote['blocks'] = []
+          for (const subtopic of section.subtopics) {
+            const mapped: StudyNote['blocks'] = subtopic.blocks.map((block) => ({ ...block, id: `block-${createId()}` }))
+            if (subtopic.title && subtopic.description) {
+              if (mapped[0]?.type === 'text') {
+                mapped[0] = { ...mapped[0], content: subtopic.title, caption: subtopic.description }
+              } else {
+                mapped.unshift({ id: `block-${createId()}`, type: 'text', content: subtopic.title, caption: subtopic.description })
+              }
+            }
+            if (mapped[0]?.type === 'text') mapped[0] = { ...mapped[0], heading: true }
+            blocks.push(...mapped)
+            totalSubtopics += 1
           }
           return {
             id: `note-${createId()}`,
@@ -172,11 +193,9 @@ export function NotesPanel() {
             programId,
             subjectId: activeSubjectId,
             topicId: activeTopicId,
-            // Section title (e.g. "Transistor Operation") shared across all concept cards.
-            title: sectionTitle,
+            title: section.sectionTitle,
             blocks,
-            // Subtopic title (e.g. "Active Region") as the colour-coded tag.
-            label: concept.title,
+            label: section.subtopics.length > 1 ? section.sectionTitle : section.subtopics[0].title,
             labelColor: LABEL_COLORS[index % LABEL_COLORS.length],
             position: basePosition + index,
             verified: false,
@@ -187,7 +206,7 @@ export function NotesPanel() {
       for (const note of created) {
         await storeNote(note)
       }
-      setNotice(`Created ${created.length} concept card${created.length === 1 ? '' : 's'}. Review and verify each one.`)
+      setNotice(`Created ${created.length} section card${created.length === 1 ? '' : 's'} with ${totalSubtopics} subtopic${totalSubtopics === 1 ? '' : 's'}. Review and verify each one.`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not fetch concepts.')
     } finally {
@@ -517,7 +536,7 @@ export function NotesPanel() {
                         <div key={block.id}>
                           <p className={cn(
                             'whitespace-pre-wrap break-words leading-relaxed text-ink/90',
-                            block.content.trim() === note.title || block.content.trim() === note.label
+                            block.heading || block.content.trim() === note.title || block.content.trim() === note.label
                               ? 'text-sm font-bold'
                               : 'text-sm',
                           )}>
