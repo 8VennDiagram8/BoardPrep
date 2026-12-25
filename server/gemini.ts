@@ -624,7 +624,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     'Keep each concept card focused on ONE idea; put its explanation and any relevant formula in the same card, never mix multiple unrelated concepts in one card.',
     'Each block has a type: "text", "equation" or "image".',
     '- "text": a short concept, definition, explanation or description.',
-    '- "equation": a formula written in plain Unicode text. NEVER use LaTeX, dollar signs or backslashes — use √ × ÷ Ω μ φ Δ Σ ∫ ≈ ≤ ≥ ² ³ and forms like "Vrms = Vp / √2".',
+    '- "equation": a formula written in plain Unicode text. NEVER use LaTeX, dollar signs or backslashes — use √ × ÷ Ω μ φ Δ Σ ∫ ≈ ≤ ≥ ² ³ and forms like "Vrms = Vp / √2". Leave "caption" empty for equation blocks; never repeat the formula in a caption.',
     '- "image": only when a diagram would genuinely help; content should be a brief description of the image to add, not a URL.',
     'Add an optional short caption when useful.',
     '',
@@ -650,12 +650,18 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     const mapBlocks = (blocks: Array<{ type?: unknown; content?: unknown; caption?: unknown }> = []) =>
       blocks
         .filter((block) => ['text', 'equation', 'image'].includes(String(block.type)))
-        .map((block, index) => ({
-          id: `gen-block-${index}-${crypto.randomUUID()}`,
-          type: block.type as 'text' | 'equation' | 'image',
-          content: typeof block.content === 'string' ? block.content.trim() : '',
-          caption: typeof block.caption === 'string' ? block.caption.trim() : undefined,
-        }))
+        .map((block, index) => {
+          const content = typeof block.content === 'string' ? block.content.trim() : ''
+          const rawCaption = typeof block.caption === 'string' ? block.caption.trim() : undefined
+          const normalize = (text: string) => text.replace(/\s+/g, ' ').toLowerCase()
+          const caption = rawCaption && normalize(rawCaption) !== normalize(content) ? rawCaption : undefined
+          return {
+            id: `gen-block-${index}-${crypto.randomUUID()}`,
+            type: block.type as 'text' | 'equation' | 'image',
+            content,
+            caption,
+          }
+        })
         .filter((block) => block.content)
 
     const rawConcepts = Array.isArray(parsed.concepts) && parsed.concepts.length > 0

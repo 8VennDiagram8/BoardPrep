@@ -51,6 +51,15 @@ function renderFormula(latex: string): string {
   }
 }
 
+/** Hide captions that merely repeat the block's own content (e.g. duplicate formula text). */
+function visibleCaption(block: NoteBlock): string {
+  const caption = (block.caption ?? '').trim()
+  if (!caption) return ''
+  const normalize = (text: string) => text.replace(/\s+/g, ' ').toLowerCase()
+  if (normalize(caption) === normalize(block.content.trim())) return ''
+  return caption
+}
+
 export function NotesPanel() {
   const { catalog, notes, storeNote, removeNote, reorderNotes, availablePrograms } = useApp()
   const { user } = useAuth()
@@ -476,17 +485,17 @@ export function NotesPanel() {
                             className="min-w-max text-sm"
                             dangerouslySetInnerHTML={{ __html: renderFormula(block.content) }}
                           />
-                          {block.caption && (
+                          {visibleCaption(block) && (
                             <p className="mt-2 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-muted">
-                              {block.caption}
+                              {visibleCaption(block)}
                             </p>
                           )}
                         </div>
                       ) : (
                         <div key={block.id}>
                           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink/90">{block.content}</p>
-                          {block.caption && (
-                            <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted">{block.caption}</p>
+                          {visibleCaption(block) && (
+                            <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted">{visibleCaption(block)}</p>
                           )}
                         </div>
                       ))}
@@ -704,7 +713,7 @@ function NoteEditor({
         )}
         <textarea
           className="input mt-2 min-h-12 resize-y !py-1.5 !text-xs"
-          value={block.caption ?? ''}
+          value={visibleCaption(block)}
           onChange={(event) => onBlock(block.id, { caption: event.target.value })}
           placeholder="Caption / explanation (multi-line)…"
         />
