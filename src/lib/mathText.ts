@@ -31,8 +31,11 @@ function unwrapOuterParens(value: string): string {
 
 /** True when parentheses wrap only a single variable/index/power, so they can be removed. */
 function isSimpleTerm(inner: string): boolean {
-  const withoutIndices = inner.replace(/[_{}^][A-Za-z0-9+\-/\s]+/g, '')
-  return /^[A-Za-z0-9πθλρτΩμφΔΣ∫√]+$/.test(withoutIndices.replace(/\\[a-z]+/g, ''))
+  const stripped = inner
+    .replace(/\_\{[^{}]*\}|\^[A-Za-z0-9+\-]*\}?/g, '')
+    .replace(/_[A-Za-z0-9]+/g, '')
+    .replace(/[{}()]/g, '')
+  return /^[0-9A-Za-zπθλρτΩμφΔ]+$/.test(stripped) && stripped.trim().length > 0
 }
 
 /** Drop parentheses around single terms: (I^{2})R -> I^{2}R; keep (a + b)^{2}. */
@@ -41,17 +44,61 @@ function stripRedundantParens(text: string): string {
   for (let pass = 0; pass < 5; pass += 1) {
     let changed = false
     result = result.replace(/\(([^()]+)\)/g, (match, inner: string, offset: number, full: string) => {
+      const before = full.slice(0, offset).trimEnd()
       // Keep function arguments such as V_{c}(t) or f(x).
-      if (/[A-Za-z0-9}]$/.test(full.slice(0, offset).trimEnd())) return match
+      if (/[A-Za-z0-9}]$/.test(before) && /^[A-Za-zπθλρτΩμφΔ]$/.test(inner.trim())) return match
       if (isSimpleTerm(inner)) {
         changed = true
-        return inner
+        // Implicit multiplication: R_{D}(2R_{D}) -> R_{D} \times 2R_{D}.
+        return /[A-Za-z0-9}]$/.test(before) && /^\d/.test(inner.trim())
+          ? ` \\times ${inner.trim()}`
+          : inner
       }
       return match
     })
     if (!changed) break
   }
   return result
+}
+
+/** Extract the trailing factor before a top-level '/' (balanced-paren aware). */
+function trailingFactor(input: string): { factor: string; start: number } {
+  let end = input.length
+  while (end > 0 && input[end - 1] === ' ') end -= 1
+  let depth = 0
+  let index = end - 1
+  for (; index >= 0; index -= 1) {
+    const ch = input[index]
+    if (ch === ')' || ch === '}') depth += 1
+    else if (ch === '(' || ch === '{') {
+      if (depth === 0) break
+      depth -= 1
+    } else if (depth === 0 && (ch === '=' || ch === '+' || ch === '-' || ch === ' ' || ch === '/' || (ch === '\\' && input.slice(index).startsWith('\\times')))) {
+      break
+    }
+  }
+  let start = index + 1
+  while (start < end && input[start] === ' ') start += 1
+  return { factor: input.slice(start, end), start }
+}
+
+/** Extract the leading factor after a top-level '/' (balanced-paren aware). */
+function leadingFactor(input: string): { factor: string; end: number } {
+  let start = 0
+  while (start < input.length && input[start] === ' ') start += 1
+  let depth = 0
+  let index = start
+  for (; index < input.length; index += 1) {
+    const ch = input[index]
+    if (ch === '(' || ch === '{') depth += 1
+    else if (ch === ')' || ch === '}') {
+      if (depth === 0) break
+      depth -= 1
+    } else if (depth === 0 && (ch === '=' || ch === '+' || ch === '-' || ch === ' ' || ch === '/' || (ch === '\\' && input.slice(index).startsWith('\\times')))) {
+      break
+    }
+  }
+  return { factor: input.slice(start, index), end: index }
 }
 
 /**
@@ -97,12 +144,10 @@ export function braceIndices(text: string): string {
   if (segments.length > 1) {
     let result = segments[0]
     for (let index = 1; index < segments.length; index += 1) {
-      const leftMatch = result.match(/(\([^()]*\)|[A-Za-z0-9_{}^\\]+\s*)$/)
-      const rightMatch = segments[index].match(/^(\s*\([^()]*\)|[A-Za-z0-9_{}^\\]+)/)
-      if (leftMatch && rightMatch) {
-        const left = unwrapOuterParens(leftMatch[1])
-        const right = unwrapOuterParens(rightMatch[1])
-        result = `${result.slice(0, result.length - leftMatch[1].length)}\\frac{${left}}{${right}}${segments[index].slice(rightMatch[1].length)}`
+      const left = trailingFactor(result)
+      const right = leadingFactor(segments[index])
+      if (left.factor && right.factor) {
+        result = `${result.slice(0, left.start)}\\frac{${unwrapOuterParens(left.factor)}}{${unwrapOuterParens(right.factor)}}${segments[index].slice(right.end)}`
       } else {
         result = `${result}/${segments[index]}`
       }
