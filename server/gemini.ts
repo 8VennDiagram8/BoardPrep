@@ -176,6 +176,7 @@ const NOTE_MATH_RULES = [
   '- Write like a rigorous mathematics textbook: formal, exact, concise notation with NO redundant parentheses. Only use parentheses where grouping changes the order of operations.',
   '- Write each equation in plain Unicode text with BRACED subscripts/superscripts so the whole index is formatted: "V_{final}", "V_{c}(t)", "I_{C}", "R_{load}", "X_{2}", "e^{−t/τ}". NEVER write "V_final", "Vfinal" or "V_f inal".',
   '- Write fractions as "numerator/denominator" with NO parentheses around simple terms: "I = V/R", "V_{L} = L × di/dt", "τ = R_{th}C". Use parentheses ONLY when a numerator or denominator contains a sum, e.g. "(R_{1}R_{2})/(R_{1} + R_{2})". NEVER write "(V)/(R)", "(di)/(dt)" or "L × (di/dt)". Fractions are rendered as upright stacked fractions automatically.',
+  '- NEVER wrap a single variable or powered variable in parentheses: write "P = I²R", "V = IR" or "E = ½CV²", NOT "P = (I²)R" or "V = (I)R". Parentheses are only for grouping sums/differences or function arguments like "V_{c}(t)".',
   '- NEVER chain multiple equations with "=" inside one equation block. Each "equation" block must hold exactly ONE formal, complete equation (e.g. one block for "τ = R_{th}C" and a separate block for "V_{c}(t) = V_{final}(1 − e^{−t/τ})").',
   '- Use formal Unicode operators × ÷ − ≈ ≤ ≥ ± √ Ω μ φ Δ Σ ∫ π θ λ ρ and NEVER LaTeX backslashes, dollar signs or Markdown math delimiters.',
   '- Keep "sectionTitle" short (2–4 words) and each subtopic "title" short (1–3 words) and light.',

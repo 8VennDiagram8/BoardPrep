@@ -29,6 +29,31 @@ function unwrapOuterParens(value: string): string {
   return result
 }
 
+/** True when parentheses wrap only a single variable/index/power, so they can be removed. */
+function isSimpleTerm(inner: string): boolean {
+  const withoutIndices = inner.replace(/[_{}^][A-Za-z0-9+\-/\s]+/g, '')
+  return /^[A-Za-z0-9πθλρτΩμφΔΣ∫√]+$/.test(withoutIndices.replace(/\\[a-z]+/g, ''))
+}
+
+/** Drop parentheses around single terms: (I^{2})R -> I^{2}R; keep (a + b)^{2}. */
+function stripRedundantParens(text: string): string {
+  let result = text
+  for (let pass = 0; pass < 5; pass += 1) {
+    let changed = false
+    result = result.replace(/\(([^()]+)\)/g, (match, inner: string, offset: number, full: string) => {
+      // Keep function arguments such as V_{c}(t) or f(x).
+      if (/[A-Za-z0-9}]$/.test(full.slice(0, offset).trimEnd())) return match
+      if (isSimpleTerm(inner)) {
+        changed = true
+        return inner
+      }
+      return match
+    })
+    if (!changed) break
+  }
+  return result
+}
+
 /**
  * Convert friendly plain-Unicode scientific notation into KaTeX-ready LaTeX:
  * - brace multi-character indices: V_final -> V_{final}, X_2 -> X_{2}
@@ -87,7 +112,7 @@ export function braceIndices(text: string): string {
     out = result
   }
 
-  return out
+  return stripRedundantParens(out)
 }
 
 /** Render caption text with X_2 -> X<sub>2</sub> and R^2 -> R<sup>2</sup>. */
