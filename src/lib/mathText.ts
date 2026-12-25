@@ -7,10 +7,32 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
+/** Remove balanced parentheses that wrap an entire operand (already grouped by \frac braces). */
+function unwrapOuterParens(value: string): string {
+  let result = value.trim()
+  while (result.startsWith('(') && result.endsWith(')')) {
+    let depth = 0
+    let wrapsAll = true
+    for (let index = 0; index < result.length; index += 1) {
+      if (result[index] === '(') depth += 1
+      if (result[index] === ')') {
+        depth -= 1
+        if (depth === 0 && index < result.length - 1) {
+          wrapsAll = false
+          break
+        }
+      }
+    }
+    if (!wrapsAll) break
+    result = result.slice(1, -1).trim()
+  }
+  return result
+}
+
 /**
  * Convert friendly plain-Unicode scientific notation into KaTeX-ready LaTeX:
  * - brace multi-character indices: V_final -> V_{final}, X_2 -> X_{2}
- * - stack top-level fractions: (V_{L})/(L) -> \frac{(V_{L})}{(L)}
+ * - stack top-level fractions without redundant parentheses: (V)/(R) -> \frac{V}{R}
  * - use proper LaTeX operators for × ÷ − √ ≈ ≤ ≥
  */
 export function braceIndices(text: string): string {
@@ -53,13 +75,15 @@ export function braceIndices(text: string): string {
       const leftMatch = result.match(/(\([^()]*\)|[A-Za-z0-9_{}^\\]+\s*)$/)
       const rightMatch = segments[index].match(/^(\s*\([^()]*\)|[A-Za-z0-9_{}^\\]+)/)
       if (leftMatch && rightMatch) {
-        const left = leftMatch[1].trim()
-        const right = rightMatch[1].trim()
+        const left = unwrapOuterParens(leftMatch[1])
+        const right = unwrapOuterParens(rightMatch[1])
         result = `${result.slice(0, result.length - leftMatch[1].length)}\\frac{${left}}{${right}}${segments[index].slice(rightMatch[1].length)}`
       } else {
         result = `${result}/${segments[index]}`
       }
     }
+    // Drop parentheses that wrap a standalone stacked fraction.
+    result = result.replace(/\(\s*(\\frac\{[^{}]*\}\{[^{}]*\})\s*\)/g, '$1')
     out = result
   }
 

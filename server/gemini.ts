@@ -173,9 +173,10 @@ const MATH_FORMAT_RULES = [
 
 /** Formal scientific notation rules for generated study-note equations. */
 const NOTE_MATH_RULES = [
+  '- Write like a rigorous mathematics textbook: formal, exact, concise notation with NO redundant parentheses. Only use parentheses where grouping changes the order of operations.',
   '- Write each equation in plain Unicode text with BRACED subscripts/superscripts so the whole index is formatted: "V_{final}", "V_{c}(t)", "I_{C}", "R_{load}", "X_{2}", "e^{−t/τ}". NEVER write "V_final", "Vfinal" or "V_f inal".',
-  '- Express fractions as "(numerator)/(denominator)" with parentheses around multi-term numerators or denominators, e.g. "(V_{L})/(L)", "(R_{1} × R_{2})/(R_{1} + R_{2})". They are rendered as upright stacked fractions.',
-  '- NEVER chain multiple equations with "=" inside one equation block. Each "equation" block must hold exactly ONE formal, complete equation (e.g. one block for "τ = R_{th} × C" and a separate block for "V_{c}(t) = V_{final} × (1 − e^{−t/τ})").',
+  '- Write fractions as "numerator/denominator" with NO parentheses around simple terms: "I = V/R", "V_{L} = L × di/dt", "τ = R_{th}C". Use parentheses ONLY when a numerator or denominator contains a sum, e.g. "(R_{1}R_{2})/(R_{1} + R_{2})". NEVER write "(V)/(R)", "(di)/(dt)" or "L × (di/dt)". Fractions are rendered as upright stacked fractions automatically.',
+  '- NEVER chain multiple equations with "=" inside one equation block. Each "equation" block must hold exactly ONE formal, complete equation (e.g. one block for "τ = R_{th}C" and a separate block for "V_{c}(t) = V_{final}(1 − e^{−t/τ})").',
   '- Use formal Unicode operators × ÷ − ≈ ≤ ≥ ± √ Ω μ φ Δ Σ ∫ π θ λ ρ and NEVER LaTeX backslashes, dollar signs or Markdown math delimiters.',
   '- Keep "sectionTitle" short (2–4 words) and each subtopic "title" short (1–3 words) and light.',
 ]
@@ -646,7 +647,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     '  - "description": 1 to 3 sentences explaining that subtopic.',
     `  - "blocks" (1 to ${input.light ? 2 : 3} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation" or "image" blocks after it.`,
     'Each block has a type: "text", "equation" or "image".',
-    '- "equation": ONE formal, standalone scientific equation per block — never concatenate several equations onto one line.',
+    '- "equation": ONE formal, standalone scientific equation per block — never concatenate several equations onto one line. Use minimal, textbook-style parentheses: no brackets around simple fractions or single variables.',
     '- Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful. Put EACH variable or statement on its OWN line separated by a newline (\\n), never with commas — e.g. "V_{CC} = supply voltage (V)\\nV_{final} = final capacitor voltage (V)" or just "f = 60 Hz". NEVER repeat the formula itself as the caption.',
     '- "image": only when a diagram would genuinely help; content should be a brief description of the image to add, not a URL.',
     '',
