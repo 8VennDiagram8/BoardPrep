@@ -1,5 +1,4 @@
 import katex from 'katex'
-import 'katex/dist/katex.min.css'
 import { MathfieldElement } from 'mathlive'
 import { evaluate } from 'mathjs'
 import { Check, Clipboard, Eraser, Eye, Keyboard, Redo2, Sigma, Undo2 } from 'lucide-react'

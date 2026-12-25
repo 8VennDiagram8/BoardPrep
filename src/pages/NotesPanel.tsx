@@ -47,8 +47,8 @@ function renderFormula(latex: string): string {
   try {
     return katex
       .renderToString(latex, { throwOnError: false, displayMode: true })
-      // Some browsers/webviews show KaTeX's hidden <annotation> duplicate; strip it.
-      .replace(/<annotation[\s\S]*?<\/annotation>/g, '')
+      // Strip the accessible MathML copy so it can never render as a visible duplicate.
+      .replace(/<span class="katex-mathml">[\s\S]*?<\/span>/g, '')
   } catch {
     return latex
   }
