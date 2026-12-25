@@ -27,6 +27,7 @@ import { useAuth } from '../context/AuthContext'
 import { requestGeneratedNote } from '../lib/gemini'
 import { createId } from '../lib/local'
 import type { NoteBlock, NoteBlockType, ProgramId, StudyNote } from '../lib/types'
+import { braceIndices, formatCaption } from '../lib/mathText'
 import { cn } from '../lib/utils'
 
 type Level =
@@ -46,7 +47,7 @@ const LABEL_COLORS = [
 function renderFormula(latex: string): string {
   try {
     return katex
-      .renderToString(latex, { throwOnError: false, displayMode: true })
+      .renderToString(braceIndices(latex), { throwOnError: false, displayMode: true })
       // Strip the accessible MathML copy so it can never render as a visible duplicate.
       .replace(/<span class="katex-mathml">[\s\S]*?<\/span>/g, '')
   } catch {
@@ -61,6 +62,7 @@ function visibleCaption(block: NoteBlock): string {
   const signature = (text: string) =>
     text
       .replace(/\\(?:frac|sqrt|text|mathrm|left|right|times|div|cdot|approx|leq|geq|pm)/g, '')
+      .replace(/[{}]/g, '')
       .replace(/[^a-z0-9]/gi, '')
       .toLowerCase()
   if (signature(caption) === signature(block.content.trim())) return ''
@@ -149,28 +151,39 @@ export function NotesPanel() {
         topicName: catalog.topics.find((item) => item.id === activeTopicId)?.name ?? 'Topic',
         questions: bankQuestions.map((item) => ({ prompt: item.prompt, explanation: item.explanation })),
       })
+      const topicLabel = catalog.topics.find((item) => item.id === activeTopicId)?.name ?? ''
+      const sectionTitle = generated.sectionTitle?.trim() || generated.title || topicLabel
       const concepts = generated.concepts?.length
         ? generated.concepts
-        : [{ title: generated.title, label: undefined, blocks: generated.blocks }]
-      const topicLabel = catalog.topics.find((item) => item.id === activeTopicId)?.name ?? ''
+        : [{ title: generated.title, label: undefined, description: undefined, blocks: generated.blocks }]
       const basePosition = notes.filter((item) => item.topicId === activeTopicId).length
       const created: StudyNote[] = concepts
         .filter((concept) => concept.title && concept.blocks.length > 0)
-        .map((concept, index) => ({
-          id: `note-${createId()}`,
-          userId: user?.id ?? 'anonymous',
-          programId,
-          subjectId: activeSubjectId,
-          topicId: activeTopicId,
-          title: concept.title,
-          blocks: concept.blocks.map((block) => ({ ...block, id: `block-${createId()}` })),
-          label: concept.label || topicLabel,
-          labelColor: LABEL_COLORS[index % LABEL_COLORS.length],
-          position: basePosition + index,
-          verified: false,
-          source: 'generated',
-          createdAt: new Date().toISOString(),
-        }))
+        .map((concept, index) => {
+          const blocks = concept.blocks.map((block) => ({ ...block, id: `block-${createId()}` }))
+          if (concept.description && blocks[0]?.type === 'text') {
+            blocks[0] = { ...blocks[0], content: concept.title, caption: concept.description }
+          } else if (concept.description) {
+            blocks.unshift({ id: `block-${createId()}`, type: 'text', content: concept.title, caption: concept.description })
+          }
+          return {
+            id: `note-${createId()}`,
+            userId: user?.id ?? 'anonymous',
+            programId,
+            subjectId: activeSubjectId,
+            topicId: activeTopicId,
+            // Section title (e.g. "Transistor Operation") shared across all concept cards.
+            title: sectionTitle,
+            blocks,
+            // Subtopic title (e.g. "Active Region") as the colour-coded tag.
+            label: concept.title,
+            labelColor: LABEL_COLORS[index % LABEL_COLORS.length],
+            position: basePosition + index,
+            verified: false,
+            source: 'generated',
+            createdAt: new Date().toISOString(),
+          }
+        })
       for (const note of created) {
         await storeNote(note)
       }
@@ -477,9 +490,10 @@ export function NotesPanel() {
                             </div>
                           )}
                           {block.caption && (
-                            <p className="mt-1 whitespace-pre-wrap break-words text-[0.7rem] leading-relaxed text-muted">
-                              {block.caption}
-                            </p>
+                            <p
+                              className="mt-1 whitespace-pre-wrap break-words text-[0.7rem] leading-relaxed text-muted"
+                              dangerouslySetInnerHTML={{ __html: formatCaption(block.caption) }}
+                            />
                           )}
                         </div>
                       )
@@ -493,16 +507,27 @@ export function NotesPanel() {
                             dangerouslySetInnerHTML={{ __html: renderFormula(block.content) }}
                           />
                           {visibleCaption(block) && (
-                            <p className="mt-2 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-muted">
-                              {visibleCaption(block)}
-                            </p>
+                            <p
+                              className="mt-2 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-muted"
+                              dangerouslySetInnerHTML={{ __html: formatCaption(visibleCaption(block)) }}
+                            />
                           )}
                         </div>
                       ) : (
                         <div key={block.id}>
-                          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink/90">{block.content}</p>
+                          <p className={cn(
+                            'whitespace-pre-wrap break-words leading-relaxed text-ink/90',
+                            block.content.trim() === note.title || block.content.trim() === note.label
+                              ? 'text-sm font-bold'
+                              : 'text-sm',
+                          )}>
+                            {block.content}
+                          </p>
                           {visibleCaption(block) && (
-                            <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted">{visibleCaption(block)}</p>
+                            <p
+                              className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted"
+                              dangerouslySetInnerHTML={{ __html: formatCaption(visibleCaption(block)) }}
+                            />
                           )}
                         </div>
                       ))}

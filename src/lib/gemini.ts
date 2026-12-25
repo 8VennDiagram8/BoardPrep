@@ -33,10 +33,12 @@ export async function requestGeneratedQuestions(request: GenerateRequest): Promi
 export interface GeneratedConcept {
   title: string
   label?: string
+  description?: string
   blocks: Array<{ id: string; type: 'text' | 'equation' | 'image'; content: string; caption?: string }>
 }
 
 export interface GeneratedNote {
+  sectionTitle?: string
   title: string
   blocks: Array<{ id: string; type: 'text' | 'equation' | 'image'; content: string; caption?: string }>
   concepts?: GeneratedConcept[]

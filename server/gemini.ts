@@ -575,6 +575,7 @@ export interface NoteGenerationInput {
 const noteSchema = {
   type: 'OBJECT',
   properties: {
+    sectionTitle: { type: 'STRING' },
     concepts: {
       type: 'ARRAY',
       items: {
@@ -582,6 +583,7 @@ const noteSchema = {
         properties: {
           title: { type: 'STRING' },
           label: { type: 'STRING' },
+          description: { type: 'STRING' },
           blocks: {
             type: 'ARRAY',
             items: {
@@ -595,11 +597,11 @@ const noteSchema = {
             },
           },
         },
-        required: ['title', 'blocks'],
+        required: ['title', 'description', 'blocks'],
       },
     },
   },
-  required: ['concepts'],
+  required: ['sectionTitle', 'concepts'],
 }
 
 export async function generateStudyNote(input: NoteGenerationInput, apiKey: string) {
@@ -614,19 +616,21 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     '',
     `Exam: ${input.programName}. Subject: ${input.subjectName}. Topic: ${input.topicName}.`,
     '',
-    'Turn the underlying ideas in these questions and solutions into SEPARATE study note cards — one card per distinct concept, topic or idea.',
+    'Turn the underlying ideas in these questions and solutions into SEPARATE study note cards organised as a section with subtopics.',
     'Do NOT copy questions verbatim and do NOT write new quiz questions. Summarize the knowledge instead.',
     '',
     'Source questions and solutions:',
     ...source.map((item, index) => `${index + 1}. Q: ${item.prompt}\n   Solution: ${item.explanation}`),
     '',
-    `Return ${input.light ? '2 to 3' : '3 to 5'} concept objects in "concepts". Each concept has a short "title" naming that single idea, an optional short "label" (subtopic tag), and its own "blocks" array (1 to ${input.light ? 2 : 3} blocks).`,
-    'Keep each concept card focused on ONE idea; put its explanation and any relevant formula in the same card, never mix multiple unrelated concepts in one card.',
+    `Return a "sectionTitle" naming the overall section (e.g. "Transistor Operation"), and ${input.light ? '2 to 3' : '3 to 5'} "concepts" — one per distinct subtopic of that section (e.g. "Active Region", "Saturation Region", "Cutoff Region").`,
+    'Each concept has:',
+    '- "title": the short subtopic title (e.g. "Active Region").',
+    '- "description": 1 to 3 sentences explaining that subtopic.',
+    `- "blocks" (1 to ${input.light ? 2 : 3} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation" or "image" blocks after it, keeping every card focused on ONE subtopic.`,
     'Each block has a type: "text", "equation" or "image".',
-    '- "text": a short concept, definition, explanation or description.',
-    '- "equation": a formula written in plain Unicode text. NEVER use LaTeX, dollar signs or backslashes — use √ × ÷ Ω μ φ Δ Σ ∫ ≈ ≤ ≥ ² ³ and forms like "Vrms = Vp / √2". Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful (e.g. "V = voltage (V), I = current (A), R = resistance (Ω)" or "f = 60 Hz"), but NEVER repeat the formula itself as the caption.',
+    '- "equation": a formula written in plain Unicode text. NEVER use LaTeX backslashes or dollar signs — use √ × ÷ Ω μ φ Δ Σ ∫ ≈ ≤ ≥ ² ³ and forms like "V_{CC} = 12 V". ALWAYS wrap subscripts and superscripts in braces so the WHOLE index is lowered/raised, e.g. "V_{final} = V_{CC} × (1 − e^{−t/τ})", "I_{C} = β × I_{B}", "X_{2}", "R_{load}", "f_{max}". NEVER write "V_final" or "Vfinal" without braces.',
+    '- Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful (e.g. "V_{CC} = supply voltage (V), V_{final} = final capacitor voltage (V)" or "f = 60 Hz"), but NEVER repeat the formula itself as the caption.',
     '- "image": only when a diagram would genuinely help; content should be a brief description of the image to add, not a URL.',
-    'Add an optional short caption when useful.',
     '',
     ...MATH_FORMAT_RULES,
     'Return ONLY a JSON object matching the response schema.',
@@ -634,9 +638,11 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
 
   return requestWithFallback([{ text: prompt }], apiKey, noteSchema, input.light ? 4096 : 8192, (text) => {
     let parsed: {
+      sectionTitle?: unknown
       concepts?: Array<{
         title?: unknown
         label?: unknown
+        description?: unknown
         blocks?: Array<{ type?: unknown; content?: unknown; caption?: unknown }>
       }>
       title?: unknown
@@ -647,6 +653,12 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     } catch {
       throw new Error('The AI service returned a response that could not be parsed. Please try again.')
     }
+    const signature = (text: string) =>
+      text
+        .replace(/\\(?:frac|sqrt|text|mathrm|left|right|times|div|cdot|approx|leq|geq|pm)/g, '')
+        .replace(/[{}]/g, '')
+        .replace(/[^a-z0-9]/gi, '')
+        .toLowerCase()
     const mapBlocks = (blocks: Array<{ type?: unknown; content?: unknown; caption?: unknown }> = []) =>
       blocks
         .filter((block) => ['text', 'equation', 'image'].includes(String(block.type)))
@@ -654,11 +666,6 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
           const content = typeof block.content === 'string' ? block.content.trim() : ''
           const rawCaption = typeof block.caption === 'string' ? block.caption.trim() : undefined
           // Drop captions that just repeat the formula (even if one is LaTeX and one plain Unicode).
-          const signature = (text: string) =>
-            text
-              .replace(/\\(?:frac|sqrt|text|mathrm|left|right|times|div|cdot|approx|leq|geq|pm)/g, '')
-              .replace(/[^a-z0-9]/gi, '')
-              .toLowerCase()
           const caption = rawCaption && signature(rawCaption) !== signature(content) ? rawCaption : undefined
           return {
             id: `gen-block-${index}-${crypto.randomUUID()}`,
@@ -671,20 +678,40 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
 
     const rawConcepts = Array.isArray(parsed.concepts) && parsed.concepts.length > 0
       ? parsed.concepts
-      : [{ title: parsed.title, blocks: parsed.blocks }]
+      : [{ title: parsed.title, description: undefined, blocks: parsed.blocks }]
 
     const concepts = rawConcepts
-      .map((concept) => ({
-        title: typeof concept.title === 'string' ? concept.title.trim() : '',
-        label: typeof concept.label === 'string' ? concept.label.trim() : undefined,
-        blocks: mapBlocks(concept.blocks),
-      }))
+      .map((concept) => {
+        const title = typeof concept.title === 'string' ? concept.title.trim() : ''
+        const description = typeof concept.description === 'string' ? concept.description.trim() : ''
+        const mapped = mapBlocks(concept.blocks)
+        // First text block carries the subtopic title + its description/explanation caption.
+        if (title && description && mapped.length > 0 && mapped[0].type === 'text') {
+          mapped[0] = { ...mapped[0], content: title, caption: description }
+        } else if (title && description) {
+          mapped.unshift({
+            id: `gen-block-0-${crypto.randomUUID()}`,
+            type: 'text',
+            content: title,
+            caption: description,
+          })
+        }
+        return {
+          title,
+          label: typeof concept.label === 'string' ? concept.label.trim() : undefined,
+          description,
+          blocks: mapped,
+        }
+      })
       .filter((concept) => concept.title && concept.blocks.length > 0)
 
     if (concepts.length === 0) {
       throw new Error('No usable note content was generated. Please try again.')
     }
-    return { title: concepts[0].title, blocks: concepts[0].blocks, concepts }
+    const sectionTitle = typeof parsed.sectionTitle === 'string' && parsed.sectionTitle.trim()
+      ? parsed.sectionTitle.trim()
+      : concepts[0].title
+    return { sectionTitle, title: sectionTitle, blocks: concepts[0].blocks, concepts }
   }, input.light
     ? { timeoutMs: 12_000, totalDeadlineMs: 16_000, models: [FALLBACK_MODELS[0], GEMINI_MODEL] as readonly string[] }
     : { timeoutMs: 20_000, totalDeadlineMs: 28_000 })
