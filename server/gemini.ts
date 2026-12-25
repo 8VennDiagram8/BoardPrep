@@ -629,7 +629,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     `- "blocks" (1 to ${input.light ? 2 : 3} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation" or "image" blocks after it, keeping every card focused on ONE subtopic.`,
     'Each block has a type: "text", "equation" or "image".',
     '- "equation": a formula written in plain Unicode text. NEVER use LaTeX backslashes or dollar signs — use √ × ÷ Ω μ φ Δ Σ ∫ ≈ ≤ ≥ ² ³ and forms like "V_{CC} = 12 V". ALWAYS wrap subscripts and superscripts in braces so the WHOLE index is lowered/raised, e.g. "V_{final} = V_{CC} × (1 − e^{−t/τ})", "I_{C} = β × I_{B}", "X_{2}", "R_{load}", "f_{max}". NEVER write "V_final" or "Vfinal" without braces.',
-    '- Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful (e.g. "V_{CC} = supply voltage (V), V_{final} = final capacitor voltage (V)" or "f = 60 Hz"), but NEVER repeat the formula itself as the caption.',
+    '- Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful. Put EACH variable or statement on its OWN line separated by a newline (\\n), never with commas — e.g. "V_{CC} = supply voltage (V)\\nV_{final} = final capacitor voltage (V)" or just "f = 60 Hz". NEVER repeat the formula itself as the caption.',
     '- "image": only when a diagram would genuinely help; content should be a brief description of the image to add, not a URL.',
     '',
     ...MATH_FORMAT_RULES,
