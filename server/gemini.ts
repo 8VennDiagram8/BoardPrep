@@ -182,6 +182,16 @@ const NOTE_MATH_RULES = [
   '- Keep "sectionTitle" short (2–4 words) and each subtopic "title" short (1–3 words) and light.',
 ]
 
+/** High-yield, dynamic note-taking guidance: full families of equivalent relations, not isolated formulas. */
+const NOTE_CONTENT_RULES = [
+  '- Act as a resourceful examiner and note-taker: make each subtopic self-contained, accurate and high-yield. Cover the core principle, governing relations, applicable conditions/assumptions, units and common exam traps when relevant.',
+  '- NEVER stop at one isolated formula when equivalent or derived forms exist. Give each equivalent equation its OWN "equation" block with a short caption stating what is given or when that form is fastest. Examples: "P = VI", "P = I²R", "P = V²/R" (captions: "given V and I", "given I and R — series", "given V and R — parallel"); "V = IR", "I = V/R", "R = V/I"; "W = VIt", "W = I²Rt", "W = V²t/R"; "f = 1/T", "ω = 2πf". Adapt this pattern to EVERY relation in the topic (Ohm, power, energy, impedance, resonance, stress/strain, work/efficiency, heat, fluid flow, etc.).',
+  '- Include useful special cases, limiting conditions, derivations and conversion factors that examiners test (e.g. series/parallel limits, RMS vs peak, unity power factor, ideal vs practical, steady state vs transient), only when genuinely relevant — never filler.',
+  '- Make notes dynamic and comparison-ready: contrast related cases in a short "text" block (e.g. series vs parallel, DC vs AC, ideal vs real) and use "image" blocks only for a diagram that truly clarifies the idea.',
+  '- Captions must be compact and high-signal: one variable meaning with its unit, condition, or applicability note per line; never repeat the formula itself.',
+  '- Favour dense, correct, exam-ready notes over long prose. Every block should help the engineer solve a problem faster.',
+]
+
 function programDiscipline(programId: ProgramId): string {
   const disciplines: Record<ProgramId, string> = {
     ecele: 'Electronics and Communications Engineering (ECE)',
@@ -640,19 +650,20 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     'Source questions and solutions:',
     ...source.map((item, index) => `${index + 1}. Q: ${item.prompt}\n   Solution: ${item.explanation}`),
     '',
-    `Return ${input.light ? '1 to 2' : '1 to 4'} "sections". Each section becomes ONE note card: multiple related subtopics that belong to the same section title MUST be grouped into that SINGLE section card (e.g. section "Transistor Operation" containing subtopics "Active Region", "Saturation Region", "Cutoff Region"). If subtopics belong to different section titles, put them in SEPARATE section cards — never split one section across cards and never mix subtopics from different sections in one card.`,
+    `Return ${input.light ? '1 to 2' : '1 to 3'} "sections". Each section becomes ONE note card: multiple related subtopics that belong to the same section title MUST be grouped into that SINGLE section card (e.g. section "Transistor Operation" containing subtopics "Active Region", "Saturation Region", "Cutoff Region"). If subtopics belong to different section titles, put them in SEPARATE section cards — never split one section across cards and never mix subtopics from different sections in one card.`,
     'Each section has:',
     '- "sectionTitle": the broad section name (e.g. "Transistor Operation").',
-    `- "subtopics": ${input.light ? '2 to 3' : '2 to 5'} distinct subtopics under that section, each with:`,
+    `- "subtopics": ${input.light ? '2 to 3' : '2 to 4'} distinct subtopics under that section, each with:`,
     '  - "title": the short subtopic title (e.g. "Active Region").',
-    '  - "description": 1 to 3 sentences explaining that subtopic.',
-    `  - "blocks" (1 to ${input.light ? 2 : 3} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation" or "image" blocks after it.`,
+    '  - "description": 1 to 2 sentences explaining that subtopic.',
+    `  - "blocks" (1 to ${input.light ? 3 : 4} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation", "text" or "image" blocks after it. Prioritise the primary equation plus its useful equivalent forms over filler text.`,
     'Each block has a type: "text", "equation" or "image".',
     '- "equation": ONE formal, standalone scientific equation per block — never concatenate several equations onto one line. Use minimal, textbook-style parentheses: no brackets around simple fractions or single variables.',
     '- Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful. Put EACH variable or statement on its OWN line separated by a newline (\\n), never with commas — e.g. "V_{CC} = supply voltage (V)\\nV_{final} = final capacitor voltage (V)" or just "f = 60 Hz". NEVER repeat the formula itself as the caption.',
     '- "image": only when a diagram would genuinely help; content should be a brief description of the image to add, not a URL.',
     '',
     ...NOTE_MATH_RULES,
+    ...NOTE_CONTENT_RULES,
     'Return ONLY a JSON object matching the response schema.',
   ].join('\n')
 

@@ -89,7 +89,7 @@ export function Dashboard() {
   const todayKey = dateKey(now)
   const weekEndKey = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7))
   const upcomingTasks = todos
-    .filter((task) => !task.done && task.date >= todayKey && task.date <= weekEndKey)
+    .filter((task) => !task.done && task.date <= weekEndKey)
     .sort(compareSchedule)
   const upcomingEvents = events
     .filter((event) => event.date >= todayKey && event.date <= weekEndKey)
@@ -252,7 +252,7 @@ export function Dashboard() {
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="heading text-lg">Upcoming tasks & activities</h2>
-            <p className="text-xs text-muted">Scheduled within the next 7 days · click an item to view or edit</p>
+            <p className="text-xs text-muted">Overdue and scheduled within the next 7 days · click an item to view or edit</p>
           </div>
           <Link to="/organize" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">
             Manage in Organize
@@ -271,20 +271,33 @@ export function Dashboard() {
               onPlaceholderClick={() => navigate('/organize')}
               renderItem={(task) => {
                 const isToday = task.date === todayKey
+                // Only a task from an earlier day counts as overdue; today's tasks wait for the day to end.
+                const isOverdue = !task.done && task.date < todayKey
                 return (
                   <button
                     type="button"
                     onClick={() => setEditing({ mode: 'task', item: task })}
                     className={cn(
                       'flex h-full w-full items-center gap-3 rounded-lg border bg-surface-2 p-2 text-left transition hover:border-brand-300',
-                      isToday ? 'border-brand-500 ring-1 ring-brand-500/50' : 'border-line',
+                      isOverdue
+                        ? 'border-rose-500 bg-rose-50/40 ring-1 ring-rose-500/40 dark:bg-rose-500/10'
+                        : isToday
+                          ? 'border-brand-500 ring-1 ring-brand-500/50'
+                          : 'border-line',
                     )}
                     title="View or edit details"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold">{task.title}</span>
-                      <span className="block text-[0.65rem] font-medium text-brand-600 dark:text-brand-400">
-                        {formatTime(task.time, settings.timeFormat24)}
+                      <span
+                        className={cn(
+                          'flex items-center gap-1 text-[0.65rem] font-medium',
+                          isOverdue
+                            ? 'font-semibold text-rose-600 dark:text-rose-400'
+                            : 'text-brand-600 dark:text-brand-400',
+                        )}
+                      >
+                        <Clock3 size={11} /> {isOverdue ? 'Overdue' : formatTime(task.time, settings.timeFormat24)}
                       </span>
                       {task.notes && <span className="block truncate text-[0.65rem] text-muted/80">{task.notes}</span>}
                     </span>
