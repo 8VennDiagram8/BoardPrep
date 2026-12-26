@@ -419,6 +419,7 @@ function GeneratePanel() {
 /* -------------------------------------------------------------------------- */
 
 const MAX_PDF_BYTES = 20 * 1024 * 1024
+const PDF_PAGES_PER_BATCH = 10
 
 function PdfImportPanel() {
   const { catalog, subjectsForProgram, topicsForSubject, availablePrograms } = useApp()
@@ -428,7 +429,6 @@ function PdfImportPanel() {
   const [subjectId, setSubjectId] = useState(() => subjectsForProgram(availablePrograms[0]?.id ?? 'ecele')[0]?.id ?? '')
   const [topicId, setTopicId] = useState('')
   const [autoDetect, setAutoDetect] = useState(true)
-  const [pagesPerBatch, setPagesPerBatch] = useState(5)
   const [file, setFile] = useState<File | null>(null)
   const [localError, setLocalError] = useState<string | null>(null)
 
@@ -486,7 +486,7 @@ function PdfImportPanel() {
     startPdfJob({
       bytes: new Uint8Array(await file.arrayBuffer()),
       fileName: file.name,
-      pagesPerBatch,
+      pagesPerBatch: PDF_PAGES_PER_BATCH,
       baseRequest: {
         programId,
         subjectId,
@@ -584,21 +584,6 @@ function PdfImportPanel() {
           />
           <span className="mt-1.5 block text-[0.7rem] leading-relaxed text-muted">
             Up to 20 MB. Large PDFs are processed in page batches.
-          </span>
-        </label>
-        <label className="mb-4 block">
-          <span className="mb-1.5 block text-xs font-semibold text-muted">Pages per batch</span>
-          <select
-            className="input"
-            value={pagesPerBatch}
-            onChange={(event) => setPagesPerBatch(Number(event.target.value))}
-          >
-            {[2, 3, 5, 10].map((value) => (
-              <option key={value} value={value}>{value} pages</option>
-            ))}
-          </select>
-          <span className="mt-1.5 block text-[0.7rem] leading-relaxed text-muted">
-            Smaller batches extract more questions from dense PDFs, but take longer.
           </span>
         </label>
         {file && (

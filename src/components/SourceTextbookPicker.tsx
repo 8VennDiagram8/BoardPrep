@@ -29,6 +29,7 @@ import { Badge } from './ui'
 
 const DIRECT_UPLOAD_LIMIT_BYTES = 2_800_000
 const MAX_TEXTBOOK_FILE_BYTES = 200 * 1024 * 1024
+const PAGES_PER_BATCH = 10
 const STORAGE_BUCKET = 'studdi-textbooks'
 
 /** Base64-encode bytes without pulling pdf-lib into the main bundle. */
@@ -177,7 +178,6 @@ export function SourceTextbooksSection() {
   const [topicFilters, setTopicFilters] = useState<string[]>([])
   const [topicMenuOpen, setTopicMenuOpen] = useState(false)
   const [editingTopicsId, setEditingTopicsId] = useState<string | null>(null)
-  const [pagesPerBatch, setPagesPerBatch] = useState(5)
   const [uploadingStatus, setUploadingStatus] = useState<string | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const pdfInput = useRef<HTMLInputElement>(null)
@@ -321,7 +321,7 @@ export function SourceTextbooksSection() {
         record: storedRecord,
         bytes,
         fileName: file.name,
-        pagesPerBatch,
+        pagesPerBatch: PAGES_PER_BATCH,
         resume: false,
       })
     } catch (cause) {
@@ -337,7 +337,7 @@ export function SourceTextbooksSection() {
     startTextbookDigestJob({
       record: book,
       fileName: book.fileName ?? `${book.title}.pdf`,
-      pagesPerBatch,
+      pagesPerBatch: PAGES_PER_BATCH,
       resume: book.referenceText.trim().length > 0,
     })
   }
@@ -450,23 +450,6 @@ export function SourceTextbooksSection() {
           />
         </div>
       )}
-
-      <label className="mb-4 block">
-        <span className="mb-1 flex items-center justify-between text-xs font-semibold text-muted">
-          <span>Pages per batch</span>
-          <span className="font-normal">Smaller batches cover dense PDFs more thoroughly</span>
-        </span>
-        <select
-          className="input !text-xs"
-          value={pagesPerBatch}
-          onChange={(event) => setPagesPerBatch(Number(event.target.value))}
-          disabled={busy}
-        >
-          {[2, 3, 5, 10].map((value) => (
-            <option key={value} value={value}>{value} pages per batch (auto-shrinks if dense)</option>
-          ))}
-        </select>
-      </label>
 
       <input
         ref={pdfInput}

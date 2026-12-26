@@ -357,14 +357,29 @@ export function startPdfJob(input: PdfJobInput): void {
     const failures: string[] = []
 
     try {
-      const { splitPdf, toBase64 } = await import('./pdf')
-      const { chunks, pageCount } = await splitPdf(input.bytes, input.pagesPerBatch)
+      const { buildAdaptivePdfBatch, loadPdfDocument, toBase64 } = await import('./pdf')
+      const { doc, pageCount } = await loadPdfDocument(input.bytes)
+      const batchSize = Math.min(10, Math.max(1, Math.floor(input.pagesPerBatch) || 10))
 
-      for (let index = 0; index < chunks.length; index += 1) {
+      let index = 0
+      while (index < pageCount) {
         if (controller.signal.aborted) break
-        const start = index * input.pagesPerBatch + 1
-        const end = Math.min(start + input.pagesPerBatch - 1, pageCount)
+        const batch = await buildAdaptivePdfBatch(
+          doc,
+          index,
+          pageCount,
+          batchSize,
+          DIGEST_MAX_CHUNK_BYTES,
+        )
+        const start = batch.startPage
+        const end = batch.endPage
         patchPdf({ progress: `Pages ${start}–${end} of ${pageCount} · ${collected.length} saved so far` })
+
+        if (batch.oversized) {
+          failures.push(`pages ${start}–${end}: single page exceeds 2.6 MB`)
+          index = batch.nextIndex
+          continue
+        }
 
         try {
           const found = await retryOnDemand(
@@ -372,7 +387,7 @@ export function startPdfJob(input: PdfJobInput): void {
               ...input.baseRequest,
               topicName: input.topicName,
               fileName: `${input.fileName} (pages ${start}-${end})`,
-              fileData: toBase64(chunks[index]),
+              fileData: toBase64(batch.bytes),
             }, controller.signal),
             controller.signal,
           )
@@ -394,6 +409,7 @@ export function startPdfJob(input: PdfJobInput): void {
           if (controller.signal.aborted) break
           failures.push(`pages ${start}–${end}: ${cause instanceof Error ? cause.message : 'failed'}`)
         }
+        index = batch.nextIndex
       }
 
       if (!controller.signal.aborted) {
@@ -401,7 +417,7 @@ export function startPdfJob(input: PdfJobInput): void {
           finished: true,
           error:
             collected.length === 0
-              ? 'No questions were found in this PDF. Try a smaller pages-per-batch value.'
+              ? 'No questions were found in this PDF.'
               : failures.length > 0
                 ? `${failures.length} batch(es) failed. ${failures[0]}`
                 : null,
@@ -735,7 +751,7 @@ export function startTextbookDigestJob(input: TextbookDigestJobInput): void {
       }
 
       // Pass 1: sweep every uncovered page in adaptive batches.
-      const firstPassBatch = Math.min(10, Math.max(1, Math.floor(input.pagesPerBatch) || 5))
+      const firstPassBatch = Math.min(10, Math.max(1, Math.floor(input.pagesPerBatch) || 10))
       for (const range of pendingRanges) {
         if (controller.signal.aborted) break
         await processRange(range, firstPassBatch, false)
