@@ -71,6 +71,15 @@ function visibleCaption(block: NoteBlock): string {
   return normalizeEquationCaption(caption)
 }
 
+function noteDedupKey(value: string): string {
+  return value
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export function NotesPanel() {
   const { catalog, notes, storeNote, removeNote, reorderNotes, availablePrograms, referencesForTarget } = useApp()
   const { user } = useAuth()
@@ -162,6 +171,13 @@ export function NotesPanel() {
         subjectName: catalog.subjects.find((item) => item.id === activeSubjectId)?.name ?? 'Subject',
         topicName: catalog.topics.find((item) => item.id === activeTopicId)?.name ?? 'Topic',
         questions: noteSource,
+        existingNotes: topicNotes.map((note) => ({
+          title: note.title,
+          label: note.label,
+          summary: note.blocks
+            .map((block) => [block.content, block.caption].filter(Boolean).join(' — '))
+            .join(' | '),
+        })),
         references: activeReferences,
       })
       const topicLabel = catalog.topics.find((item) => item.id === activeTopicId)?.name ?? ''
@@ -181,9 +197,27 @@ export function NotesPanel() {
             }
             return [...groups].map(([sectionTitle, subtopics]) => ({ sectionTitle, subtopics }))
           })()
+      // The model receives saved cards as context, but enforce the same rule in
+      // the client so a repeated section can never be stored accidentally.
+      const savedSectionKeys = new Set(
+        topicNotes.flatMap((note) => [
+          noteDedupKey(note.title),
+          noteDedupKey(note.label),
+          ...note.blocks
+            .filter((block) => block.heading)
+            .map((block) => noteDedupKey(block.content)),
+        ].filter(Boolean)),
+      )
+      const seenSectionKeys = new Set<string>()
+      const freshSections = sections.filter((section) => {
+        const sectionKey = noteDedupKey(section.sectionTitle)
+        if (!sectionKey || savedSectionKeys.has(sectionKey) || seenSectionKeys.has(sectionKey)) return false
+        seenSectionKeys.add(sectionKey)
+        return true
+      })
       const basePosition = notes.filter((item) => item.topicId === activeTopicId).length
       let totalSubtopics = 0
-      const created: StudyNote[] = sections
+      const created: StudyNote[] = freshSections
         .filter((section) => section.sectionTitle && section.subtopics.length > 0)
         .map((section, index) => {
           const blocks: StudyNote['blocks'] = []
@@ -219,7 +253,9 @@ export function NotesPanel() {
       for (const note of created) {
         await storeNote(note)
       }
-      setNotice(`Created ${created.length} section card${created.length === 1 ? '' : 's'} with ${totalSubtopics} subtopic${totalSubtopics === 1 ? '' : 's'}. Review and verify each one.`)
+      setNotice(created.length > 0
+        ? `Created ${created.length} new section card${created.length === 1 ? '' : 's'} with ${totalSubtopics} subtopic${totalSubtopics === 1 ? '' : 's'}. Review and verify each one.`
+        : 'Those note sections are already saved for this topic. No duplicate cards were added.')
     } catch (cause) {
       setError(friendlyStudyMessage(cause, 'The study assistant could not prepare these concepts. Please try again.'))
     } finally {

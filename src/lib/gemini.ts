@@ -72,6 +72,7 @@ export async function requestGeneratedNote(input: {
   subjectName: string
   topicName: string
   questions: Array<{ prompt: string; explanation: string }>
+  existingNotes?: Array<{ title: string; label?: string; summary: string }>
   references?: TextbookReference[]
   light?: boolean
 }): Promise<GeneratedNote> {

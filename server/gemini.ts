@@ -841,6 +841,8 @@ export interface NoteGenerationInput {
   subjectName: string
   topicName: string
   questions: Array<{ prompt: string; explanation: string }>
+  /** Note cards already saved for this topic, used to prevent repeated sections. */
+  existingNotes?: Array<{ title: string; label?: string; summary: string }>
   references?: TextbookReference[]
   light?: boolean
 }
@@ -894,6 +896,14 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     prompt: item.prompt.slice(0, input.light ? 220 : 320),
     explanation: item.explanation.slice(0, input.light ? 280 : 420),
   }))
+  const existingNotes = (input.existingNotes ?? [])
+    .filter((item) => item && typeof item.title === 'string')
+    .slice(0, 40)
+    .map((item) => ({
+      title: item.title.trim().slice(0, 160),
+      label: typeof item.label === 'string' ? item.label.trim().slice(0, 120) : '',
+      summary: typeof item.summary === 'string' ? item.summary.trim().slice(0, 900) : '',
+    }))
   const prompt = [
     'You are a board exam reviewer preparing study notes from the selected source textbooks and/or an existing question bank.',
     '',
@@ -912,6 +922,13 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     'Do NOT copy questions verbatim and do NOT write new quiz questions. Summarize the knowledge instead.',
     ...(source.length > 0
       ? ['', 'Source questions and solutions:', ...source.map((item, index) => `${index + 1}. Q: ${item.prompt}\n   Solution: ${item.explanation}`)]
+      : []),
+    ...(existingNotes.length > 0
+      ? [
+          '',
+          'ALREADY SAVED NOTE CARDS FOR THIS TOPIC — do not create a section that repeats any of these cards or their underlying ideas. Generate only complementary sections that are not already covered:',
+          ...existingNotes.map((item, index) => `${index + 1}. ${item.title}${item.label && item.label !== item.title ? ` (${item.label})` : ''}: ${item.summary}`),
+        ]
       : []),
     '',
     `Return ${input.light ? '1 to 2' : '1 to 3'} "sections". Each section becomes ONE note card: multiple related subtopics that belong to the same section title MUST be grouped into that SINGLE section card (e.g. section "Transistor Operation" containing subtopics "Active Region", "Saturation Region", "Cutoff Region"). If subtopics belong to different section titles, put them in SEPARATE section cards — never split one section across cards and never mix subtopics from different sections in one card.`,
