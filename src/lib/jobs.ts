@@ -380,8 +380,8 @@ export async function saveGenerateJob(
   if (questions.length === 0) return
   patchGenerate({ saving: true })
   const result = await persist(questions)
-  const savedCount = result?.saved.length ?? questions.length
-  const skippedCount = result?.skippedCount ?? 0
+  const savedCount = result ? result.saved.length : questions.length
+  const skippedCount = result ? result.skippedCount : 0
   patchGenerate({
     saving: false,
     saved: true,
@@ -699,8 +699,8 @@ export async function savePdfJob(
   } else if (activePdfCheckpointKey) {
     removeLocal(activePdfCheckpointKey)
   }
-  const savedCount = result?.saved.length ?? questions.length
-  const skippedCount = result?.skippedCount ?? 0
+  const savedCount = result ? result.saved.length : questions.length
+  const skippedCount = result ? result.skippedCount : 0
   patchPdf({
     saving: false,
     saved: true,

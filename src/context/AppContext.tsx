@@ -561,7 +561,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const addGeneratedQuestions = useCallback(
     async (questions: Question[]) => {
       const result = await addQuestions(questions, userId)
-      if (result.saved.length === 0) return result
+      if (result.saved.length === 0) {
+        // A duplicate may already exist in the authoritative bank even if the
+        // current catalog was still loading when the preview was created.
+        const refreshed = await getCatalog(userId)
+        catalogRequestRef.current += 1
+        setCatalog(refreshed)
+        return result
+      }
       // Invalidate an older catalog request before updating the in-memory bank.
       catalogRequestRef.current += 1
       setCatalog((current) => {
@@ -571,6 +578,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
           questions: [...current.questions, ...result.saved.filter((question) => !ids.has(question.id))],
         }
       })
+
+      // Re-read the authoritative sources after the local optimistic update.
+      // This keeps the questionnaire count aligned with what survives a
+      // refresh, whether the source is local storage or Supabase.
+      const refreshed = await getCatalog(userId)
+      catalogRequestRef.current += 1
+      setCatalog(refreshed)
       return result
     },
     [userId],
