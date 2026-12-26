@@ -4,6 +4,7 @@ import {
   LoaderCircle,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -11,12 +12,27 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { digestTextbookPdf } from '../lib/gemini'
 import { createId } from '../lib/local'
-import type { SourceTextbook } from '../lib/types'
+import type { ProgramId, SourceTextbook } from '../lib/types'
 import { cn } from '../lib/utils'
 import { Badge } from './ui'
 
 const MAX_TEXTBOOK_FILE_BYTES = 20 * 1024 * 1024
 const MAX_REFERENCE_CHARS = 12_000
+
+/** A textbook that was imported from a PDF and is waiting to be categorized. */
+interface ImportDraft {
+  id: string
+  userId: string
+  title: string
+  author: string
+  edition: string
+  /** Empty string means "All programs"/"All subjects". */
+  programId: string
+  subjectId: string
+  referenceText: string
+  fileName?: string
+  createdAt: string
+}
 
 /** Base64-encode bytes without pulling pdf-lib into the main bundle. */
 function bytesToBase64(bytes: Uint8Array): string {
@@ -63,6 +79,7 @@ export function SourceTextbooksSection() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [reading, setReading] = useState(false)
+  const [pending, setPending] = useState<ImportDraft | null>(null)
   const pdfInput = useRef<HTMLInputElement>(null)
 
   const selected = new Set(selectedTextbookIds)
@@ -72,6 +89,37 @@ export function SourceTextbooksSection() {
       ? selectedTextbookIds.filter((item) => item !== id)
       : [...selectedTextbookIds, id]
     setSelectedTextbookIds(next)
+  }
+
+  async function handleSavePending() {
+    if (!pending) return
+    const title = pending.title.trim()
+    const referenceText = pending.referenceText.trim()
+    if (!title) {
+      setError('Enter a textbook title.')
+      return
+    }
+    if (!referenceText) {
+      setError('Add key topics, formulas or excerpts — or upload a PDF — so AI can use this reference.')
+      return
+    }
+    setError(null)
+    const item: SourceTextbook = {
+      id: pending.id,
+      userId: pending.userId,
+      title,
+      author: pending.author.trim(),
+      edition: pending.edition.trim(),
+      programId: pending.programId ? (pending.programId as ProgramId) : null,
+      subjectId: pending.subjectId || null,
+      referenceText: referenceText.slice(0, MAX_REFERENCE_CHARS),
+      fileName: pending.fileName,
+      createdAt: pending.createdAt,
+    }
+    await saveSourceTextbook(item)
+    if (!selected.has(item.id)) setSelectedTextbookIds([...selectedTextbookIds, item.id])
+    setPending(null)
+    setNotice(`Saved "${item.title}" and selected it as a reference.`)
   }
 
   async function handlePdfFile(event: ChangeEvent<HTMLInputElement>) {
@@ -93,21 +141,18 @@ export function SourceTextbooksSection() {
         return
       }
       const title = file.name.replace(/\.pdf$/i, '').trim() || 'Imported textbook'
-      const item: SourceTextbook = {
+      setPending({
         id: `textbook-${createId()}`,
         userId: user?.id ?? 'anonymous',
         title,
         author: '',
         edition: '',
-        programId: null,
-        subjectId: null,
+        programId: '',
+        subjectId: '',
         referenceText: digest.slice(0, MAX_REFERENCE_CHARS),
         fileName: file.name,
         createdAt: new Date().toISOString(),
-      }
-      await saveSourceTextbook(item)
-      if (!selected.has(item.id)) setSelectedTextbookIds([...selectedTextbookIds, item.id])
-      setNotice(`Imported "${title}" and extracted a study reference digest from ${file.name}.`)
+      })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not read that file.')
     } finally {
@@ -140,18 +185,63 @@ export function SourceTextbooksSection() {
         </div>
       )}
 
-      <button
-        type="button"
-        className="btn btn-secondary mb-4 w-full !text-xs"
-        disabled={reading}
-        onClick={() => pdfInput.current?.click()}
-      >
-        {reading ? <LoaderCircle size={14} className="animate-spin" /> : <Upload size={14} />}
-        {reading ? 'Reading PDF…' : 'Import PDF'}
-      </button>
-      {sourceTextbooks.length === 0 ? (
+      {!pending && (
+        <button
+          type="button"
+          className="btn btn-secondary mb-4 w-full !text-xs"
+          disabled={reading}
+          onClick={() => pdfInput.current?.click()}
+        >
+          {reading ? <LoaderCircle size={14} className="animate-spin" /> : <Upload size={14} />}
+          {reading ? 'Reading PDF…' : 'Import PDF'}
+        </button>
+      )}
+      {pending ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="heading text-sm">Categorize “{pending.title}”</h3>
+            <button type="button" className="btn btn-ghost !px-2 !py-1 !text-xs" onClick={() => setPending(null)}>
+              <X size={13} /> Cancel
+            </button>
+          </div>
+          <p className="text-[0.7rem] text-muted">
+            Extracted a study reference digest from {pending.fileName ?? 'the PDF'}.
+          </p>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-muted">Program</span>
+            <select
+              className="input"
+              value={pending.programId}
+              onChange={(event) => setPending({ ...pending, programId: event.target.value, subjectId: '' })}
+            >
+              <option value="">All programs</option>
+              {catalog.programs.map((item) => (
+                <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-muted">Subject</span>
+            <select
+              className="input"
+              value={pending.subjectId}
+              onChange={(event) => setPending({ ...pending, subjectId: event.target.value })}
+            >
+              <option value="">All subjects</option>
+              {catalog.subjects
+                .filter((item) => !pending.programId || item.programId === pending.programId)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+            </select>
+          </label>
+          <button type="button" className="btn btn-primary w-full" onClick={() => void handleSavePending()}>
+            <Check size={15} /> Save textbook
+          </button>
+        </div>
+      ) : sourceTextbooks.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted">
-          No source textbooks yet. Import a PDF to extract a study reference digest.
+          No source textbooks yet. Import a PDF to extract a study reference digest, then categorize it by program and subject.
         </div>
       ) : (
         <div className="space-y-2">
