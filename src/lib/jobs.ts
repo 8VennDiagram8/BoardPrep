@@ -649,15 +649,39 @@ export async function savePdfJob(
   if (questions.length === 0) return
   patchPdf({ saving: true })
   await persist(questions)
-  if (activePdfFingerprint && state.pdf.failedRanges.length === 0) {
+  const savedPrompts = questions.map((question) => normalisePrompt(question.prompt)).filter(Boolean)
+
+  // Retry uses the original input object. Keep the newly saved prompts in that
+  // input so a retry cannot preview the same questions again, even if the
+  // catalog has not refreshed yet.
+  if (lastPdfInput && savedPrompts.length > 0) {
+    const knownPrompts = new Set(lastPdfInput.existingPrompts.map(normalisePrompt))
+    lastPdfInput = {
+      ...lastPdfInput,
+      existingPrompts: [
+        ...lastPdfInput.existingPrompts,
+        ...savedPrompts.filter((prompt) => !knownPrompts.has(prompt)),
+      ],
+    }
+  }
+
+  const hasFailedRanges = state.pdf.failedRanges.length > 0
+  if (activePdfFingerprint && !hasFailedRanges) {
     writeLocal(savedPdfExtractionKey(userId, activePdfFingerprint), {
       fingerprint: activePdfFingerprint,
-      prompts: questions.map((question) => normalisePrompt(question.prompt)).filter(Boolean),
+      prompts: savedPrompts,
     } satisfies SavedPdfExtraction)
   }
-  // Keep the checkpoint when some ranges failed so the Retry button can still
-  // resume only those pages after the partial result is saved.
-  if (activePdfCheckpointKey && state.pdf.failedRanges.length === 0) removeLocal(activePdfCheckpointKey)
+
+  if (activePdfCheckpointKey && hasFailedRanges) {
+    // Keep the completed-page map so Retry can resume only failed ranges, but
+    // remove questions that have already been explicitly saved from the
+    // checkpoint. Otherwise Retry restores them into the review preview.
+    const checkpoint = readLocal<PdfCheckpoint | null>(activePdfCheckpointKey, null)
+    if (checkpoint) writeLocal(activePdfCheckpointKey, { ...checkpoint, questions: [] })
+  } else if (activePdfCheckpointKey) {
+    removeLocal(activePdfCheckpointKey)
+  }
   patchPdf({ saving: false, saved: true, questions: [] })
 }
 
