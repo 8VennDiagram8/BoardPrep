@@ -488,37 +488,17 @@ export function NotesPanel() {
           </div>
 
           {usedLabels.length > 0 && (
-            <div className="mb-4 flex flex-wrap items-center gap-2">
+            <label className="mb-4 flex flex-wrap items-center gap-2">
               <span className="text-[0.7rem] font-semibold text-muted">Filter by label:</span>
-              <button
-                type="button"
-                onClick={() => setLabelFilter('all')}
-                className={cn(
-                  'chip',
-                  labelFilter === 'all' && 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/10',
-                )}
+              <select
+                className="input min-w-44 !w-auto !py-1.5 !text-xs"
+                value={labelFilter}
+                onChange={(event) => setLabelFilter(event.target.value)}
               >
-                All
-              </button>
-              {usedLabels.map((label) => {
-                const note = topicNotes.find((item) => item.label === label)
-                return (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => setLabelFilter(label)}
-                    className={cn(
-                      'chip',
-                      labelFilter === label && 'ring-2 ring-brand-500/30',
-                    )}
-                    style={{ borderColor: note?.labelColor, color: note?.labelColor }}
-                  >
-                    <span className="size-2 rounded-full" style={{ backgroundColor: note?.labelColor }} />
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
+                <option value="all">All labels</option>
+                {usedLabels.map((label) => <option key={label} value={label}>{label}</option>)}
+              </select>
+            </label>
           )}
 
           {categoryNotes.length === 0 ? (
