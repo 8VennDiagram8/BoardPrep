@@ -182,12 +182,23 @@ const NOTE_MATH_RULES = [
   '- Keep "sectionTitle" short (2–4 words) and each subtopic "title" short (1–3 words) and light.',
 ]
 
+/** Reference formula networks that demonstrate the required depth of equivalence and cross-linking. */
+const NOTE_FORMULA_FAMILIES = [
+  'MODEL THE COMPLETE FORMULA NETWORK, NOT ISOLATED EQUATIONS. When a topic touches power, energy or any other key relation, build its whole family by substitution, inversion and rearrangement — each equation as its OWN block:',
+  'Example — DC Ohm / power / energy / loss network: "V = IR", "I = V/R", "R = V/I"; "P = VI", "P = I²R" (substitute V = IR), "P = V²/R" (substitute I = V/R); "W = Pt", "W = VIt", "W = I²Rt", "W = V²t/R"; "P_{loss} = I²R", "V_{drop} = IR", "η = P_{out}/P_{in}", "R_{L} = R_{th}" and "P_{max} = V_{th}²/(4R_{th})" for maximum power transfer.',
+  'Example — AC power / impedance network: "X_{L} = 2πfL", "X_{C} = 1/(2πfC)", "|Z| = √(R² + (X_{L} − X_{C})²)", "I = V/|Z|", "pf = cosφ = R/|Z|", "P = VIcosφ", "Q = VIsinφ", "S = VI", "S = √(P² + Q²)", "V_{rms} = V_{peak}/√2", "I_{rms} = I_{peak}/√2".',
+  'Example — resonance / transient / storage network: "f_{0} = 1/(2π√(LC))", "ω_{0} = 1/√(LC)", "X_{L} = X_{C}" at resonance, "BW = f_{0}/Q", "τ_{RC} = RC", "τ_{RL} = L/R", "E_{C} = ½CV²", "E_{C} = Q²/(2C)", "E_{L} = ½LI²", "V_{c}(t) = V_{final}(1 − e^{−t/τ})".',
+  'Example — general mechanics / fluids / thermal power network: "P = W/t", "P = Fv", "P = Tω", "η = W_{out}/W_{in}", "σ = F/A", "ε = δ/L", "E = σ/ε", "Q = mcΔT", "A_{1}v_{1} = A_{2}v_{2}", "P + ½ρv² + ρgh = constant".',
+  'These are patterns of thoroughness, NOT a list to copy verbatim. Always derive the analogous equivalent, reciprocal, limiting and application-specific forms for the ACTUAL topic and discipline at hand.',
+]
+
 /** High-yield, dynamic note-taking guidance: full families of equivalent relations, not isolated formulas. */
 const NOTE_CONTENT_RULES = [
-  '- Act as a resourceful examiner and note-taker: make each subtopic self-contained, accurate and high-yield. Cover the core principle, governing relations, applicable conditions/assumptions, units and common exam traps when relevant.',
-  '- NEVER stop at one isolated formula when equivalent or derived forms exist. Give each equivalent equation its OWN "equation" block with a short caption stating what is given or when that form is fastest. Examples: "P = VI", "P = I²R", "P = V²/R" (captions: "given V and I", "given I and R — series", "given V and R — parallel"); "V = IR", "I = V/R", "R = V/I"; "W = VIt", "W = I²Rt", "W = V²t/R"; "f = 1/T", "ω = 2πf". Adapt this pattern to EVERY relation in the topic (Ohm, power, energy, impedance, resonance, stress/strain, work/efficiency, heat, fluid flow, etc.).',
-  '- Include useful special cases, limiting conditions, derivations and conversion factors that examiners test (e.g. series/parallel limits, RMS vs peak, unity power factor, ideal vs practical, steady state vs transient), only when genuinely relevant — never filler.',
-  '- Make notes dynamic and comparison-ready: contrast related cases in a short "text" block (e.g. series vs parallel, DC vs AC, ideal vs real) and use "image" blocks only for a diagram that truly clarifies the idea.',
+  '- Act as a wiser, resourceful board examiner: for every subtopic, map the underlying principle, its whole family of equivalent equations, the conditions under which each form is valid, units, and common exam traps.',
+  '- SUBSTITUTION AND INVERSION ARE MANDATORY: whenever a relation can be rearranged for another unknown, or two relations can be combined to eliminate a variable, emit the resulting equation as an ADDITIONAL "equation" block. Never stop at the textbook definition alone. For power-related subtopics always include the full P, W, energy, loss, efficiency and load forms relevant to the topic (e.g. P = VI, P = I²R, P = V²/R, W = Pt, W = VIt, W = I²Rt, W = V²t/R, P_{loss} = I²R, η = P_{out}/P_{in}) — not just one.',
+  '- Give each equivalent equation its OWN "equation" block with a compact caption naming what is given or when that form is fastest, e.g. "given V and I", "given I and R — series", "given V and R — parallel", "from V = IR and P = VI". NEVER chain multiple "=" expressions in one block.',
+  '- Connect related formulas and concepts: include defining identities, unit conversions (e.g. 1 hp = 746 W, 1 kWh = 3.6 × 10⁶ J), RMS/peak links, series/parallel reductions, maximum/minimum conditions, ideal vs practical limits, and short cross-references to adjacent concepts when they help solve exam problems.',
+  '- Make notes dynamic and comparison-ready: contrast related cases in a short "text" block (e.g. series vs parallel, DC vs AC, ideal vs real, motor vs generator) and use "image" blocks only for a diagram that truly clarifies the idea.',
   '- Captions must be compact and high-signal: one variable meaning with its unit, condition, or applicability note per line; never repeat the formula itself.',
   '- Favour dense, correct, exam-ready notes over long prose. Every block should help the engineer solve a problem faster.',
 ]
@@ -684,13 +695,14 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     `- "subtopics": ${input.light ? '2 to 3' : '2 to 4'} distinct subtopics under that section, each with:`,
     '  - "title": the short subtopic title (e.g. "Active Region").',
     '  - "description": 1 to 2 sentences explaining that subtopic.',
-    `  - "blocks" (1 to ${input.light ? 3 : 4} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation", "text" or "image" blocks after it. Prioritise the primary equation plus its useful equivalent forms over filler text.`,
+    `  - "blocks" (1 to ${input.light ? 4 : 6} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation", "text" or "image" blocks after it. Spend most of the budget on the primary equation PLUS its equivalent, rearranged and derived forms — not filler prose.`,
     'Each block has a type: "text", "equation" or "image".',
     '- "equation": ONE formal, standalone scientific equation per block — never concatenate several equations onto one line. Use minimal, textbook-style parentheses: no brackets around simple fractions or single variables.',
     '- Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful. CRITICAL: put EACH variable or statement on its OWN line separated by a real newline (\\n) — NEVER separate statements with commas or semicolons. BAD: "V_{max} = full scale voltage (V), I_{fs} = full scale current (A), R_{m} = multiplier resistance (Ω)". GOOD (three lines): "V_{max} = full scale voltage (V)\\nI_{fs} = full scale current (A)\\nR_{m} = multiplier resistance (Ω)". NEVER repeat the formula itself as the caption.',
     '- "image": only when a diagram would genuinely help; content should be a brief description of the image to add, not a URL.',
     '',
     ...NOTE_MATH_RULES,
+    ...NOTE_FORMULA_FAMILIES,
     ...NOTE_CONTENT_RULES,
     'Return ONLY a JSON object matching the response schema.',
   ].join('\n')
