@@ -13,6 +13,8 @@ export interface GenerateRequest {
   difficulty: 'mixed' | Difficulty
   /** Selected source textbooks used as additional reference material. */
   references?: TextbookReference[]
+  /** Saved prompts supplied so the model can avoid proposing the same question. */
+  existingPrompts?: string[]
 }
 
 /** Calls Studdi's own API route; the key stays on the server. */
@@ -128,11 +130,12 @@ export async function requestGeneratedFlashcards(
   targets: FlashcardTarget[],
   perTopic: number,
   references?: TextbookReference[],
+  existingFronts?: string[],
 ): Promise<Flashcard[]> {
   const response = await fetch('/api/generate-flashcards', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ targets, perTopic, references }),
+    body: JSON.stringify({ targets, perTopic, references, existingFronts }),
   })
   const data = (await response.json().catch(() => ({}))) as {
     flashcards?: Flashcard[]

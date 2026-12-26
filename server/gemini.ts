@@ -253,6 +253,8 @@ export interface GenerateQuestionsInput {
   topics?: TopicCandidate[]
   /** Selected source textbooks used as extra references. */
   references?: TextbookReference[]
+  /** Saved prompts used to prevent cross-run duplicate generation. */
+  existingPrompts?: string[]
 }
 
 interface GeminiQuestion {
@@ -373,6 +375,34 @@ const UNIQUENESS_RULES = [
   '- If the same idea already appears in the source material or input questions, express it only once and do not repeat it in another item.',
 ]
 
+function savedQuestionsGuidance(prompts: string[] | undefined): string[] {
+  const clean = (prompts ?? [])
+    .filter((prompt): prompt is string => typeof prompt === 'string')
+    .map((prompt) => prompt.trim().replace(/\s+/g, ' '))
+    .filter(Boolean)
+    .slice(0, 150)
+  if (clean.length === 0) return []
+  return [
+    '',
+    'SAVED QUESTION BANK — do not generate a question that is the same as, or substantively equivalent to, any prompt below:',
+    ...clean.map((prompt, index) => `${index + 1}. ${prompt.slice(0, 220)}`),
+  ]
+}
+
+function savedFlashcardsGuidance(fronts: string[] | undefined): string[] {
+  const clean = (fronts ?? [])
+    .filter((front): front is string => typeof front === 'string')
+    .map((front) => front.trim().replace(/\s+/g, ' '))
+    .filter(Boolean)
+    .slice(0, 150)
+  if (clean.length === 0) return []
+  return [
+    '',
+    'SAVED FLASHCARD FRONTS — do not generate a card that asks the same or substantively equivalent concept:',
+    ...clean.map((front, index) => `${index + 1}. ${front.slice(0, 220)}`),
+  ]
+}
+
 function programDiscipline(programId: ProgramId): string {
   const disciplines: Record<ProgramId, string> = {
     ecele: 'Electronics and Communications Engineering (ECE)',
@@ -447,6 +477,7 @@ function buildPrompt(input: GenerateQuestionsInput): string {
   return [
     ...examinerGuidance(input.programId, input.programName, input.subjectName, input.topicName),
     ...referenceGuidance(input.references, 12_000, `${input.subjectName} ${input.topicName}`),
+    ...savedQuestionsGuidance(input.existingPrompts),
     '',
     `Write exactly ${input.count} original multiple-choice questions on the topic below.`,
     '',
@@ -484,6 +515,7 @@ function buildExtractPrompt(input: GenerateQuestionsInput, fileName: string): st
     'You are extracting questions from a questionnaire PDF for this board exam. Preserve the source wording, but classify and tag everything against the exam above — never against an unrelated discipline. Do not introduce material from any other source textbook.',
     '',
     `Source file: ${fileName}`,
+    ...savedQuestionsGuidance(input.existingPrompts),
     ...classifyInstruction,
     '',
     'Requirements:',
@@ -618,6 +650,7 @@ export interface FlashcardGenerateInput {
   targets: FlashcardTarget[]
   perTopic: number
   references?: TextbookReference[]
+  existingFronts?: string[]
 }
 
 const flashcardSchema = {
@@ -643,6 +676,10 @@ export async function generateFlashcards(
   input: FlashcardGenerateInput,
   apiKey: string,
 ): Promise<Flashcard[]> {
+  input = {
+    ...input,
+    perTopic: Math.min(10, Math.max(1, Math.floor(Number(input.perTopic) || 10))),
+  }
   const instructions = input.targets.map((target, index) =>
     `${index + 1}. Program: ${target.programName}; Subject: ${target.subjectName}; Topic: ${target.name} (topicId: ${target.id}) — create ${input.perTopic} cards.`,
   )
@@ -666,6 +703,7 @@ export async function generateFlashcards(
       12_000,
       input.targets.map((target) => `${target.subjectName} ${target.name}`).join(' '),
     ),
+    ...savedFlashcardsGuidance(input.existingFronts),
     '',
     'Think like that board examiner when choosing what is worth memorising for the exam.',
     ...(hasRefs

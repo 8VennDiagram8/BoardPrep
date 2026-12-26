@@ -342,6 +342,18 @@ export function SourceTextbooksSection() {
     })
   }
 
+  function retryFailedDigest() {
+    const book = sourceTextbooks.find((item) => item.id === job.bookId)
+    if (!book || job.running || job.failedRanges.length === 0) return
+    setUploadError(null)
+    startTextbookDigestJob({
+      record: book,
+      fileName: book.fileName ?? `${book.title}.pdf`,
+      pagesPerBatch: PAGES_PER_BATCH,
+      resume: true,
+    }, { retryFailed: true })
+  }
+
   const busy = Boolean(uploadingStatus) || job.running
   const progressPct = job.totalPages > 0 ? Math.round((job.pagesDigested / job.totalPages) * 100) : null
   const activeError = uploadError ?? job.error
@@ -368,6 +380,17 @@ export function SourceTextbooksSection() {
       {!job.running && job.notice && (
         <div className="mb-3 rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
           {job.notice}
+        </div>
+      )}
+      {!job.running && job.failedRanges.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+          <RefreshCw size={14} />
+          <span className="flex-1">
+            {job.failedRanges.length} digestion batch{job.failedRanges.length === 1 ? '' : 'es'} failed. Retry the incomplete pages with smaller batches.
+          </span>
+          <button type="button" className="btn btn-secondary !text-xs" onClick={retryFailedDigest}>
+            <RefreshCw size={13} /> Retry failed batches
+          </button>
         </div>
       )}
 

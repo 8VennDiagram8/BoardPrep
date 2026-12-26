@@ -231,17 +231,41 @@ export async function getCatalog(userId: string): Promise<Catalog> {
 export async function addQuestions(questions: Question[], userId: string): Promise<void> {
   if (questions.length === 0) return
 
+  const known = [
+    ...seedCatalog.questions,
+    ...getLocalQuestions(userId),
+  ]
+  if (supabase) {
+    try {
+      const { data } = await supabase.from('questions').select('prompt')
+      if (data) {
+        known.push(...data.map((row) => ({ prompt: row.prompt } as Question)))
+      }
+    } catch {
+      /* Local and bundled content still protect against duplicates offline. */
+    }
+  }
+
+  const seen = new Set(known.map((question) => normaliseSavedText(question.prompt)))
+  const fresh = questions.filter((question) => {
+    const key = normaliseSavedText(question.prompt)
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  if (fresh.length === 0) return
+
   const existing = getLocalQuestions(userId)
   const ids = new Set(existing.map((question) => question.id))
   writeLocal(
     customQuestionsKey(userId),
-    [...existing, ...questions.filter((question) => !ids.has(question.id))].slice(0, 2000),
+    [...existing, ...fresh.filter((question) => !ids.has(question.id))].slice(0, 2000),
   )
 
   if (!supabase) return
   try {
-    await supabase.from('questions').upsert(
-      questions.map((question) => ({
+    const { error } = await supabase.from('questions').upsert(
+      fresh.map((question) => ({
         id: question.id,
         program_id: question.programId,
         subject_id: question.subjectId,
@@ -256,6 +280,7 @@ export async function addQuestions(questions: Question[], userId: string): Promi
         user_id: userId,
       })),
     )
+    if (error) console.warn('Could not sync questions to Supabase:', error.message)
   } catch {
     /* Local copy is already saved. */
   }
@@ -265,17 +290,41 @@ export async function addQuestions(questions: Question[], userId: string): Promi
 export async function addFlashcards(cards: Flashcard[], userId: string): Promise<void> {
   if (cards.length === 0) return
 
+  const known = [
+    ...seedCatalog.flashcards,
+    ...getLocalFlashcards(userId),
+  ]
+  if (supabase) {
+    try {
+      const { data } = await supabase.from('flashcards').select('front')
+      if (data) {
+        known.push(...data.map((row) => ({ front: row.front } as Flashcard)))
+      }
+    } catch {
+      /* Local and bundled content still protect against duplicates offline. */
+    }
+  }
+
+  const seen = new Set(known.map((card) => normaliseSavedText(card.front)))
+  const fresh = cards.filter((card) => {
+    const key = normaliseSavedText(card.front)
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  if (fresh.length === 0) return
+
   const existing = getLocalFlashcards(userId)
   const ids = new Set(existing.map((card) => card.id))
   writeLocal(
     customFlashcardsKey(userId),
-    [...existing, ...cards.filter((card) => !ids.has(card.id))].slice(0, 4000),
+    [...existing, ...fresh.filter((card) => !ids.has(card.id))].slice(0, 4000),
   )
 
   if (!supabase) return
   try {
-    await supabase.from('flashcards').upsert(
-      cards.map((card) => ({
+    const { error } = await supabase.from('flashcards').upsert(
+      fresh.map((card) => ({
         id: card.id,
         program_id: card.programId,
         subject_id: card.subjectId,
@@ -287,9 +336,20 @@ export async function addFlashcards(cards: Flashcard[], userId: string): Promise
         user_id: userId,
       })),
     )
+    if (error) console.warn('Could not sync flashcards to Supabase:', error.message)
   } catch {
     /* Local copy is already saved. */
   }
+}
+
+/** Canonical comparison key used to keep saved questions/cards globally unique. */
+function normaliseSavedText(value: string): string {
+  return value
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 /* -------------------------------------------------------------------------- */

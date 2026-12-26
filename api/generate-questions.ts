@@ -41,6 +41,7 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
         count: body.count ?? 5,
         difficulty: body.difficulty ?? 'mixed',
         references: body.references,
+        existingPrompts: body.existingPrompts,
       },
       apiKey,
     )

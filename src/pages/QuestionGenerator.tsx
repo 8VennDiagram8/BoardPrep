@@ -7,6 +7,7 @@ import {
   FileUp,
   LoaderCircle,
   PencilLine,
+  RotateCcw,
   Save,
   Sparkles,
   Trash2,
@@ -25,9 +26,12 @@ import {
   cancelPdfJob,
   removeGenerateQuestion,
   removePdfQuestion,
+  resetPdfJob,
+  retryFailedPdfJob,
   resetGenerateJob,
   retryFailedGenerateJobs,
   saveGenerateJob,
+  savePdfJob,
   startGenerateJob,
   startPdfJob,
   useJobs,
@@ -234,7 +238,7 @@ function LoadingCard({ message }: { message: string }) {
 /* -------------------------------------------------------------------------- */
 
 function GeneratePanel() {
-  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms, referencesForTarget } = useApp()
+  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms, referencesForTarget, addQuestions } = useApp()
   const { user } = useAuth()
   const { generate } = useJobs()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
@@ -351,7 +355,13 @@ function GeneratePanel() {
               return
             }
             setLocalError(null)
-            startGenerateJob({ targets, perTopic, difficulty, userId: user?.id ?? 'anonymous' })
+            startGenerateJob({
+              targets,
+              perTopic,
+              difficulty,
+              userId: user?.id ?? 'anonymous',
+              existingPrompts: catalog.questions.map((question) => question.prompt),
+            })
           }}
         >
           {generate.running ? <LoaderCircle size={17} className="animate-spin" /> : <WandSparkles size={17} />}
@@ -400,7 +410,7 @@ function GeneratePanel() {
           count={total}
           busy={generate.saving}
           saved={generate.saved}
-          onSave={() => void saveGenerateJob(user?.id ?? 'anonymous')}
+          onSave={() => void saveGenerateJob(user?.id ?? 'anonymous', addQuestions)}
           onDiscard={resetGenerateJob}
         />
         {generate.running && generate.batches.length === 0 ? (
@@ -442,7 +452,7 @@ const MAX_PDF_BYTES = 20 * 1024 * 1024
 const PDF_PAGES_PER_BATCH = 10
 
 function PdfImportPanel() {
-  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms } = useApp()
+  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms, addQuestions } = useApp()
   const { user } = useAuth()
   const { pdf } = useJobs()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
@@ -519,6 +529,7 @@ function PdfImportPanel() {
         difficulty: 'mixed',
         autoDetectTopic: autoDetect,
         topics: candidates,
+        existingPrompts: catalog.questions.map((question) => question.prompt),
       },
       topicName: autoDetect
         ? 'Detect per question'
@@ -581,7 +592,7 @@ function PdfImportPanel() {
         </button>
         {!autoDetect && (
           <p className="mb-4 text-[0.7rem] leading-relaxed text-muted">
-            Every extracted question will be saved under the topic you choose below.
+            Every extracted question will stay in the review preview until you save it.
           </p>
         )}
         <TopicPicker
@@ -625,19 +636,37 @@ function PdfImportPanel() {
           )}
         </div>
         <p className="mt-2 text-center text-[0.7rem] text-muted">
-          Questions are saved to your bank automatically as each batch finishes.
+          Questions stay in this review preview until you explicitly save them.
         </p>
       </aside>
 
       <div>
         {localError && <ErrorNote message={localError} />}
         {pdf.error && <ErrorNote message={pdf.error} />}
+        {!pdf.running && pdf.failedRanges.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+            <RotateCcw size={15} />
+            <span className="flex-1">
+              {pdf.failedRanges.length} batch{pdf.failedRanges.length === 1 ? '' : 'es'} failed. Retry only the incomplete PDF pages.
+            </span>
+            <button type="button" className="btn btn-secondary !text-xs" onClick={retryFailedPdfJob}>
+              <RotateCcw size={13} /> Retry failed batches
+            </button>
+          </div>
+        )}
+        <SaveBar
+          count={pdf.questions.length}
+          busy={pdf.saving}
+          saved={pdf.saved}
+          onSave={() => void savePdfJob(user?.id ?? 'anonymous', addQuestions)}
+          onDiscard={resetPdfJob}
+        />
         {pdf.running && pdf.progress && (
           <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-300">
             <LoaderCircle size={14} className="animate-spin" />
             <span className="flex-1">{pdf.progress}</span>
             <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[0.65rem] text-white">
-              {pdf.savedCount} saved
+              {pdf.savedCount} ready
             </span>
             <span className="w-full text-[0.65rem] font-medium opacity-80">
               You can switch tabs or pages — extraction continues.
@@ -646,15 +675,15 @@ function PdfImportPanel() {
         )}
         {!pdf.running && pdf.cancelled && (
           <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-            <AlertCircle size={14} /> Cancelled — {pdf.savedCount} question{pdf.savedCount === 1 ? '' : 's'} saved to your bank.
+            <AlertCircle size={14} /> Cancelled — {pdf.savedCount} question{pdf.savedCount === 1 ? '' : 's'} ready to review.
             <Link to="/practice" className="ml-auto inline-flex items-center gap-1 underline">
               Practice <ArrowRight size={13} />
             </Link>
           </div>
         )}
-        {!pdf.running && pdf.finished && pdf.savedCount > 0 && (
+        {!pdf.running && pdf.finished && !pdf.saved && pdf.savedCount > 0 && (
           <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
-            <Check size={14} /> Extraction complete — {pdf.savedCount} question{pdf.savedCount === 1 ? '' : 's'} saved to your bank.
+            <Check size={14} /> Extraction complete — {pdf.savedCount} question{pdf.savedCount === 1 ? '' : 's'} ready to review.
             <Link to="/practice" className="ml-auto inline-flex items-center gap-1 underline">
               Practice <ArrowRight size={13} />
             </Link>

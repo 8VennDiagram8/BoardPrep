@@ -24,6 +24,8 @@ import { useAuth } from '../context/AuthContext'
 import { type FlashcardTarget } from '../lib/gemini'
 import {
   cancelFlashcardJob,
+  resetFlashcardJob,
+  saveFlashcardJob,
   startFlashcardJob,
   useJobs,
 } from '../lib/jobs'
@@ -244,16 +246,16 @@ function StudyPanel() {
 /* -------------------------------------------------------------------------- */
 
 type CardScope = 'topic' | 'subject' | 'program'
+const MAX_FLASHCARDS_PER_TOPIC = 10
 
 function GeneratePanel() {
-  const { catalog, availablePrograms, referencesForTarget } = useApp()
+  const { catalog, availablePrograms, referencesForTarget, addFlashcards } = useApp()
   const { user } = useAuth()
   const { flashcards: job } = useJobs()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
   const [subjectId, setSubjectId] = useState(() => catalog.subjects.find((item) => item.programId === (availablePrograms[0]?.id ?? 'ecele'))?.id ?? '')
   const [topicId, setTopicId] = useState('')
   const [scope, setScope] = useState<CardScope>('topic')
-  const [perTopic, setPerTopic] = useState(5)
 
   const targets = useMemo<FlashcardTarget[]>(() => {
     const topics =
@@ -379,19 +381,16 @@ function GeneratePanel() {
             </p>
           )}
         </div>
-        <label className="mb-5 block">
-          <span className="mb-1.5 flex items-center justify-between text-xs font-semibold text-muted">
-            <span>Cards per topic</span><span className="text-ink">{perTopic}</span>
-          </span>
-          <input type="range" min={2} max={12} value={perTopic} onChange={(event) => setPerTopic(Number(event.target.value))} className="w-full accent-brand-600" />
-        </label>
+        <p className="mb-5 rounded-lg bg-surface-2 p-3 text-[0.7rem] leading-relaxed text-muted">
+          Generation automatically creates up to {MAX_FLASHCARDS_PER_TOPIC} unique cards per topic.
+        </p>
         <button
           type="button"
           className="btn btn-primary w-full"
           disabled={job.running || targets.length === 0}
           onClick={() => startFlashcardJob({
             targets,
-            perTopic,
+            perTopic: MAX_FLASHCARDS_PER_TOPIC,
             referencesByTopic,
             userId: user?.id ?? 'anonymous',
             existingFronts: catalog.flashcards.map((card) => card.front),
@@ -406,7 +405,7 @@ function GeneratePanel() {
           </button>
         )}
         <p className="mt-3 text-center text-[0.7rem] text-muted">
-          {targets.length} topic{targets.length === 1 ? '' : 's'} × {perTopic} cards
+          {targets.length} topic{targets.length === 1 ? '' : 's'} × up to {MAX_FLASHCARDS_PER_TOPIC} cards
         </p>
       </aside>
 
@@ -420,21 +419,44 @@ function GeneratePanel() {
           <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-300">
             <LoaderCircle size={14} className="animate-spin" />
             <span className="flex-1">{job.progress}</span>
-            <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[0.65rem] text-white">{job.savedCount} saved</span>
+            <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[0.65rem] text-white">{job.savedCount} ready</span>
           </div>
         )}
-        {!job.running && job.finished && job.savedCount > 0 && (
+        {!job.running && job.finished && !job.saved && job.savedCount > 0 && (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
-            <Check size={14} /> {job.savedCount} conceptual cards saved to your deck.
+            <Check size={14} /> {job.savedCount} conceptual cards ready to review.
           </div>
         )}
         {!job.running && job.cancelled && (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-            <AlertCircle size={14} /> Cancelled — {job.savedCount} cards saved.
+            <AlertCircle size={14} /> Cancelled — {job.savedCount} cards ready to review.
+          </div>
+        )}
+        {job.saved && (
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
+            <Check size={14} /> Cards saved to your deck.
+          </div>
+        )}
+        {job.cards.length > 0 && (
+          <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
+            <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+              <Save size={19} />
+            </span>
+            <div className="flex-1">
+              <p className="text-sm font-bold">{job.cards.length} cards ready to save</p>
+              <p className="text-xs text-muted">Review the generated preview before adding it to your deck.</p>
+            </div>
+            <button type="button" className="btn btn-ghost !text-xs" onClick={resetFlashcardJob}>
+              <Trash2 size={14} /> Discard
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => void saveFlashcardJob(user?.id ?? 'anonymous', addFlashcards)} disabled={job.saving}>
+              {job.saving ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}
+              Save to deck
+            </button>
           </div>
         )}
         {job.cards.length === 0 ? (
-          <EmptyState icon="🧠" title="No cards generated yet" description="Choose a topic scope and generate conceptual cards. They save automatically as they are created." />
+          <EmptyState icon="🧠" title="No cards generated yet" description="Choose a topic scope and generate conceptual cards. Review them, then save them to your deck." />
         ) : (
           <div className="space-y-5">
             {[...groups.entries()].map(([topicKey, cards]) => (

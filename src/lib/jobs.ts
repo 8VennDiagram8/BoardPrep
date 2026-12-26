@@ -20,6 +20,7 @@ import {
   type PdfImportRequest,
   type TopicCandidate,
 } from './gemini'
+import { readLocal, removeLocal, writeLocal } from './local'
 import type {
   Difficulty,
   Flashcard,
@@ -48,6 +49,9 @@ interface PdfJob {
   progress: string
   questions: Question[]
   savedCount: number
+  saving: boolean
+  saved: boolean
+  failedRanges: string[]
   finished: boolean
   cancelled: boolean
   error: string | null
@@ -58,6 +62,8 @@ interface FlashcardJob {
   progress: string
   cards: Flashcard[]
   savedCount: number
+  saving: boolean
+  saved: boolean
   finished: boolean
   cancelled: boolean
   error: string | null
@@ -99,6 +105,9 @@ const initialPdf: PdfJob = {
   progress: '',
   questions: [],
   savedCount: 0,
+  saving: false,
+  saved: false,
+  failedRanges: [],
   finished: false,
   cancelled: false,
   error: null,
@@ -109,6 +118,8 @@ const initialFlashcards: FlashcardJob = {
   progress: '',
   cards: [],
   savedCount: 0,
+  saving: false,
+  saved: false,
   finished: false,
   cancelled: false,
   error: null,
@@ -196,7 +207,7 @@ async function retryOnDemand<T>(run: () => Promise<T>, signal?: AbortSignal, att
   } catch (cause) {
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
     const message = cause instanceof Error ? cause.message : ''
-    const transient = /high demand|overloaded|resource exhausted|rate limit|too many requests|429|503|try again later/i.test(message)
+    const transient = /high demand|overloaded|resource exhausted|rate limit|too many requests|429|503|try again later|timed out|timeout/i.test(message)
     if (attempt >= 2 || !transient) throw cause
     await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1)))
     return retryOnDemand(run, signal, attempt + 1)
@@ -224,6 +235,7 @@ export interface GenerateJobInput {
   difficulty: 'mixed' | Difficulty
   references?: TextbookReference[]
   userId: string
+  existingPrompts?: string[]
 }
 
 let generateController: AbortController | null = null
@@ -233,11 +245,6 @@ let lastGenerateInput: GenerateJobInput | null = null
 
 export function startGenerateJob(input: GenerateJobInput): void {
   if (state.generate.running) return
-
-  // Don't lose an unsaved preview if the user starts another run.
-  if (state.generate.batches.length > 0 && !state.generate.saved) {
-    void addQuestions(state.generate.batches.flatMap((batch) => batch.questions), input.userId)
-  }
 
   // Store the original input for potential retry of failed topics.
   lastGenerateInput = input
@@ -249,6 +256,7 @@ export function startGenerateJob(input: GenerateJobInput): void {
   void (async () => {
     const results: GenerateBatch[] = []
     const failures: string[] = []
+    const seenPrompts = new Set((input.existingPrompts ?? []).map(normalisePrompt))
 
     for (let index = 0; index < input.targets.length; index += 1) {
       if (controller.signal.aborted) break
@@ -267,12 +275,22 @@ export function startGenerateJob(input: GenerateJobInput): void {
             count: input.perTopic,
             difficulty: input.difficulty,
             references: target.references ?? input.references,
+            existingPrompts: [
+              ...(input.existingPrompts ?? []),
+              ...results.flatMap((batch) => batch.questions.map((question) => question.prompt)),
+            ],
           }),
           controller.signal,
         )
         if (controller.signal.aborted) break
-        if (questions.length > 0) {
-          results.push({ topicId: target.id, questions })
+        const fresh = questions.filter((question) => {
+          const key = normalisePrompt(question.prompt)
+          if (!key || seenPrompts.has(key)) return false
+          seenPrompts.add(key)
+          return true
+        })
+        if (fresh.length > 0) {
+          results.push({ topicId: target.id, questions: fresh })
           patchGenerate({ batches: [...results] })
         }
       } catch (cause) {
@@ -323,14 +341,13 @@ export function resetGenerateJob(): void {
    patchGenerate({
      error: null,
      progress: 'Retrying failed topics…',
-     running: true,
      batches: [],
      saved: false,
    })
 
    try {
-     // Re-run startGenerateJob with the original input - it will re-generate for all targets,
-     // but previously saved questions are preserved via addQuestions at the start.
+     // Re-run startGenerateJob with the original input. Duplicate checks prevent
+     // previously saved or previewed questions from being added twice.
      // The previously failed topics get another attempt via retryOnDemand.
      await startGenerateJob(savedInput)
    } catch (cause) {
@@ -343,11 +360,14 @@ export function resetGenerateJob(): void {
    }
  }
 
-export async function saveGenerateJob(userId: string): Promise<void> {
+export async function saveGenerateJob(
+  userId: string,
+  persist: (questions: Question[]) => Promise<void> = (questions) => addQuestions(questions, userId),
+): Promise<void> {
   const questions = state.generate.batches.flatMap((batch) => batch.questions)
   if (questions.length === 0) return
   patchGenerate({ saving: true })
-  await addQuestions(questions, userId)
+  await persist(questions)
   patchGenerate({ saving: false, saved: true, batches: [] })
 }
 
@@ -367,13 +387,44 @@ export interface PdfJobInput {
 }
 
 let pdfController: AbortController | null = null
+let activePdfCheckpointKey: string | null = null
+let lastPdfInput: PdfJobInput | null = null
+let pdfRetryAttempt = 0
 
-function normalisePrompt(value: string): string {
-  return value.toLowerCase().replace(/\s+/g, ' ').trim()
+interface PdfCheckpoint {
+  fingerprint: string
+  fileName: string
+  pageCount: number
+  completedPages: number[]
+  questions: Question[]
 }
 
-export function startPdfJob(input: PdfJobInput): void {
+function pdfCheckpointKey(userId: string, fingerprint: string): string {
+  return `pdf-import-checkpoint:${userId}:${fingerprint}`
+}
+
+async function fingerprintPdf(bytes: Uint8Array): Promise<string> {
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', bytes as unknown as BufferSource)
+    return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, '0')).join('')
+  } catch {
+    return `${bytes.byteLength}-${bytes.slice(0, 32).join('.')}-${bytes.slice(-32).join('.')}`
+  }
+}
+
+function normalisePrompt(value: string): string {
+  return value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim()
+}
+
+export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolean }): void {
   if (state.pdf.running) return
+
+  if (options?.retryFailed) {
+    pdfRetryAttempt += 1
+  } else {
+    lastPdfInput = input
+    pdfRetryAttempt = 0
+  }
 
   const controller = new AbortController()
   pdfController = controller
@@ -382,34 +433,73 @@ export function startPdfJob(input: PdfJobInput): void {
     progress: 'Reading PDF…',
     questions: [],
     savedCount: 0,
+    saving: false,
+    saved: false,
+    failedRanges: [],
     finished: false,
     cancelled: false,
     error: null,
   })
 
   void (async () => {
-    const collected: Question[] = []
-    const seen = new Set(input.existingPrompts.map(normalisePrompt))
     const failures: string[] = []
 
     try {
       const { buildAdaptivePdfBatch, loadPdfDocument, toBase64 } = await import('./pdf')
       const { doc, pageCount } = await loadPdfDocument(input.bytes)
-      const batchSize = Math.min(10, Math.max(1, Math.floor(input.pagesPerBatch) || 10))
+      const requestedBatchSize = Math.min(10, Math.max(1, Math.floor(input.pagesPerBatch) || 10))
+      const batchSize = Math.max(1, Math.floor(requestedBatchSize / (2 ** pdfRetryAttempt)))
+      const fingerprint = await fingerprintPdf(input.bytes)
+      activePdfCheckpointKey = pdfCheckpointKey(input.userId, fingerprint)
+      const checkpoint = readLocal<PdfCheckpoint | null>(activePdfCheckpointKey, null)
+      const restored = checkpoint && checkpoint.fingerprint === fingerprint && checkpoint.pageCount === pageCount
+        ? checkpoint
+        : null
+      const collected: Question[] = restored?.questions ?? []
+      const completedPages = new Set(restored?.completedPages ?? [])
+      const seen = new Set([
+        ...input.existingPrompts.map(normalisePrompt),
+        ...collected.map((question) => normalisePrompt(question.prompt)),
+      ])
+      patchPdf({
+        questions: [...collected],
+        savedCount: collected.length,
+        progress: restored && completedPages.size > 0
+          ? `Resuming after page ${Math.max(...completedPages) + 1}…`
+          : 'Reading PDF…',
+      })
+
+      const persistCheckpoint = () => {
+        writeLocal(activePdfCheckpointKey!, {
+          fingerprint,
+          fileName: input.fileName,
+          pageCount,
+          completedPages: [...completedPages].sort((a, b) => a - b),
+          questions: collected,
+        } satisfies PdfCheckpoint)
+      }
 
       let index = 0
       while (index < pageCount) {
         if (controller.signal.aborted) break
+        if (completedPages.has(index + 1)) {
+          index += 1
+          continue
+        }
+        const nextCompletedPage = [...completedPages]
+          .filter((page) => page > index + 1)
+          .sort((a, b) => a - b)[0]
+        const endLimit = nextCompletedPage ? nextCompletedPage - 1 : pageCount
         const batch = await buildAdaptivePdfBatch(
           doc,
           index,
-          pageCount,
+          endLimit,
           batchSize,
           DIGEST_MAX_CHUNK_BYTES,
         )
         const start = batch.startPage
         const end = batch.endPage
-        patchPdf({ progress: `Pages ${start}–${end} of ${pageCount} · ${collected.length} saved so far` })
+        patchPdf({ progress: `Pages ${start}–${end} of ${pageCount} · ${collected.length} ready so far` })
 
         if (batch.oversized) {
           failures.push(`pages ${start}–${end}: single page exceeds 2.6 MB`)
@@ -424,6 +514,10 @@ export function startPdfJob(input: PdfJobInput): void {
               topicName: input.topicName,
               fileName: `${input.fileName} (pages ${start}-${end})`,
               fileData: toBase64(batch.bytes),
+              existingPrompts: [
+                ...input.existingPrompts,
+                ...collected.map((question) => question.prompt),
+              ],
             }, controller.signal),
             controller.signal,
           )
@@ -438,9 +532,10 @@ export function startPdfJob(input: PdfJobInput): void {
             collected.push(question)
           }
           if (fresh.length > 0) {
-            await addQuestions(fresh, input.userId)
             patchPdf({ savedCount: collected.length, questions: [...collected] })
           }
+          for (let page = batch.startPage; page <= batch.endPage; page += 1) completedPages.add(page)
+          persistCheckpoint()
         } catch (cause) {
           if (controller.signal.aborted) break
           failures.push(`pages ${start}–${end}: ${cause instanceof Error ? cause.message : 'failed'}`)
@@ -451,6 +546,7 @@ export function startPdfJob(input: PdfJobInput): void {
       if (!controller.signal.aborted) {
         patchPdf({
           finished: true,
+          failedRanges: failures,
           error:
             collected.length === 0
               ? 'No questions were found in this PDF.'
@@ -461,7 +557,10 @@ export function startPdfJob(input: PdfJobInput): void {
       }
     } catch (cause) {
       if (!controller.signal.aborted) {
-        patchPdf({ error: cause instanceof Error ? cause.message : 'Could not read the PDF.' })
+        patchPdf({
+          error: cause instanceof Error ? cause.message : 'Could not read the PDF.',
+          failedRanges: failures,
+        })
       }
     } finally {
       patchPdf({ running: false, progress: '' })
@@ -472,6 +571,35 @@ export function startPdfJob(input: PdfJobInput): void {
 
 export function removePdfQuestion(questionId: string): void {
   patchPdf({ questions: state.pdf.questions.filter((question) => question.id !== questionId) })
+}
+
+export async function savePdfJob(
+  userId: string,
+  persist: (questions: Question[]) => Promise<void> = (questions) => addQuestions(questions, userId),
+): Promise<void> {
+  const questions = state.pdf.questions
+  if (questions.length === 0) return
+  patchPdf({ saving: true })
+  await persist(questions)
+  // Keep the checkpoint when some ranges failed so the Retry button can still
+  // resume only those pages after the partial result is saved.
+  if (activePdfCheckpointKey && state.pdf.failedRanges.length === 0) removeLocal(activePdfCheckpointKey)
+  patchPdf({ saving: false, saved: true, questions: [] })
+}
+
+export function resetPdfJob(): void {
+  pdfController?.abort()
+  if (activePdfCheckpointKey) removeLocal(activePdfCheckpointKey)
+  activePdfCheckpointKey = null
+  lastPdfInput = null
+  pdfRetryAttempt = 0
+  patchPdf({ ...initialPdf })
+}
+
+/** Retries only the PDF pages missing from the durable checkpoint. */
+export function retryFailedPdfJob(): void {
+  if (!lastPdfInput || state.pdf.running || state.pdf.failedRanges.length === 0) return
+  startPdfJob(lastPdfInput, { retryFailed: true })
 }
 
 export function cancelPdfJob(): void {
@@ -491,7 +619,6 @@ export interface FlashcardJobInput {
   referencesByTopic?: Record<string, TextbookReference[]>
   userId: string
   existingFronts: string[]
-  saveImmediately?: boolean
 }
 
 let flashcardController: AbortController | null = null
@@ -510,6 +637,8 @@ export function startFlashcardJob(input: FlashcardJobInput): void {
     progress: 'Generating conceptual flashcards…',
     cards: [],
     savedCount: 0,
+    saving: false,
+    saved: false,
     finished: false,
     cancelled: false,
     error: null,
@@ -533,6 +662,7 @@ export function startFlashcardJob(input: FlashcardJobInput): void {
               [target],
               input.perTopic,
               input.referencesByTopic?.[target.id] ?? input.references,
+              [...seen],
             ),
             controller.signal,
           )
@@ -546,10 +676,6 @@ export function startFlashcardJob(input: FlashcardJobInput): void {
             collected.push(card)
           }
           if (fresh.length > 0) {
-            if (input.saveImmediately) {
-              await addFlashcards(fresh, input.userId)
-            }
-            collected.push(...fresh)
             patchFlashcards({ cards: [...collected], savedCount: collected.length })
           }
         } catch (cause) {
@@ -580,6 +706,22 @@ export function cancelFlashcardJob(): void {
   patchFlashcards({ cancelled: true, progress: 'Cancelling after the current topic…' })
 }
 
+export async function saveFlashcardJob(
+  userId: string,
+  persist: (cards: Flashcard[]) => Promise<void> = (cards) => addFlashcards(cards, userId),
+): Promise<void> {
+  const cards = state.flashcards.cards
+  if (cards.length === 0) return
+  patchFlashcards({ saving: true })
+  await persist(cards)
+  patchFlashcards({ saving: false, saved: true, cards: [] })
+}
+
+export function resetFlashcardJob(): void {
+  flashcardController?.abort()
+  patchFlashcards({ ...initialFlashcards })
+}
+
 /* -------------------------------------------------------------------------- */
 /* Source textbook batch digestion                                            */
 /* -------------------------------------------------------------------------- */
@@ -598,6 +740,7 @@ export interface TextbookDigestJobInput {
 }
 
 let textbookController: AbortController | null = null
+let textbookRetryAttempt = 0
 
 function mergeTextbookDigestLines(parts: string[]): string {
   const seen = new Set<string>()
@@ -648,8 +791,14 @@ async function retryDigestBatch(
  * - Saves each batch progressively into Supabase with `[p.START-END]` markers.
  * - Automatically retries failed ranges once with half-size batches down to 1 page.
  */
-export function startTextbookDigestJob(input: TextbookDigestJobInput): void {
+export function startTextbookDigestJob(input: TextbookDigestJobInput, options?: { retryFailed?: boolean }): void {
   if (state.textbook.running) return
+
+  if (options?.retryFailed) {
+    textbookRetryAttempt += 1
+  } else {
+    textbookRetryAttempt = 0
+  }
 
   const controller = new AbortController()
   textbookController = controller
@@ -791,7 +940,8 @@ export function startTextbookDigestJob(input: TextbookDigestJobInput): void {
       }
 
       // Pass 1: sweep every uncovered page in adaptive batches.
-      const firstPassBatch = Math.min(10, Math.max(1, Math.floor(input.pagesPerBatch) || 10))
+      const requestedBatchSize = Math.min(10, Math.max(1, Math.floor(input.pagesPerBatch) || 10))
+      const firstPassBatch = Math.max(1, Math.floor(requestedBatchSize / (2 ** textbookRetryAttempt)))
       for (const range of pendingRanges) {
         if (controller.signal.aborted) break
         await processRange(range, firstPassBatch, false)
