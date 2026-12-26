@@ -252,10 +252,32 @@ function GeneratePanel() {
   const { catalog, availablePrograms, referencesForTarget, addFlashcards } = useApp()
   const { user } = useAuth()
   const { flashcards: job } = useJobs()
-  const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
-  const [subjectId, setSubjectId] = useState(() => catalog.subjects.find((item) => item.programId === (availablePrograms[0]?.id ?? 'ecele'))?.id ?? '')
-  const [topicId, setTopicId] = useState('')
+  const initialProgramId = availablePrograms[0]?.id ?? 'ecele'
+  const initialSubjectId = catalog.subjects.find((item) => item.programId === initialProgramId)?.id ?? ''
+  const [programId, setProgramId] = useState<ProgramId>(initialProgramId)
+  const [subjectId, setSubjectId] = useState(initialSubjectId)
+  const [topicId, setTopicId] = useState(() => catalog.topics.find((item) => item.subjectId === initialSubjectId)?.id ?? '')
   const [scope, setScope] = useState<CardScope>('topic')
+
+  useEffect(() => {
+    const firstProgramId = availablePrograms[0]?.id
+    if (firstProgramId && !availablePrograms.some((item) => item.id === programId)) {
+      setProgramId(firstProgramId)
+      return
+    }
+
+    const firstSubjectId = catalog.subjects.find((item) => item.programId === programId)?.id
+    if (firstSubjectId && !catalog.subjects.some((item) => item.id === subjectId && item.programId === programId)) {
+      setSubjectId(firstSubjectId)
+    }
+  }, [availablePrograms, catalog.subjects, programId, subjectId])
+
+  useEffect(() => {
+    const selectedTopicIsValid = catalog.topics.some((item) => item.id === topicId && item.subjectId === subjectId)
+    if (!selectedTopicIsValid) {
+      setTopicId(catalog.topics.find((item) => item.subjectId === subjectId)?.id ?? '')
+    }
+  }, [catalog.topics, subjectId, topicId])
 
   const targets = useMemo<FlashcardTarget[]>(() => {
     const topics =

@@ -14,7 +14,7 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react'
-import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { SourceTextbookStatus } from '../components/SourceTextbookPicker'
 import { Badge, EmptyState, PageHeader } from '../components/ui'
@@ -241,13 +241,35 @@ function GeneratePanel() {
   const { catalog, subjectsForProgram, topicsForSubject, availablePrograms, referencesForTarget, addQuestions } = useApp()
   const { user } = useAuth()
   const { generate } = useJobs()
-  const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
-  const [subjectId, setSubjectId] = useState(() => subjectsForProgram(availablePrograms[0]?.id ?? 'ecele')[0]?.id ?? '')
-  const [topicId, setTopicId] = useState('')
+  const initialProgramId = availablePrograms[0]?.id ?? 'ecele'
+  const initialSubjectId = catalog.subjects.find((item) => item.programId === initialProgramId)?.id ?? ''
+  const [programId, setProgramId] = useState<ProgramId>(initialProgramId)
+  const [subjectId, setSubjectId] = useState(initialSubjectId)
+  const [topicId, setTopicId] = useState(() => catalog.topics.find((item) => item.subjectId === initialSubjectId)?.id ?? '')
   const [scope, setScope] = useState<Scope>('topic')
   const [difficulty, setDifficulty] = useState<'mixed' | Difficulty>('mixed')
   const [perTopic, setPerTopic] = useState(10)
   const [localError, setLocalError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const firstProgramId = availablePrograms[0]?.id
+    if (firstProgramId && !availablePrograms.some((item) => item.id === programId)) {
+      setProgramId(firstProgramId)
+      return
+    }
+
+    const firstSubjectId = catalog.subjects.find((item) => item.programId === programId)?.id
+    if (firstSubjectId && !catalog.subjects.some((item) => item.id === subjectId && item.programId === programId)) {
+      setSubjectId(firstSubjectId)
+    }
+  }, [availablePrograms, catalog.subjects, programId, subjectId])
+
+  useEffect(() => {
+    const selectedTopicIsValid = catalog.topics.some((item) => item.id === topicId && item.subjectId === subjectId)
+    if (!selectedTopicIsValid) {
+      setTopicId(catalog.topics.find((item) => item.subjectId === subjectId)?.id ?? '')
+    }
+  }, [catalog.topics, subjectId, topicId])
 
   const targets = useMemo<GenerateTarget[]>(() => {
     const topics =
