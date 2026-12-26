@@ -840,7 +840,7 @@ export interface NoteGenerationInput {
   programName: string
   subjectName: string
   topicName: string
-  questions: Array<{ prompt: string; explanation: string }>
+  questions: Array<{ prompt: string; explanation: string; source?: 'question-bank' | 'flashcard' }>
   /** Note cards already saved for this topic, used to prevent repeated sections. */
   existingNotes?: Array<{ title: string; label?: string; summary: string }>
   references?: TextbookReference[]
@@ -894,9 +894,21 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
   const noteQuery = `${input.subjectName} ${input.topicName}`
   const hasReferences = sanitizeReferences(input.references, noteRefLimit, noteQuery).length > 0
   const maxQuestions = hasReferences ? (input.light ? 3 : 5) : (input.light ? 5 : 12)
-  const source = input.questions.slice(0, maxQuestions).map((item) => ({
+  const bankSources = input.questions.filter((item) => item.source !== 'flashcard')
+  const flashcardSources = input.questions.filter((item) => item.source === 'flashcard')
+  // Keep both bank and flashcard evidence in the prompt when both are available;
+  // otherwise a long question list could starve the flashcard half entirely.
+  const sourcePool = input.questions.length <= maxQuestions
+    ? input.questions
+    : [
+        ...flashcardSources.slice(0, Math.max(1, Math.ceil(maxQuestions * 0.3))),
+        ...bankSources.slice(0, maxQuestions),
+        ...flashcardSources.slice(Math.max(1, Math.ceil(maxQuestions * 0.3))),
+      ].slice(0, maxQuestions)
+  const source = sourcePool.map((item) => ({
     prompt: item.prompt.slice(0, input.light ? 220 : 320),
     explanation: item.explanation.slice(0, input.light ? 280 : 420),
+    source: item.source === 'flashcard' ? 'flashcard' as const : 'question-bank' as const,
   }))
   const existingNotes = (input.existingNotes ?? [])
     .filter((item) => item && typeof item.title === 'string')
@@ -914,16 +926,21 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     ...(hasReferences
       ? [
           '',
-          `SOURCE MIX (70/30 RATIO): about 70% of the note content (section titles, definitions, equations and equivalent forms) must be grounded directly in the USER-SELECTED SOURCE TEXTBOOK REFERENCES above; the remaining 30% must be newly AI-generated complementary exam insights, derived/equivalent forms, conditions, exam traps and cross-references${source.length > 0 ? ' (incorporating the supplied question-bank and flashcard material)' : ''}. Never label which parts came from where.`,
+          'SOURCE MIX (70/30 RATIO): about 70% of the generated note content must be grounded directly in the USER-SELECTED SOURCE TEXTBOOK REFERENCES above. The remaining 30% must be grounded in the supplied QUESTION BANK and FLASHCARD material below. Do not replace that 30% with generic material invented without support from the supplied bank/card sources. Use the textbook as the primary authority, then use the bank/card material for complementary concepts, exam emphasis, conditions, traps and equivalent forms. Never label which parts came from which source.',
         ]
-      : []),
+      : [
+          '',
+          'SOURCE MODE (100% QUESTION BANK + FLASHCARDS): no source textbook is assigned or grounded for this topic. Every generated note section must be derived from the supplied QUESTION BANK and FLASHCARD material below. Do not use textbook content, citations or unsupported generic concepts to fill the response.',
+        ]),
     '',
     source.length > 0
-      ? 'Turn the underlying ideas in these questions, solutions and selected source textbooks into study note cards grouped by SECTION.'
+      ? hasReferences
+        ? 'Turn the textbook material and the underlying ideas in the supplied question-bank entries and flashcards into study note cards grouped by SECTION, maintaining the 70/30 source mix above.'
+        : 'Turn only the underlying ideas in the supplied question-bank entries and flashcards into study note cards grouped by SECTION.'
       : 'Build summary study note cards grouped by SECTION directly from the selected source textbooks and the exam topic above.',
     'Do NOT copy questions verbatim and do NOT write new quiz questions. Summarize the knowledge instead.',
     ...(source.length > 0
-      ? ['', 'Source questions and solutions:', ...source.map((item, index) => `${index + 1}. Q: ${item.prompt}\n   Solution: ${item.explanation}`)]
+      ? ['', 'QUESTION BANK AND FLASHCARD MATERIAL:', ...source.map((item, index) => `${index + 1}. ${item.source === 'flashcard' ? 'FLASHCARD' : 'QUESTION BANK'}: ${item.prompt}\n   Explanation/answer: ${item.explanation}`)]
       : []),
     ...(existingNotes.length > 0
       ? [

@@ -217,8 +217,8 @@ export function NotesPanel() {
     item.topicId === activeTopicId,
   )
   const noteSource = [
-    ...bankQuestions.map((item) => ({ prompt: item.prompt, explanation: item.explanation })),
-    ...bankFlashcards.map((item) => ({ prompt: `Concept: ${item.front}`, explanation: item.back })),
+    ...bankQuestions.map((item) => ({ prompt: item.prompt, explanation: item.explanation, source: 'question-bank' as const })),
+    ...bankFlashcards.map((item) => ({ prompt: `Concept: ${item.front}`, explanation: item.back, source: 'flashcard' as const })),
   ]
 
   useEffect(() => {

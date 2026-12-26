@@ -109,7 +109,8 @@ function geminiApiPlugin() {
             subjectName?: string
             topicName?: string
             light?: boolean
-            questions?: Array<{ prompt?: string; explanation?: string }>
+            questions?: Array<{ prompt?: string; explanation?: string; source?: 'question-bank' | 'flashcard' }>
+            existingNotes?: Array<{ title?: string; label?: string; summary?: string }>
             references?: unknown
           }
           if ((!body.questions?.length && !sanitizeReferences(body.references).length) || !body.subjectName) {
@@ -123,6 +124,12 @@ function geminiApiPlugin() {
               questions: (body.questions ?? []).map((item) => ({
                 prompt: item.prompt ?? '',
                 explanation: item.explanation ?? '',
+                source: item.source,
+              })),
+              existingNotes: (body.existingNotes ?? []).map((item) => ({
+                title: item.title ?? '',
+                label: item.label,
+                summary: item.summary ?? '',
               })),
               light: body.light,
               references: sanitizeReferences(body.references, body.light ? 3000 : 6000),

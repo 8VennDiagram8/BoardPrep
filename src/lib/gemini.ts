@@ -71,7 +71,7 @@ export async function requestGeneratedNote(input: {
   programName: string
   subjectName: string
   topicName: string
-  questions: Array<{ prompt: string; explanation: string }>
+  questions: Array<{ prompt: string; explanation: string; source?: 'question-bank' | 'flashcard' }>
   existingNotes?: Array<{ title: string; label?: string; summary: string }>
   references?: TextbookReference[]
   light?: boolean
