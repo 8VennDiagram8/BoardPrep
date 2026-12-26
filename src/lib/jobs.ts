@@ -395,6 +395,7 @@ export interface PdfJobInput {
 
 let pdfController: AbortController | null = null
 let activePdfCheckpointKey: string | null = null
+let activePdfFingerprint: string | null = null
 let lastPdfInput: PdfJobInput | null = null
 let pdfRetryAttempt = 0
 
@@ -406,8 +407,17 @@ interface PdfCheckpoint {
   questions: Question[]
 }
 
+interface SavedPdfExtraction {
+  fingerprint: string
+  prompts: string[]
+}
+
 function pdfCheckpointKey(userId: string, fingerprint: string): string {
   return `pdf-import-checkpoint:${userId}:${fingerprint}`
+}
+
+function savedPdfExtractionKey(userId: string, fingerprint: string): string {
+  return `pdf-import-saved:${userId}:${fingerprint}`
 }
 
 async function fingerprintPdf(bytes: Uint8Array): Promise<string> {
@@ -458,18 +468,37 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
       const requestedBatchSize = Math.min(10, Math.max(1, Math.floor(input.pagesPerBatch) || 10))
       const batchSize = Math.max(1, Math.floor(requestedBatchSize / (2 ** pdfRetryAttempt)))
       const fingerprint = await fingerprintPdf(input.bytes)
+      activePdfFingerprint = fingerprint
       activePdfCheckpointKey = pdfCheckpointKey(input.userId, fingerprint)
       const checkpoint = readLocal<PdfCheckpoint | null>(activePdfCheckpointKey, null)
       const restored = checkpoint && checkpoint.fingerprint === fingerprint && checkpoint.pageCount === pageCount
         ? checkpoint
         : null
+      const savedExtraction = readLocal<SavedPdfExtraction | null>(savedPdfExtractionKey(input.userId, fingerprint), null)
+      const savedPromptKeys = new Set(input.existingPrompts.map(normalisePrompt))
+      const allSavedQuestionsStillExist = Boolean(
+        savedExtraction &&
+        savedExtraction.fingerprint === fingerprint &&
+        savedExtraction.prompts.length > 0 &&
+        savedExtraction.prompts.every((prompt) => savedPromptKeys.has(prompt)),
+      )
+      if (allSavedQuestionsStillExist) {
+        patchPdf({
+          finished: true,
+          notice: 'all questions are already extracted and saved in your question bank questionnaire',
+          error: null,
+          failedRanges: [],
+          questions: [],
+          savedCount: 0,
+        })
+        return
+      }
       const collected: Question[] = restored?.questions ?? []
       const completedPages = new Set(restored?.completedPages ?? [])
       const seen = new Set([
         ...input.existingPrompts.map(normalisePrompt),
         ...collected.map((question) => normalisePrompt(question.prompt)),
       ])
-      const savedPromptKeys = new Set(input.existingPrompts.map(normalisePrompt))
       let extractedQuestionCount = 0
       let duplicateSavedQuestionCount = 0
       patchPdf({
@@ -572,13 +601,13 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
           error:
             allQuestionsAlreadySaved
               ? null
-              : collected.length === 0
-              ? 'No questions were found in this PDF.'
               : failures.some((failure) => failure.includes(AGENT_BUSY_MESSAGE))
                 ? AGENT_BUSY_MESSAGE
-              : failures.length > 0
-                ? `${failures.length} batch(es) failed. ${failures[0]}`
-                : null,
+                : failures.length > 0
+                  ? `${failures.length} batch(es) could not finish. ${failures[0]}`
+                  : collected.length === 0
+                    ? 'No questions were found in this PDF.'
+                    : null,
         })
       }
     } catch (cause) {
@@ -607,6 +636,12 @@ export async function savePdfJob(
   if (questions.length === 0) return
   patchPdf({ saving: true })
   await persist(questions)
+  if (activePdfFingerprint && state.pdf.failedRanges.length === 0) {
+    writeLocal(savedPdfExtractionKey(userId, activePdfFingerprint), {
+      fingerprint: activePdfFingerprint,
+      prompts: questions.map((question) => normalisePrompt(question.prompt)).filter(Boolean),
+    } satisfies SavedPdfExtraction)
+  }
   // Keep the checkpoint when some ranges failed so the Retry button can still
   // resume only those pages after the partial result is saved.
   if (activePdfCheckpointKey && state.pdf.failedRanges.length === 0) removeLocal(activePdfCheckpointKey)
@@ -617,6 +652,7 @@ export function resetPdfJob(): void {
   pdfController?.abort()
   if (activePdfCheckpointKey) removeLocal(activePdfCheckpointKey)
   activePdfCheckpointKey = null
+  activePdfFingerprint = null
   lastPdfInput = null
   pdfRetryAttempt = 0
   patchPdf({ ...initialPdf })
