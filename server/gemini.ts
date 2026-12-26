@@ -928,7 +928,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     ...(existingNotes.length > 0
       ? [
           '',
-          'ALREADY SAVED NOTE CARDS FOR THIS TOPIC — do not create a section that repeats any of these cards or their underlying ideas. Generate only complementary sections that are not already covered:',
+          'ALREADY SAVED NOTE CARDS FOR THIS TOPIC — these cards are already covered, including their textbook-grounded definitions, formulas, classifications and explanations. Do not create a section that repeats any card or its underlying idea, even if the source textbook uses different wording. Compare meaning, not just exact titles. Generate only complementary sections that are not already covered:',
           ...existingNotes.map((item, index) => `${index + 1}. ${item.title}${item.label && item.label !== item.title ? ` (${item.label})` : ''}: ${item.summary}`),
         ]
       : []),

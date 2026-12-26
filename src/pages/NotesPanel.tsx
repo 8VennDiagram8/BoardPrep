@@ -81,6 +81,18 @@ function noteDedupKey(value: string): string {
     .trim()
 }
 
+function noteMeaningTokens(value: string): Set<string> {
+  const ignored = new Set(['about', 'after', 'from', 'into', 'that', 'this', 'these', 'those', 'their', 'with', 'what', 'when', 'where', 'which'])
+  return new Set(noteDedupKey(value).split(' ').filter((token) => token.length >= 4 && !ignored.has(token)))
+}
+
+function tokenOverlap(left: Set<string>, right: Set<string>): number {
+  if (left.size === 0 || right.size === 0) return 0
+  let shared = 0
+  for (const token of left) if (right.has(token)) shared += 1
+  return shared / Math.min(left.size, right.size)
+}
+
 function LabelFilterDropdown({
   value,
   options,
@@ -124,7 +136,7 @@ function LabelFilterDropdown({
         <ChevronDown size={14} className="shrink-0 text-muted" />
       </button>
       {open && (
-        <div className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-line bg-surface shadow-lg" role="listbox">
+        <div className="scrollbar-thin absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-line bg-surface shadow-lg" role="listbox">
           <button
             type="button"
             role="option"
@@ -276,20 +288,50 @@ export function NotesPanel() {
           })()
       // The model receives saved cards as context, but enforce the same rule in
       // the client so a repeated section can never be stored accidentally.
-      const savedSectionKeys = new Set(
-        topicNotes.flatMap((note) => [
-          noteDedupKey(note.title),
-          noteDedupKey(note.label),
-          ...note.blocks
+      const savedCards = topicNotes.map((note) => {
+        const text = [
+          note.title,
+          note.label,
+          ...note.blocks.flatMap((block) => [block.content, block.caption ?? '']),
+        ].join(' ')
+        return {
+          titleKey: noteDedupKey(note.title),
+          bodyKey: noteDedupKey(text),
+          subtopicKeys: note.blocks
             .filter((block) => block.heading)
-            .map((block) => noteDedupKey(block.content)),
-        ].filter(Boolean)),
-      )
-      const seenSectionKeys = new Set<string>()
+            .map((block) => noteDedupKey(block.content))
+            .filter(Boolean),
+          tokens: noteMeaningTokens(text),
+        }
+      })
+      const acceptedSections: Array<{ titleKey: string; bodyKey: string; subtopicKeys: string[]; tokens: Set<string> }> = []
       const freshSections = sections.filter((section) => {
-        const sectionKey = noteDedupKey(section.sectionTitle)
-        if (!sectionKey || savedSectionKeys.has(sectionKey) || seenSectionKeys.has(sectionKey)) return false
-        seenSectionKeys.add(sectionKey)
+        const text = [
+          section.sectionTitle,
+          ...section.subtopics.flatMap((subtopic) => [
+            subtopic.title,
+            subtopic.description ?? '',
+            ...subtopic.blocks.map((block) => [block.content, block.caption ?? ''].join(' ')),
+          ]),
+        ].join(' ')
+        const candidate = {
+          titleKey: noteDedupKey(section.sectionTitle),
+          bodyKey: noteDedupKey(text),
+          subtopicKeys: section.subtopics.map((subtopic) => noteDedupKey(subtopic.title)).filter(Boolean),
+          tokens: noteMeaningTokens(text),
+        }
+        const isDuplicate = [...savedCards, ...acceptedSections].some((card) => {
+          if (candidate.titleKey && candidate.titleKey === card.titleKey) return true
+          if (candidate.bodyKey && candidate.bodyKey === card.bodyKey) return true
+          const titleTokens = noteMeaningTokens(section.sectionTitle)
+          const savedTitleTokens = noteMeaningTokens(card.titleKey)
+          if (titleTokens.size >= 2 && savedTitleTokens.size >= 2 && tokenOverlap(titleTokens, savedTitleTokens) >= 0.75) return true
+          const sharedSubtopics = candidate.subtopicKeys.filter((key) => card.subtopicKeys.includes(key)).length
+          if (candidate.subtopicKeys.length >= 1 && sharedSubtopics >= Math.max(1, Math.ceil(candidate.subtopicKeys.length * 0.6))) return true
+          return candidate.tokens.size >= 6 && card.tokens.size >= 6 && tokenOverlap(candidate.tokens, card.tokens) >= 0.65
+        })
+        if (isDuplicate) return false
+        acceptedSections.push(candidate)
         return true
       })
       const basePosition = notes.filter((item) => item.topicId === activeTopicId).length
