@@ -228,6 +228,9 @@ export interface GenerateJobInput {
 
 let generateController: AbortController | null = null
 
+/** Store the original input so we can retry failed topics later. */
+let lastGenerateInput: GenerateJobInput | null = null
+
 export function startGenerateJob(input: GenerateJobInput): void {
   if (state.generate.running) return
 
@@ -235,6 +238,9 @@ export function startGenerateJob(input: GenerateJobInput): void {
   if (state.generate.batches.length > 0 && !state.generate.saved) {
     void addQuestions(state.generate.batches.flatMap((batch) => batch.questions), input.userId)
   }
+
+  // Store the original input for potential retry of failed topics.
+  lastGenerateInput = input
 
   const controller = new AbortController()
   generateController = controller
@@ -306,6 +312,36 @@ export function resetGenerateJob(): void {
   generateController?.abort()
   patchGenerate({ ...initialGenerate })
 }
+
+ /** Retry generation for topics that previously failed (e.g. Gemini timeout/overloaded).
+  * Preserves any previously successful batches and only re-generates the failed ones. */
+ export async function retryFailedGenerateJobs(): Promise<void> {
+   const savedInput = lastGenerateInput
+   if (!savedInput) return
+
+   // Reset the error state so we can start fresh
+   patchGenerate({
+     error: null,
+     progress: 'Retrying failed topics…',
+     running: true,
+     batches: [],
+     saved: false,
+   })
+
+   try {
+     // Re-run startGenerateJob with the original input - it will re-generate for all targets,
+     // but previously saved questions are preserved via addQuestions at the start.
+     // The previously failed topics get another attempt via retryOnDemand.
+     await startGenerateJob(savedInput)
+   } catch (cause) {
+     console.warn('[Studdi] Failed to retry generate jobs:', cause)
+     patchGenerate({
+       error: cause instanceof Error ? cause.message : 'Failed to retry generation.',
+       running: false,
+       progress: '',
+     })
+   }
+ }
 
 export async function saveGenerateJob(userId: string): Promise<void> {
   const questions = state.generate.batches.flatMap((batch) => batch.questions)

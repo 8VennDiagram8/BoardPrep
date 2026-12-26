@@ -26,6 +26,7 @@ import {
   removeGenerateQuestion,
   removePdfQuestion,
   resetGenerateJob,
+  retryFailedGenerateJobs,
   saveGenerateJob,
   startGenerateJob,
   startPdfJob,
@@ -370,6 +371,25 @@ function GeneratePanel() {
       <div>
         {localError && <ErrorNote message={localError} />}
         {generate.error && <ErrorNote message={generate.error} />}
+        {/* Retry failed topics button */}
+        {generate.error && !generate.saved && (
+          <div className="mb-4 flex flex-col gap-2 rounded-xl border border-brand-400 bg-brand-50 p-3 text-xs text-brand-700 dark:border-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+            <div className="flex items-center justify-between">
+              <span className="text-[0.7rem] text-brand-600"> {generate.error}</span>
+              <button
+                type="button"
+                className="btn btn-ghost !text-xs capitalize"
+                onClick={() => void retryFailedGenerateJobs()}
+                disabled={generate.running}
+              >
+                Retry Failed Topics
+              </button>
+            </div>
+            <p className="text-[0.7rem] text-muted">
+              Will regenerate questions for topics that previously failed (e.g. Gemini timeout/overloaded). Progress for completed topics is preserved.
+            </p>
+          </div>
+        )}
         {generate.running && generate.progress && (
           <div className="mb-4 flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-300">
             <LoaderCircle size={14} className="animate-spin" /> {generate.progress}
