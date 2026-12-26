@@ -24,6 +24,7 @@ import {
 } from '../lib/jobs'
 import { supabase } from '../lib/supabase'
 import type { ProgramId, SourceTextbook, Subject, Topic } from '../lib/types'
+import { friendlyStudyMessage } from '../lib/userMessages'
 import { cn } from '../lib/utils'
 import { Badge } from './ui'
 
@@ -325,7 +326,7 @@ export function SourceTextbooksSection() {
         resume: false,
       })
     } catch (cause) {
-      setUploadError(cause instanceof Error ? cause.message : 'Could not store that PDF.')
+      setUploadError(friendlyStudyMessage(cause, 'Studdi could not add this textbook yet. Please try again.'))
     } finally {
       setUploadingStatus(null)
     }

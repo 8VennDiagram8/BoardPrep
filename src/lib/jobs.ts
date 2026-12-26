@@ -21,6 +21,7 @@ import {
   type TopicCandidate,
 } from './gemini'
 import { readLocal, removeLocal, writeLocal } from './local'
+import { AGENT_BUSY_MESSAGE, friendlyStudyMessage } from './userMessages'
 import type {
   Difficulty,
   Flashcard,
@@ -55,6 +56,7 @@ interface PdfJob {
   finished: boolean
   cancelled: boolean
   error: string | null
+  notice: string | null
 }
 
 interface FlashcardJob {
@@ -111,6 +113,7 @@ const initialPdf: PdfJob = {
   finished: false,
   cancelled: false,
   error: null,
+  notice: null,
 }
 
 const initialFlashcards: FlashcardJob = {
@@ -295,7 +298,7 @@ export function startGenerateJob(input: GenerateJobInput): void {
         }
       } catch (cause) {
         if (controller.signal.aborted) break
-        failures.push(`${target.name}: ${cause instanceof Error ? cause.message : 'failed'}`)
+        failures.push(`${target.name}: ${friendlyStudyMessage(cause, 'The study assistant could not create questions for this topic. Please try again.')}`)
       }
     }
 
@@ -303,7 +306,11 @@ export function startGenerateJob(input: GenerateJobInput): void {
       running: false,
       progress: '',
       batches: results,
-      error: failures.length > 0 ? `${failures.length} topic(s) failed. ${failures[0]}` : null,
+      error: failures.some((failure) => failure.includes(AGENT_BUSY_MESSAGE))
+        ? AGENT_BUSY_MESSAGE
+        : failures.length > 0
+          ? `${failures.length} topic(s) could not finish. ${failures[0]}`
+          : null,
     })
     generateController = null
   })()
@@ -351,9 +358,9 @@ export function resetGenerateJob(): void {
      // The previously failed topics get another attempt via retryOnDemand.
      await startGenerateJob(savedInput)
    } catch (cause) {
-     console.warn('[Studdi] Failed to retry generate jobs:', cause)
+     console.warn('[Studdi] The study assistant could not retry the requested topics.')
      patchGenerate({
-       error: cause instanceof Error ? cause.message : 'Failed to retry generation.',
+       error: friendlyStudyMessage(cause, 'The study assistant could not retry the requested topics. Please try again.'),
        running: false,
        progress: '',
      })
@@ -439,6 +446,7 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
     finished: false,
     cancelled: false,
     error: null,
+    notice: null,
   })
 
   void (async () => {
@@ -461,6 +469,9 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
         ...input.existingPrompts.map(normalisePrompt),
         ...collected.map((question) => normalisePrompt(question.prompt)),
       ])
+      const savedPromptKeys = new Set(input.existingPrompts.map(normalisePrompt))
+      let extractedQuestionCount = 0
+      let duplicateSavedQuestionCount = 0
       patchPdf({
         questions: [...collected],
         savedCount: collected.length,
@@ -526,7 +537,10 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
           const fresh: Question[] = []
           for (const question of found) {
             const key = normalisePrompt(question.prompt)
-            if (!key || seen.has(key)) continue
+            if (!key) continue
+            extractedQuestionCount += 1
+            if (savedPromptKeys.has(key)) duplicateSavedQuestionCount += 1
+            if (seen.has(key)) continue
             seen.add(key)
             fresh.push(question)
             collected.push(question)
@@ -538,18 +552,30 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
           persistCheckpoint()
         } catch (cause) {
           if (controller.signal.aborted) break
-          failures.push(`pages ${start}–${end}: ${cause instanceof Error ? cause.message : 'failed'}`)
+          failures.push(`pages ${start}–${end}: ${friendlyStudyMessage(cause, 'The study assistant could not read this page batch. Please retry the failed batches.')}`)
         }
         index = batch.nextIndex
       }
 
       if (!controller.signal.aborted) {
+        const allQuestionsAlreadySaved =
+          failures.length === 0 &&
+          collected.length === 0 &&
+          extractedQuestionCount > 0 &&
+          duplicateSavedQuestionCount === extractedQuestionCount
         patchPdf({
           finished: true,
+          notice: allQuestionsAlreadySaved
+            ? 'all questions are already extracted and saved in your question bank questionnaire'
+            : null,
           failedRanges: failures,
           error:
-            collected.length === 0
+            allQuestionsAlreadySaved
+              ? null
+              : collected.length === 0
               ? 'No questions were found in this PDF.'
+              : failures.some((failure) => failure.includes(AGENT_BUSY_MESSAGE))
+                ? AGENT_BUSY_MESSAGE
               : failures.length > 0
                 ? `${failures.length} batch(es) failed. ${failures[0]}`
                 : null,
@@ -558,7 +584,7 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
     } catch (cause) {
       if (!controller.signal.aborted) {
         patchPdf({
-          error: cause instanceof Error ? cause.message : 'Could not read the PDF.',
+          error: friendlyStudyMessage(cause, 'The study assistant could not finish reading this PDF. Please try again.'),
           failedRanges: failures,
         })
       }
@@ -680,19 +706,23 @@ export function startFlashcardJob(input: FlashcardJobInput): void {
           }
         } catch (cause) {
           if (controller.signal.aborted) break
-          failures.push(`${target.name}: ${cause instanceof Error ? cause.message : 'failed'}`)
+          failures.push(`${target.name}: ${friendlyStudyMessage(cause, 'The study assistant could not create flashcards for this topic. Please try again.')}`)
         }
       }
 
       if (!controller.signal.aborted) {
         patchFlashcards({
           finished: true,
-          error: failures.length > 0 ? `${failures.length} topic(s) failed. ${failures[0]}` : null,
+          error: failures.some((failure) => failure.includes(AGENT_BUSY_MESSAGE))
+            ? AGENT_BUSY_MESSAGE
+            : failures.length > 0
+              ? `${failures.length} topic(s) could not finish. ${failures[0]}`
+              : null,
         })
       }
     } catch (cause) {
       if (!controller.signal.aborted) {
-        patchFlashcards({ error: cause instanceof Error ? cause.message : 'Flashcard generation failed.' })
+        patchFlashcards({ error: friendlyStudyMessage(cause, 'The study assistant could not create flashcards. Please try again.') })
       }
     } finally {
       patchFlashcards({ running: false, progress: '' })
@@ -823,6 +853,7 @@ export function startTextbookDigestJob(input: TextbookDigestJobInput, options?: 
     const digests: string[] = baseText ? [baseText] : []
     const retryableFailedRanges: Array<{ start: number; end: number }> = []
     const finalFailedRanges: string[] = []
+    let agentBusy = false
     let savedChars = baseText.length
     let totalPages = 0
     let autoSelected = false
@@ -926,7 +957,12 @@ export function startTextbookDigestJob(input: TextbookDigestJobInput, options?: 
             }
           } catch (cause) {
             if (controller.signal.aborted) break
-            console.warn(`[Studdi] Textbook digest failed for pages ${label}.`, cause)
+            const friendlyMessage = friendlyStudyMessage(
+              cause,
+              'The study assistant could not digest this page batch. Please retry the failed batches.',
+            )
+            if (friendlyMessage === AGENT_BUSY_MESSAGE) agentBusy = true
+            console.warn(`[Studdi] Textbook study material needs another pass for pages ${label}.`)
             if (!isRetryPass && batch.endPage >= batch.startPage) {
               retryableFailedRanges.push({ start: batch.startPage, end: batch.endPage })
             } else {
@@ -973,7 +1009,9 @@ export function startTextbookDigestJob(input: TextbookDigestJobInput, options?: 
           pagesDigested: covered.size,
           totalPages: pageCount,
           failedRanges: finalFailedRanges,
-          error: `"${input.record.title}" is stored in Supabase, but no usable reference text was extracted.`,
+          error: agentBusy
+            ? AGENT_BUSY_MESSAGE
+            : `"${input.record.title}" is stored in Supabase, but no usable reference text was extracted.`,
         })
       } else {
         patchTextbook({
@@ -983,14 +1021,16 @@ export function startTextbookDigestJob(input: TextbookDigestJobInput, options?: 
           savedChars,
           failedRanges: finalFailedRanges,
           notice: finalFailedRanges.length > 0
-            ? `Covered ${covered.size} of ${pageCount} pages (${savedChars.toLocaleString()} chars). ${finalFailedRanges.length} range(s) skipped: ${finalFailedRanges.slice(0, 5).join(', ')}.`
+            ? agentBusy
+              ? AGENT_BUSY_MESSAGE
+              : `Covered ${covered.size} of ${pageCount} pages (${savedChars.toLocaleString()} chars). ${finalFailedRanges.length} range(s) skipped: ${finalFailedRanges.slice(0, 5).join(', ')}.`
             : `All ${pageCount} pages digested for "${input.record.title}" (${savedChars.toLocaleString()} chars) and set active.`,
         })
       }
     } catch (cause) {
       if (!controller.signal.aborted) {
         patchTextbook({
-          error: cause instanceof Error ? cause.message : 'Could not digest this textbook PDF.',
+          error: friendlyStudyMessage(cause, 'The study assistant could not digest this textbook. Please retry the failed batches.'),
           pagesDigested: 0,
           totalPages,
           savedChars,

@@ -13,6 +13,7 @@ export const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'
 
 class ModelOverloadedError extends Error {}
 class ModelTimedOutError extends Error {}
+const AGENT_BUSY_MESSAGE = 'Your agent is currently busy. Please try again later'
 
 function isOverload(status: number, message: string): boolean {
   return (
@@ -98,11 +99,15 @@ async function requestWithFallback<T>(
     } catch (error) {
       lastError = error
       const retryable = error instanceof ModelOverloadedError || error instanceof ModelTimedOutError
-      if (!retryable || index === models.length - 1) throw error
-      console.warn(`[Studdi] ${model} unavailable — trying ${models[index + 1]}.`, error)
+      if (!retryable) throw error
+      if (index === models.length - 1) throw new Error(AGENT_BUSY_MESSAGE)
+      console.warn('[Studdi] The study assistant is switching to a backup model after a temporary availability issue.')
     }
   }
-  throw lastError instanceof Error ? lastError : new Error('The AI service is at capacity. Please try again shortly.')
+  if (lastError instanceof ModelOverloadedError || lastError instanceof ModelTimedOutError) {
+    throw new Error(AGENT_BUSY_MESSAGE)
+  }
+  throw lastError instanceof Error ? lastError : new Error('The study assistant could not complete that task. Please try again.')
 }
 
 export interface TopicCandidate {
@@ -1174,9 +1179,9 @@ async function digestTextbookBatched(
     try {
       const digest = await digestPageRange(apiKey, fileName, batchBase64, `${start + 1}-${end}`)
       if (digest.trim()) digests.push(digest.trim())
-    } catch (error) {
+    } catch {
       // A single failing batch should not discard the rest of the PDF.
-      console.warn(`[Studdi] Textbook digest failed for pages ${start + 1}-${end}.`, error)
+      console.warn(`[Studdi] Textbook study material needs another pass for pages ${start + 1}-${end}.`)
     }
   }
   if (digests.length === 0) throw new Error('No usable reference content was found in this PDF.')

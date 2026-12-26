@@ -29,6 +29,7 @@ import { requestGeneratedNote } from '../lib/gemini'
 import { createId } from '../lib/local'
 import type { NoteBlock, NoteBlockType, ProgramId, StudyNote } from '../lib/types'
 import { braceIndices, formatCaption, normalizeEquationCaption } from '../lib/mathText'
+import { friendlyStudyMessage } from '../lib/userMessages'
 import { cn } from '../lib/utils'
 
 type Level =
@@ -220,7 +221,7 @@ export function NotesPanel() {
       }
       setNotice(`Created ${created.length} section card${created.length === 1 ? '' : 's'} with ${totalSubtopics} subtopic${totalSubtopics === 1 ? '' : 's'}. Review and verify each one.`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not fetch concepts.')
+      setError(friendlyStudyMessage(cause, 'The study assistant could not prepare these concepts. Please try again.'))
     } finally {
       setBusy(false)
     }

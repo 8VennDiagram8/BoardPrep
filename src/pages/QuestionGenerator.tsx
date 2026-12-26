@@ -39,6 +39,7 @@ import {
 } from '../lib/jobs'
 import { createId } from '../lib/local'
 import type { Difficulty, ProgramId, Question } from '../lib/types'
+import { friendlyStudyMessage } from '../lib/userMessages'
 import { cn } from '../lib/utils'
 import { QuestionnairesPanel } from './QuestionBankExtras'
 
@@ -418,7 +419,7 @@ function GeneratePanel() {
               </button>
             </div>
             <p className="text-[0.7rem] text-muted">
-              Will regenerate questions for topics that previously failed (e.g. Gemini timeout/overloaded). Progress for completed topics is preserved.
+              Will regenerate questions for topics that previously could not finish. Progress for completed topics is preserved.
             </p>
           </div>
         )}
@@ -665,6 +666,11 @@ function PdfImportPanel() {
       <div>
         {localError && <ErrorNote message={localError} />}
         {pdf.error && <ErrorNote message={pdf.error} />}
+        {!pdf.running && pdf.notice && (
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
+            <Check size={14} /> {pdf.notice}
+          </div>
+        )}
         {!pdf.running && pdf.failedRanges.length > 0 && (
           <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
             <RotateCcw size={15} />
@@ -835,7 +841,7 @@ function ManualPanel() {
       setExplanation(solved.explanation)
       setDifficulty(solved.difficulty)
     } catch (cause) {
-      setSolveError(cause instanceof Error ? cause.message : 'Could not solve the question.')
+      setSolveError(friendlyStudyMessage(cause, 'The study assistant could not work out that answer. Please try again.'))
     } finally {
       setSolving(false)
     }
