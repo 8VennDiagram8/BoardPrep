@@ -2,7 +2,7 @@ import { digestTextbook } from '../server/gemini.ts'
 
 interface RequestLike {
   method?: string
-  body?: { fileName?: string; fileData?: string; filePath?: string } | null
+  body?: { fileName?: string; fileData?: string; filePath?: string; pageRange?: string } | null
 }
 
 interface ResponseLike {
@@ -27,12 +27,17 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
     return res.status(400).json({ error: 'A PDF is required (either fileData or filePath).' })
   }
   if (body.fileData && body.fileData.length > 4_000_000) {
-    return res.status(413).json({ error: 'Textbook PDF is too large. Please use a file under 3 MB.' })
+    return res.status(413).json({ error: 'PDF batch is too large. Send smaller page batches.' })
   }
 
   try {
     const referenceText = await digestTextbook(
-      { fileName: body.fileName, fileData: body.fileData, filePath: body.filePath },
+      {
+        fileName: body.fileName,
+        fileData: body.fileData,
+        filePath: body.filePath,
+        pageRange: body.pageRange,
+      },
       apiKey,
     )
     return res.status(200).json({ referenceText })

@@ -119,10 +119,85 @@ export interface TextbookReference {
   referenceText?: string
 }
 
+const STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'about', 'what',
+  'when', 'where', 'which', 'their', 'there', 'have', 'been', 'will', 'does',
+  'using', 'over', 'under', 'also', 'more', 'most', 'some', 'such', 'than',
+])
+
+function extractKeywords(text: string): string[] {
+  return [...new Set(
+    text
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((token) => token.length >= 3 && !STOPWORDS.has(token)),
+  )]
+}
+
+/**
+ * Selects the most relevant sections of a large textbook digest for the active
+ * topic so chapters deep inside a 200 MB PDF still ground the 70% reference.
+ */
+function selectRelevantExcerpt(referenceText: string, queryText: string | undefined, maxChars: number): string {
+  if (referenceText.length <= maxChars) return referenceText
+  const lines = referenceText.split('\n').map((line) => line.trim()).filter(Boolean)
+  const chunks: Array<{ index: number; text: string }> = []
+  let current = ''
+  for (const line of lines) {
+    if (current && current.length + line.length + 1 > 600) {
+      chunks.push({ index: chunks.length, text: current })
+      current = line
+    } else {
+      current = current ? `${current}\n${line}` : line
+    }
+  }
+  if (current) chunks.push({ index: chunks.length, text: current })
+  if (chunks.length <= 1) return referenceText.slice(0, maxChars)
+
+  const keywords = extractKeywords(queryText ?? '')
+  const scored = chunks.map((chunk) => {
+    const lower = chunk.text.toLowerCase()
+    let score = 0
+    for (const kw of keywords) {
+      if (lower.includes(kw)) score += kw.length >= 6 ? 3 : 2
+    }
+    return { ...chunk, score }
+  })
+
+  const hasMatches = scored.some((chunk) => chunk.score > 0)
+  const ordered = hasMatches
+    ? [...scored].sort((a, b) => b.score - a.score || a.index - b.index)
+    : (() => {
+        // No keyword matches: spread evenly across the entire textbook instead of only Chapter 1.
+        const step = Math.max(1, Math.floor(chunks.length / Math.max(1, Math.floor(maxChars / 600))))
+        const picks: typeof scored = []
+        for (let i = 0; i < chunks.length; i += step) picks.push(scored[i])
+        for (let i = 0; i < chunks.length; i += 1) {
+          if (i % step !== 0) picks.push(scored[i])
+        }
+        return picks
+      })()
+
+  const chosen: typeof scored = []
+  let used = 0
+  for (const chunk of ordered) {
+    const cost = chunk.text.length + (chosen.length > 0 ? 1 : 0)
+    if (used + cost > maxChars) continue
+    chosen.push(chunk)
+    used += cost
+  }
+  if (chosen.length === 0) return referenceText.slice(0, maxChars)
+  return chosen
+    .sort((a, b) => a.index - b.index)
+    .map((chunk) => chunk.text)
+    .join('\n')
+}
+
 /** Cap textbook material so prompts stay within serverless latency limits. */
 export function sanitizeReferences(
   input: unknown,
-  maxChars = 8000,
+  maxChars = 12_000,
+  queryText?: string,
 ): TextbookReference[] {
   if (!Array.isArray(input)) return []
   const result: TextbookReference[] = []
@@ -135,8 +210,8 @@ export function sanitizeReferences(
     const edition = typeof raw.edition === 'string' ? raw.edition.trim().slice(0, 80) : ''
     const referenceText = typeof raw.referenceText === 'string' ? raw.referenceText.trim() : ''
     if (!title && !referenceText) continue
-    const allowed = Math.min(remaining, 3000)
-    const excerpt = referenceText.slice(0, allowed)
+    const allowed = Math.min(remaining, 8000)
+    const excerpt = selectRelevantExcerpt(referenceText, queryText, allowed)
     if (!excerpt && !title) continue
     remaining -= excerpt.length
     result.push({ title: title || 'Reference', author, edition, referenceText: excerpt })
@@ -145,8 +220,12 @@ export function sanitizeReferences(
 }
 
 /** Prompt section that grounds generated content in the user's selected textbooks. */
-function referenceGuidance(references: TextbookReference[] | undefined, maxChars = 8000): string[] {
-  const clean = sanitizeReferences(references, maxChars)
+function referenceGuidance(
+  references: TextbookReference[] | undefined,
+  maxChars = 12_000,
+  queryText?: string,
+): string[] {
+  const clean = sanitizeReferences(references, maxChars, queryText)
   if (clean.length === 0) return []
   return [
     '',
@@ -358,13 +437,15 @@ function buildPrompt(input: GenerateQuestionsInput): string {
       ? 'Use a natural mix of easy, medium and hard items, with most at medium difficulty.'
       : `Make every question ${input.difficulty} difficulty.`
   const hasReferences = sanitizeReferences(input.references).length > 0
+  const sourceCount = Math.round(input.count * 0.7)
+  const aiCount = Math.max(0, input.count - sourceCount)
   const contentMix = hasReferences
-    ? `CONTENT MIX (70/30 SOURCE RATIO): about 70% of the questions must be drawn directly from the USER-SELECTED SOURCE TEXTBOOK REFERENCES above (their definitions, principles, formulas, problem styles and terminology), and about 30% must be newly AI-generated board-exam questions on complementary principles, calculations and reasoning. Within that AI-generated portion, favour ${programDiscipline(input.programId)}. Round to the nearest whole question; never label which questions came from where.`
+    ? `CONTENT MIX (70/30 SOURCE RATIO): exactly ${sourceCount} of the ${input.count} questions (70%) must be grounded directly in the USER-SELECTED SOURCE TEXTBOOK REFERENCES above (their definitions, principles, formulas, problem styles and terminology), and the remaining ${aiCount} question(s) (30%) must be newly AI-generated board-exam questions on complementary principles, calculations and reasoning. Within the AI-generated portion, favour ${programDiscipline(input.programId)}. Never label which questions came from where.`
     : `CONTENT MIX: about 60% of the questions must be grounded in ${programDiscipline(input.programId)} (real devices, systems, codes, calculations and scenarios from that field), and about 40% must be general board-exam style questions on core engineering principles, reasoning, data analysis and professional practice. Round to the nearest whole question; if only one question is requested, make it program-related. Do not label which is which.`
 
   return [
     ...examinerGuidance(input.programId, input.programName, input.subjectName, input.topicName),
-    ...referenceGuidance(input.references),
+    ...referenceGuidance(input.references, 12_000, `${input.subjectName} ${input.topicName}`),
     '',
     `Write exactly ${input.count} original multiple-choice questions on the topic below.`,
     '',
@@ -573,15 +654,23 @@ export async function generateFlashcards(
     ),
   ]
 
+  const hasRefs = sanitizeReferences(input.references).length > 0
+  const sourceCardCount = Math.round(input.perTopic * 0.7)
+  const aiCardCount = Math.max(0, input.perTopic - sourceCardCount)
+
   const prompt = [
     ...guidance,
-    ...referenceGuidance(input.references),
+    ...referenceGuidance(
+      input.references,
+      12_000,
+      input.targets.map((target) => `${target.subjectName} ${target.name}`).join(' '),
+    ),
     '',
     'Think like that board examiner when choosing what is worth memorising for the exam.',
-    ...(sanitizeReferences(input.references).length > 0
+    ...(hasRefs
       ? [
           '',
-          'SOURCE MIX (70/30): about 70% of the cards for each topic must be taken directly from the USER-SELECTED SOURCE TEXTBOOK REFERENCES above (their definitions, laws, classifications, terminology and conceptual distinctions), and the remaining 30% must be freshly AI-generated complementary board-exam concepts. Never label which cards came from where.',
+          `SOURCE MIX (70/30 RATIO): for each topic requesting ${input.perTopic} concept cards, exactly ${sourceCardCount} card(s) (70%) must be grounded directly in the USER-SELECTED SOURCE TEXTBOOK REFERENCES above (their definitions, laws, classifications, terminology and conceptual distinctions), and the remaining ${aiCardCount} card(s) (30%) must be newly AI-generated complementary board-exam concept questions. Never label which cards came from where.`,
         ]
       : []),
     '',
@@ -753,7 +842,9 @@ const noteSchema = {
 
 export async function generateStudyNote(input: NoteGenerationInput, apiKey: string) {
   // Keep the prompt small so serverless generation finishes well before gateway timeouts.
-  const hasReferences = sanitizeReferences(input.references, input.light ? 3000 : 6000).length > 0
+  const noteRefLimit = input.light ? 5000 : 10_000
+  const noteQuery = `${input.subjectName} ${input.topicName}`
+  const hasReferences = sanitizeReferences(input.references, noteRefLimit, noteQuery).length > 0
   const maxQuestions = hasReferences ? (input.light ? 3 : 5) : (input.light ? 5 : 12)
   const source = input.questions.slice(0, maxQuestions).map((item) => ({
     prompt: item.prompt.slice(0, input.light ? 220 : 320),
@@ -763,11 +854,11 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     'You are a board exam reviewer preparing study notes from the selected source textbooks and/or an existing question bank.',
     '',
     `Exam: ${input.programName}. Subject: ${input.subjectName}. Topic: ${input.topicName}.`,
-    ...referenceGuidance(input.references, input.light ? 3000 : 6000),
+    ...referenceGuidance(input.references, noteRefLimit, noteQuery),
     ...(hasReferences
       ? [
           '',
-          'SOURCE MIX (70/30): about 70% of the note content (section titles, definitions, equations and equivalent forms) must come from the USER-SELECTED SOURCE TEXTBOOK REFERENCES above; the remaining 30% must synthesize the supplied question-bank and flashcard material. Never label which parts came from where.',
+          `SOURCE MIX (70/30 RATIO): about 70% of the note content (section titles, definitions, equations and equivalent forms) must be grounded directly in the USER-SELECTED SOURCE TEXTBOOK REFERENCES above; the remaining 30% must be newly AI-generated complementary exam insights, derived/equivalent forms, conditions, exam traps and cross-references${source.length > 0 ? ' (incorporating the supplied question-bank and flashcard material)' : ''}. Never label which parts came from where.`,
         ]
       : []),
     '',
@@ -1001,11 +1092,21 @@ async function digestPageRange(
   )
 }
 
+/** Maximum characters retained across all batches of a large textbook PDF. */
+const MAX_DIGEST_TOTAL_CHARS = 120_000
+
 /** Splits the PDF into page batches, digests each batch, and merges the results. */
 async function digestTextbookBatched(
-  input: { fileName?: string; fileData?: string; filePath?: string },
+  input: { fileName?: string; fileData?: string; filePath?: string; pageRange?: string },
   apiKey: string,
 ): Promise<string> {
+  const fileName = input.fileName ?? 'textbook.pdf'
+
+  // Fast path: client already sliced a single page batch (avoids server OOM & 60s timeouts on 200 MB PDFs).
+  if (input.fileData && input.pageRange) {
+    return digestPageRange(apiKey, fileName, input.fileData, input.pageRange)
+  }
+
   let fileData = input.fileData
   if (!fileData && input.filePath) {
     // The PDF is already stored (e.g. Supabase Storage); fetch it server-side.
@@ -1013,7 +1114,6 @@ async function digestTextbookBatched(
     fileData = Buffer.from(bytes).toString('base64')
   }
   if (!fileData) throw new Error('A PDF is required to read this textbook.')
-  const fileName = input.fileName ?? 'textbook.pdf'
   let doc: PDFDocument
   try {
     doc = await PDFDocument.load(fileData)
@@ -1041,12 +1141,12 @@ async function digestTextbookBatched(
     }
   }
   if (digests.length === 0) throw new Error('No usable reference content was found in this PDF.')
-  return mergeDigestLines(digests).slice(0, 4000)
+  return mergeDigestLines(digests).slice(0, MAX_DIGEST_TOTAL_CHARS)
 }
 
-/** Summarises an uploaded textbook PDF into a compact, reusable reference digest. */
+/** Summarises an uploaded textbook PDF (or a single client-sliced page batch) into a reusable reference digest. */
 export async function digestTextbook(
-  input: { fileName?: string; fileData?: string; filePath?: string },
+  input: { fileName?: string; fileData?: string; filePath?: string; pageRange?: string },
   apiKey: string,
 ): Promise<string> {
   return digestTextbookBatched(input, apiKey)

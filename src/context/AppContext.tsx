@@ -132,6 +132,8 @@ interface AppContextValue {
   selectedTextbookIds: string[]
   /** Active textbook references in compact form for AI requests. */
   activeReferences: TextbookReference[]
+  /** Selected textbooks scoped to a program/subject/topic, ordered most-specific first. */
+  referencesForTarget: (programId: ProgramId, subjectId?: string | null, topicId?: string | null) => TextbookReference[]
   saveSourceTextbook: (item: SourceTextbook) => Promise<void>
   deleteSourceTextbook: (id: string) => Promise<void>
   setSelectedTextbookIds: (ids: string[]) => void
@@ -562,6 +564,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
         edition: item.edition || undefined,
         referenceText: item.referenceText,
       }))
+    const referencesForTarget = (
+      programId: ProgramId,
+      subjectId?: string | null,
+      topicId?: string | null,
+    ): TextbookReference[] =>
+      sourceTextbooks
+        .filter((item) => {
+          if (!selectedTextbookIds.includes(item.id) || !item.referenceText.trim()) return false
+          if (item.programId && item.programId !== programId) return false
+          if (item.subjectId && subjectId && item.subjectId !== subjectId) return false
+          if (item.topicId && topicId && item.topicId !== topicId) return false
+          return true
+        })
+        .sort((a, b) => {
+          const score = (item: SourceTextbook) =>
+            item.topicId ? 3 : item.subjectId ? 2 : item.programId ? 1 : 0
+          return score(b) - score(a)
+        })
+        .map((item) => ({
+          title: item.title,
+          author: item.author || undefined,
+          edition: item.edition || undefined,
+          referenceText: item.referenceText,
+        }))
     const assignedProgram = user?.programId ?? null
     const isProgramAvailable = (id: ProgramId | string | undefined) =>
       isAdmin || !assignedProgram || id === assignedProgram
@@ -656,6 +682,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       sourceTextbooks,
       selectedTextbookIds,
       activeReferences,
+      referencesForTarget,
       saveSourceTextbook: saveTextbook,
       deleteSourceTextbook: removeTextbook,
       setSelectedTextbookIds: chooseTextbooks,

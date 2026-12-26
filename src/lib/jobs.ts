@@ -148,6 +148,8 @@ export interface GenerateTarget {
   name: string
   programName: string
   subjectName: string
+  /** Matching selected source textbooks for this specific topic. */
+  references?: TextbookReference[]
 }
 
 export interface GenerateJobInput {
@@ -192,7 +194,7 @@ export function startGenerateJob(input: GenerateJobInput): void {
             topicName: target.name,
             count: input.perTopic,
             difficulty: input.difficulty,
-            references: input.references,
+            references: target.references ?? input.references,
           }),
           controller.signal,
         )
@@ -367,6 +369,8 @@ export interface FlashcardJobInput {
   targets: FlashcardTarget[]
   perTopic: number
   references?: TextbookReference[]
+  /** Optional per-topic reference lookup so multi-topic runs respect topic tags. */
+  referencesByTopic?: Record<string, TextbookReference[]>
   userId: string
   existingFronts: string[]
 }
@@ -406,7 +410,11 @@ export function startFlashcardJob(input: FlashcardJobInput): void {
         })
         try {
           const found = await retryOnDemand(
-            () => requestGeneratedFlashcards([target], input.perTopic, input.references),
+            () => requestGeneratedFlashcards(
+              [target],
+              input.perTopic,
+              input.referencesByTopic?.[target.id] ?? input.references,
+            ),
             controller.signal,
           )
           if (controller.signal.aborted) break

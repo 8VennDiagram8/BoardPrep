@@ -13,7 +13,11 @@ import {
   type GenerateQuestionsInput,
 } from './server/gemini.ts'
 import { generateStudyNote } from './server/gemini.ts'
-import { uploadTextbookPdf } from './server/storageAdmin.ts'
+import {
+  createSignedTextbookDownload,
+  createSignedTextbookUpload,
+  uploadTextbookPdf,
+} from './server/storageAdmin.ts'
 import { resolveSender } from './server/brevo.ts'
 import { sendSignupVerification } from './server/signup.ts'
 import type { ProgramId } from './src/lib/types.ts'
@@ -226,11 +230,27 @@ function geminiApiPlugin() {
       server.middlewares.use('/api/upload-textbook-pdf', async (req: any, res: any) => {
         if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' })
         try {
-          const body = await readJson(req) as { fileName?: string; fileData?: string }
-          if (!body.fileName || !body.fileData) return send(res, 400, { error: 'A file name and PDF data are required.' })
-          if (body.fileData.length > 4_000_000) return send(res, 413, { error: 'Textbook PDF is too large.' })
+          const body = await readJson(req) as {
+            fileName?: string
+            fileData?: string
+            filePath?: string
+            mode?: 'signed' | 'direct' | 'download'
+          }
+          if (body.mode === 'download') {
+            if (!body.filePath) return send(res, 400, { error: 'A filePath is required.' })
+            const downloadUrl = await createSignedTextbookDownload(body.filePath)
+            return send(res, 200, { downloadUrl })
+          }
+          if (!body.fileName) return send(res, 400, { error: 'A file name is required.' })
           const id = `tbx-${crypto.randomUUID()}`
-          const path = await uploadTextbookPdf(id, body.fileData)
+          if (body.mode === 'signed' || !body.fileData) {
+            const signed = await createSignedTextbookUpload(id)
+            return send(res, 200, { id, ...signed })
+          }
+          if (body.fileData.length > 4_000_000) {
+            return send(res, 413, { error: 'Textbook PDF is too large for direct upload.' })
+          }
+          const { path } = await uploadTextbookPdf(id, body.fileData)
           send(res, 200, { id, path })
         } catch (error) {
           send(res, 502, { error: error instanceof Error ? error.message : 'Could not store the textbook PDF.' })
@@ -240,13 +260,25 @@ function geminiApiPlugin() {
       server.middlewares.use('/api/digest-textbook', async (req: any, res: any) => {
         if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' })
         try {
-          const body = await readJson(req) as { fileName?: string; fileData?: string }
-          if (!body.fileData) return send(res, 400, { error: 'A PDF file is required.' })
-          if (body.fileData.length > 28_000_000) {
-            return send(res, 413, { error: 'Textbook PDF is too large. Please use a file under 20 MB.' })
+          const body = await readJson(req) as {
+            fileName?: string
+            fileData?: string
+            filePath?: string
+            pageRange?: string
+          }
+          if (!body.fileData && !body.filePath) {
+            return send(res, 400, { error: 'A PDF is required (either fileData or filePath).' })
+          }
+          if (body.fileData && body.fileData.length > 4_000_000) {
+            return send(res, 413, { error: 'PDF batch is too large. Send smaller page batches.' })
           }
           const referenceText = await digestTextbook(
-            { fileName: body.fileName ?? 'textbook.pdf', fileData: body.fileData },
+            {
+              fileName: body.fileName ?? 'textbook.pdf',
+              fileData: body.fileData,
+              filePath: body.filePath,
+              pageRange: body.pageRange,
+            },
             getApiKey(),
           )
           send(res, 200, { referenceText })

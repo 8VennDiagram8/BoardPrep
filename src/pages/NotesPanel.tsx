@@ -71,7 +71,7 @@ function visibleCaption(block: NoteBlock): string {
 }
 
 export function NotesPanel() {
-  const { catalog, notes, storeNote, removeNote, reorderNotes, availablePrograms, activeReferences } = useApp()
+  const { catalog, notes, storeNote, removeNote, reorderNotes, availablePrograms, referencesForTarget } = useApp()
   const { user } = useAuth()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
   const [level, setLevel] = useState<Level>({ kind: 'subjects' })
@@ -86,6 +86,7 @@ export function NotesPanel() {
   const subjects = catalog.subjects.filter((item) => item.programId === programId)
   const activeSubjectId = level.kind === 'subjects' ? '' : level.subjectId
   const activeTopicId = level.kind === 'notes' ? level.topicId : ''
+  const activeReferences = level.kind === 'notes' ? referencesForTarget(programId, activeSubjectId, activeTopicId) : []
   const topics = catalog.topics.filter((item) => item.subjectId === activeSubjectId)
   const topicNotes = notes.filter((item) =>
     item.programId === programId &&
@@ -441,12 +442,12 @@ export function NotesPanel() {
               {busy ? <LoaderCircle size={14} className="animate-spin" /> : <WandSparkles size={14} />}
               {busy ? 'Fetching concepts…' : activeReferences.length > 0 ? 'Fetch summary notes' : 'Fetch concepts from bank'}
             </button>
-            <SourceTextbookStatus />
+            <SourceTextbookStatus matchedCount={activeReferences.length} />
             <button type="button" className="btn btn-secondary !text-xs" onClick={startBlank}>
               <Plus size={14} /> New note
             </button>
             <Badge tone="neutral">{noteSource.length} bank/card sources</Badge>
-            {activeReferences.length > 0 && <Badge tone="brand">{activeReferences.length} textbooks (70%)</Badge>}
+            {activeReferences.length > 0 && <Badge tone="brand">{activeReferences.length} textbook{activeReferences.length === 1 ? '' : 's'} (70%) + 30% AI</Badge>}
           </div>
 
           {usedLabels.length > 0 && (

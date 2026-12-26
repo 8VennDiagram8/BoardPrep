@@ -216,6 +216,7 @@ export interface SourceTextbook {
   edition: string
   programId: ProgramId | null
   subjectId: string | null
+  topicId: string | null
   /** Compact outline, formulas, definitions or pasted excerpts (or a PDF digest). */
   referenceText: string
   /** Original uploaded file name, when created from a PDF/text file. */

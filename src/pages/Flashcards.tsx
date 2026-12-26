@@ -246,7 +246,7 @@ function StudyPanel() {
 type CardScope = 'topic' | 'subject' | 'program'
 
 function GeneratePanel() {
-  const { catalog, availablePrograms, activeReferences } = useApp()
+  const { catalog, availablePrograms, referencesForTarget } = useApp()
   const { user } = useAuth()
   const { flashcards: job } = useJobs()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
@@ -271,6 +271,21 @@ function GeneratePanel() {
       subjectName: catalog.subjects.find((subject) => subject.id === item.subjectId)?.name ?? item.subjectId,
     }))
   }, [scope, topicId, subjectId, programId, catalog])
+
+  const referencesByTopic = useMemo(() => {
+    const map: Record<string, ReturnType<typeof referencesForTarget>> = {}
+    for (const target of targets) {
+      map[target.id] = referencesForTarget(target.programId, target.subjectId, target.id)
+    }
+    return map
+  }, [targets, referencesForTarget])
+  const matchedReferenceCount = useMemo(() => {
+    const titles = new Set<string>()
+    for (const target of targets) {
+      for (const ref of referencesByTopic[target.id] ?? []) titles.add(ref.title)
+    }
+    return titles.size
+  }, [targets, referencesByTopic])
 
   function handleProgram(next: ProgramId) {
     setProgramId(next)
@@ -357,10 +372,10 @@ function GeneratePanel() {
           </>
         )}
         <div className="mb-4">
-          <SourceTextbookStatus />
-          {activeReferences.length > 0 && (
+          <SourceTextbookStatus matchedCount={matchedReferenceCount} />
+          {matchedReferenceCount > 0 && (
             <p className="mt-1.5 text-[0.7rem] text-brand-600 dark:text-brand-400">
-              {activeReferences.length} selected textbook{activeReferences.length === 1 ? '' : 's'} supply 70% of concept cards; the remaining 30% is AI-generated.
+              {matchedReferenceCount} matching textbook{matchedReferenceCount === 1 ? '' : 's'} ground 70% of concept cards; the remaining 30% is AI-generated.
             </p>
           )}
         </div>
@@ -377,7 +392,7 @@ function GeneratePanel() {
           onClick={() => startFlashcardJob({
             targets,
             perTopic,
-            references: activeReferences,
+            referencesByTopic,
             userId: user?.id ?? 'anonymous',
             existingFronts: catalog.flashcards.map((card) => card.front),
           })}

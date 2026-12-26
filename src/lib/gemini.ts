@@ -199,21 +199,86 @@ export async function uploadTextbookPdf(fileName: string, fileData: string): Pro
   const response = await fetch('/api/upload-textbook-pdf', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileName, fileData }),
+    body: JSON.stringify({ fileName, fileData, mode: 'direct' }),
   })
-  const data = (await response.json().catch(() => ({}))) as { id?: string; path?: string; error?: string }
+  const data = (await response.json().catch(() => ({}))) as {
+    id?: string
+    path?: string | { path?: string }
+    error?: string
+  }
   if (!response.ok) {
     throw new Error(data.error ?? `Could not store "${fileName}" (${response.status}).`)
   }
-  return { id: data.id ?? '', path: data.path ?? '' }
+  const path = typeof data.path === 'string' ? data.path : (data.path?.path ?? '')
+  if (!path) throw new Error(`Could not resolve storage path for "${fileName}".`)
+  return { id: data.id ?? '', path }
 }
 
-/** Fetches a stored textbook PDF by storage path and returns its reference digest. */
-export async function digestStoredTextbook(filePath: string): Promise<string> {
+/** Requests a signed upload URL so large PDFs can be stored directly in Supabase Storage. */
+export async function requestSignedTextbookUpload(
+  fileName: string,
+): Promise<{ id: string; path: string; token: string; signedUrl: string }> {
+  const response = await fetch('/api/upload-textbook-pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fileName, mode: 'signed' }),
+  })
+  const data = (await response.json().catch(() => ({}))) as {
+    id?: string
+    path?: string
+    token?: string
+    signedUrl?: string
+    error?: string
+  }
+  if (!response.ok || !data.path || !data.token) {
+    throw new Error(data.error ?? `Could not prepare upload for "${fileName}" (${response.status}).`)
+  }
+  return {
+    id: data.id ?? '',
+    path: data.path,
+    token: data.token,
+    signedUrl: data.signedUrl ?? '',
+  }
+}
+
+/** Requests a signed download URL so the browser can batch-digest a stored PDF without server OOM. */
+export async function requestSignedTextbookDownload(filePath: string): Promise<string> {
+  const response = await fetch('/api/upload-textbook-pdf', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filePath, mode: 'download' }),
+  })
+  const data = (await response.json().catch(() => ({}))) as { downloadUrl?: string; error?: string }
+  if (!response.ok || !data.downloadUrl) {
+    throw new Error(data.error ?? `Could not access the stored PDF (${response.status}).`)
+  }
+  return data.downloadUrl
+}
+
+/** Digests a single client-sliced page range of a textbook PDF. */
+export async function digestTextbookBatch(
+  input: { fileName: string; fileData: string; pageRange: string },
+  signal?: AbortSignal,
+): Promise<string> {
   const response = await fetch('/api/digest-textbook', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ filePath }),
+    body: JSON.stringify(input),
+    signal,
+  })
+  const data = (await response.json().catch(() => ({}))) as { referenceText?: string; error?: string }
+  if (!response.ok) {
+    throw new Error(data.error ?? `Could not read pages ${input.pageRange} (${response.status}).`)
+  }
+  return data.referenceText ?? ''
+}
+
+/** Fetches a stored textbook PDF by storage path and returns its reference digest. */
+export async function digestStoredTextbook(filePath: string, fileName?: string): Promise<string> {
+  const response = await fetch('/api/digest-textbook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filePath, fileName }),
   })
   const data = (await response.json().catch(() => ({}))) as { referenceText?: string; error?: string }
   if (!response.ok) {

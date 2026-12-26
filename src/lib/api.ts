@@ -115,6 +115,7 @@ function mapSourceTextbook(row: DbRow): SourceTextbook {
     edition: row.edition ?? '',
     programId: (row.program_id as ProgramId | null) ?? null,
     subjectId: row.subject_id ?? null,
+    topicId: row.topic_id ?? null,
     referenceText: row.reference_text ?? '',
     fileName: row.file_name ?? undefined,
     filePath: row.pdf_path ?? undefined,
@@ -131,8 +132,10 @@ function sourceTextbookRow(item: SourceTextbook): DbRow {
     edition: item.edition,
     program_id: item.programId,
     subject_id: item.subjectId,
+    topic_id: item.topicId,
     reference_text: item.referenceText,
     file_name: item.fileName ?? null,
+    pdf_path: item.filePath ?? null,
     created_at: item.createdAt,
   }
 }
@@ -1017,7 +1020,23 @@ export async function saveSourceTextbook(item: SourceTextbook): Promise<void> {
   writeLocal(sourceTextbooksKey(item.userId), items)
   if (!supabase) return
   try {
-    await supabase.from('source_textbooks').upsert(sourceTextbookRow(item), { onConflict: 'id' })
+    const row = sourceTextbookRow(item)
+    const { error } = await supabase.from('source_textbooks').upsert(row, { onConflict: 'id' })
+    if (error) {
+      if (/topic_id|pdf_path/i.test(error.message)) {
+        const fallback = { ...row }
+        if (/topic_id/i.test(error.message)) delete fallback.topic_id
+        if (/pdf_path/i.test(error.message)) delete fallback.pdf_path
+        const retry = await supabase.from('source_textbooks').upsert(fallback, { onConflict: 'id' })
+        if (retry.error) {
+          console.warn('Could not sync source textbook to Supabase:', retry.error.message)
+        } else {
+          console.warn('Synced source textbook without newer columns; run migration 018_source_textbooks_topic_and_storage.sql.')
+        }
+      } else {
+        console.warn('Could not sync source textbook to Supabase:', error.message)
+      }
+    }
   } catch {
     /* Local copy is already saved. */
   }

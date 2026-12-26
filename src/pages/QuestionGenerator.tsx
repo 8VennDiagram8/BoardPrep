@@ -233,7 +233,7 @@ function LoadingCard({ message }: { message: string }) {
 /* -------------------------------------------------------------------------- */
 
 function GeneratePanel() {
-  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms, activeReferences } = useApp()
+  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms, referencesForTarget } = useApp()
   const { user } = useAuth()
   const { generate } = useJobs()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
@@ -258,8 +258,16 @@ function GeneratePanel() {
       name: item.name,
       programName: catalog.programs.find((program) => program.id === item.programId)?.name ?? item.programId,
       subjectName: catalog.subjects.find((subject) => subject.id === item.subjectId)?.name ?? item.subjectId,
+      references: referencesForTarget(item.programId, item.subjectId, item.id),
     }))
-  }, [scope, topicId, subjectId, programId, catalog])
+  }, [scope, topicId, subjectId, programId, catalog, referencesForTarget])
+  const matchedReferenceCount = useMemo(() => {
+    const titles = new Set<string>()
+    for (const target of targets) {
+      for (const ref of target.references ?? []) titles.add(ref.title)
+    }
+    return titles.size
+  }, [targets])
 
   const countSaved = (id: string) =>
     catalog.questions.filter((item) => item.topicId === id && item.source === 'generated').length
@@ -312,10 +320,10 @@ function GeneratePanel() {
           </div>
         </div>
         <div className="mb-4">
-          <SourceTextbookStatus />
-          {activeReferences.length > 0 && (
+          <SourceTextbookStatus matchedCount={matchedReferenceCount} />
+          {matchedReferenceCount > 0 && (
             <p className="mt-1.5 text-[0.7rem] text-brand-600 dark:text-brand-400">
-              {activeReferences.length} selected textbook{activeReferences.length === 1 ? '' : 's'} supply 70% of generated questions; the rest is AI-generated.
+              {matchedReferenceCount} matching textbook{matchedReferenceCount === 1 ? '' : 's'} ground 70% of generated questions; the remaining 30% is AI-generated.
             </p>
           )}
         </div>
@@ -342,7 +350,7 @@ function GeneratePanel() {
               return
             }
             setLocalError(null)
-            startGenerateJob({ targets, perTopic, difficulty, references: activeReferences, userId: user?.id ?? 'anonymous' })
+            startGenerateJob({ targets, perTopic, difficulty, userId: user?.id ?? 'anonymous' })
           }}
         >
           {generate.running ? <LoaderCircle size={17} className="animate-spin" /> : <WandSparkles size={17} />}
