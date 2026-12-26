@@ -862,6 +862,8 @@ const noteSchema = {
   properties: {
     sections: {
       type: 'ARRAY',
+      minItems: 3,
+      maxItems: 7,
       items: {
         type: 'OBJECT',
         properties: {
@@ -931,10 +933,10 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
         ]
       : []),
     '',
-    `Return ${input.light ? '1 to 2' : '1 to 3'} "sections". Each section becomes ONE note card: multiple related subtopics that belong to the same section title MUST be grouped into that SINGLE section card (e.g. section "Transistor Operation" containing subtopics "Active Region", "Saturation Region", "Cutoff Region"). If subtopics belong to different section titles, put them in SEPARATE section cards — never split one section across cards and never mix subtopics from different sections in one card.`,
+    'Return 3 to 7 "sections". Each section becomes ONE note card: multiple related subtopics that belong to the same section title MUST be grouped into that SINGLE section card (e.g. section "Transistor Operation" containing subtopics "Active Region", "Saturation Region", "Cutoff Region"). If subtopics belong to different section titles, put them in SEPARATE section cards — never split one section across cards and never mix subtopics from different sections in one card.',
     'Each section has:',
     '- "sectionTitle": the broad section name (e.g. "Transistor Operation").',
-    `- "subtopics": ${input.light ? '2 to 3' : '2 to 4'} distinct subtopics under that section, each with:`,
+    '- "subtopics": include as many distinct, relevant subtopics as belong to this section. Do not impose an artificial subtopic limit and do not split related subtopics into separate section cards just to shorten the response. Each subtopic has:',
     '  - "title": the short subtopic title (e.g. "Active Region").',
     '  - "description": 1 to 2 sentences explaining that subtopic.',
     `  - "blocks" (1 to ${input.light ? 4 : 6} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation", "text" or "image" blocks after it. Spend most of the budget on the primary equation PLUS its equivalent, rearranged and derived forms — not filler prose.`,
