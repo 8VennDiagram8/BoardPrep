@@ -6,6 +6,7 @@
  */
 import type { Difficulty, Flashcard, ProgramId, Question } from '../src/lib/types.ts'
 import { PDFDocument } from 'pdf-lib'
+import { readTextbookPdf } from './storageAdmin.ts'
 
 export const GEMINI_MODEL = 'gemini-3.6-flash'
 export const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const
@@ -1002,13 +1003,20 @@ async function digestPageRange(
 
 /** Splits the PDF into page batches, digests each batch, and merges the results. */
 async function digestTextbookBatched(
-  input: { fileName?: string; fileData: string },
+  input: { fileName?: string; fileData?: string; filePath?: string },
   apiKey: string,
 ): Promise<string> {
+  let fileData = input.fileData
+  if (!fileData && input.filePath) {
+    // The PDF is already stored (e.g. Supabase Storage); fetch it server-side.
+    const bytes = await readTextbookPdf(input.filePath)
+    fileData = Buffer.from(bytes).toString('base64')
+  }
+  if (!fileData) throw new Error('A PDF is required to read this textbook.')
   const fileName = input.fileName ?? 'textbook.pdf'
   let doc: PDFDocument
   try {
-    doc = await PDFDocument.load(input.fileData)
+    doc = await PDFDocument.load(fileData)
   } catch {
     throw new Error('Could not read this textbook PDF. Please try a smaller file.')
   }
@@ -1038,7 +1046,7 @@ async function digestTextbookBatched(
 
 /** Summarises an uploaded textbook PDF into a compact, reusable reference digest. */
 export async function digestTextbook(
-  input: { fileName?: string; fileData: string },
+  input: { fileName?: string; fileData?: string; filePath?: string },
   apiKey: string,
 ): Promise<string> {
   return digestTextbookBatched(input, apiKey)

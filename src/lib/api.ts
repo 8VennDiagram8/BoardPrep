@@ -117,6 +117,7 @@ function mapSourceTextbook(row: DbRow): SourceTextbook {
     subjectId: row.subject_id ?? null,
     referenceText: row.reference_text ?? '',
     fileName: row.file_name ?? undefined,
+    filePath: row.pdf_path ?? undefined,
     createdAt: row.created_at ?? new Date().toISOString(),
   }
 }

@@ -13,6 +13,7 @@ import {
   type GenerateQuestionsInput,
 } from './server/gemini.ts'
 import { generateStudyNote } from './server/gemini.ts'
+import { uploadTextbookPdf } from './server/storageAdmin.ts'
 import { resolveSender } from './server/brevo.ts'
 import { sendSignupVerification } from './server/signup.ts'
 import type { ProgramId } from './src/lib/types.ts'
@@ -219,6 +220,20 @@ function geminiApiPlugin() {
           send(res, 200, { flashcards: cards })
         } catch (error) {
           send(res, 400, { error: error instanceof Error ? error.message : 'Flashcard generation failed' })
+        }
+      })
+
+      server.middlewares.use('/api/upload-textbook-pdf', async (req: any, res: any) => {
+        if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' })
+        try {
+          const body = await readJson(req) as { fileName?: string; fileData?: string }
+          if (!body.fileName || !body.fileData) return send(res, 400, { error: 'A file name and PDF data are required.' })
+          if (body.fileData.length > 4_000_000) return send(res, 413, { error: 'Textbook PDF is too large.' })
+          const id = `tbx-${crypto.randomUUID()}`
+          const path = await uploadTextbookPdf(id, body.fileData)
+          send(res, 200, { id, path })
+        } catch (error) {
+          send(res, 502, { error: error instanceof Error ? error.message : 'Could not store the textbook PDF.' })
         }
       })
 

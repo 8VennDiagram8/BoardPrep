@@ -10,6 +10,7 @@ create table if not exists public.source_textbooks (
   subject_id     text,
   reference_text text not null default '',
   file_name      text,
+  pdf_path       text,
   created_at     timestamptz not null default now()
 );
 

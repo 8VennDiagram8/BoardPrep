@@ -194,16 +194,30 @@ export async function importQuestionsFromPdf(
   return data.questions ?? []
 }
 
-/** Turns an uploaded textbook PDF (base64) into a compact reference digest via Gemini. */
-export async function digestTextbookPdf(fileName: string, fileData: string): Promise<string> {
-  const response = await fetch('/api/digest-textbook', {
+/** Uploads a textbook PDF to Supabase Storage; the digest endpoint then reads it server-side. */
+export async function uploadTextbookPdf(fileName: string, fileData: string): Promise<{ id: string; path: string }> {
+  const response = await fetch('/api/upload-textbook-pdf', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fileName, fileData }),
   })
+  const data = (await response.json().catch(() => ({}))) as { id?: string; path?: string; error?: string }
+  if (!response.ok) {
+    throw new Error(data.error ?? `Could not store "${fileName}" (${response.status}).`)
+  }
+  return { id: data.id ?? '', path: data.path ?? '' }
+}
+
+/** Fetches a stored textbook PDF by storage path and returns its reference digest. */
+export async function digestStoredTextbook(filePath: string): Promise<string> {
+  const response = await fetch('/api/digest-textbook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filePath }),
+  })
   const data = (await response.json().catch(() => ({}))) as { referenceText?: string; error?: string }
   if (!response.ok) {
-    throw new Error(data.error ?? `Could not read this textbook (${response.status}).`)
+    throw new Error(data.error ?? `Could not read the stored textbook (${response.status}).`)
   }
   return data.referenceText ?? ''
 }

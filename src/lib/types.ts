@@ -220,6 +220,8 @@ export interface SourceTextbook {
   referenceText: string
   /** Original uploaded file name, when created from a PDF/text file. */
   fileName?: string
+  /** Supabase storage path for an uploaded PDF (digest is read server-side). */
+  filePath?: string
   createdAt: string
 }
 
