@@ -177,11 +177,6 @@ export function Settings() {
       />
 
       <div className="space-y-6">
-        {/* Source textbooks */}
-        <section id="source-textbooks" className="card scroll-mt-24 p-5 sm:p-6">
-          <SourceTextbooksSection />
-        </section>
-
         {/* Profile */}
         <section className="card p-5 sm:p-6">
           <div className="mb-5 flex items-center gap-3">
@@ -207,6 +202,11 @@ export function Settings() {
             {user?.isGuest ? <Badge tone="warning">Guest</Badge> : <Badge tone="success">Signed in</Badge>}
             {isDemoMode && <Badge tone="brand">Demo mode</Badge>}
           </div>
+        </section>
+
+        {/* Source textbooks */}
+        <section id="source-textbooks" className="card scroll-mt-24 p-5 sm:p-6">
+          <SourceTextbooksSection />
         </section>
 
         {/* Exam date */}

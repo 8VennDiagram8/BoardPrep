@@ -416,7 +416,6 @@ export function SourceTextbooksSection() {
           )}
           <p className="mt-3 text-xs text-muted">
             {selectedTextbookIds.length} selected as active references for concept cards, practice/mock questions and summary notes.
-            PDF questionnaire importing in Question Bank is separate and never uses these textbooks.
           </p>
         </>
       )}
