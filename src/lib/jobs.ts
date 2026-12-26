@@ -3,16 +3,31 @@
  * page components, so switching tabs or routes never interrupts them.
  */
 import { useSyncExternalStore } from 'react'
-import { addFlashcards, addQuestions } from './api'
 import {
+  addFlashcards,
+  addQuestions,
+  getSelectedTextbookIds,
+  saveSourceTextbook,
+  setSelectedTextbookIds,
+} from './api'
+import {
+  digestTextbookBatch,
   importQuestionsFromPdf,
   requestGeneratedFlashcards,
   requestGeneratedQuestions,
+  requestSignedTextbookDownload,
   type FlashcardTarget,
   type PdfImportRequest,
   type TopicCandidate,
 } from './gemini'
-import type { Difficulty, Flashcard, ProgramId, Question, TextbookReference } from './types'
+import type {
+  Difficulty,
+  Flashcard,
+  ProgramId,
+  Question,
+  SourceTextbook,
+  TextbookReference,
+} from './types'
 
 interface GenerateBatch {
   topicId: string
@@ -48,10 +63,26 @@ interface FlashcardJob {
   error: string | null
 }
 
+interface TextbookJob {
+  running: boolean
+  bookId: string | null
+  bookTitle: string
+  progress: string
+  pagesDigested: number
+  totalPages: number
+  savedChars: number
+  failedRanges: string[]
+  finished: boolean
+  cancelled: boolean
+  error: string | null
+  notice: string | null
+}
+
 interface JobState {
   generate: GenerateJob
   pdf: PdfJob
   flashcards: FlashcardJob
+  textbook: TextbookJob
 }
 
 const initialGenerate: GenerateJob = {
@@ -83,10 +114,26 @@ const initialFlashcards: FlashcardJob = {
   error: null,
 }
 
+const initialTextbook: TextbookJob = {
+  running: false,
+  bookId: null,
+  bookTitle: '',
+  progress: '',
+  pagesDigested: 0,
+  totalPages: 0,
+  savedChars: 0,
+  failedRanges: [],
+  finished: false,
+  cancelled: false,
+  error: null,
+  notice: null,
+}
+
 let state: JobState = {
   generate: { ...initialGenerate },
   pdf: { ...initialPdf },
   flashcards: { ...initialFlashcards },
+  textbook: { ...initialTextbook },
 }
 
 const listeners = new Set<() => void>()
@@ -117,6 +164,25 @@ function patchPdf(patch: Partial<PdfJob>) {
 function patchFlashcards(patch: Partial<FlashcardJob>) {
   state = { ...state, flashcards: { ...state.flashcards, ...patch } }
   emit()
+}
+
+function patchTextbook(patch: Partial<TextbookJob>) {
+  state = { ...state, textbook: { ...state.textbook, ...patch } }
+  emit()
+}
+
+const textbookUpdateListeners = new Set<(item: SourceTextbook, selectedIds?: string[]) => void>()
+
+/** Lets AppContext stay synced live as background textbook batches finish. */
+export function subscribeTextbookUpdates(
+  listener: (item: SourceTextbook, selectedIds?: string[]) => void,
+): () => void {
+  textbookUpdateListeners.add(listener)
+  return () => textbookUpdateListeners.delete(listener)
+}
+
+function emitTextbookUpdate(item: SourceTextbook, selectedIds?: string[]) {
+  for (const listener of textbookUpdateListeners) listener(item, selectedIds)
 }
 
 export function useJobs(): JobState {
@@ -456,4 +522,282 @@ export function startFlashcardJob(input: FlashcardJobInput): void {
 export function cancelFlashcardJob(): void {
   flashcardController?.abort()
   patchFlashcards({ cancelled: true, progress: 'Cancelling after the current topic…' })
+}
+
+/* -------------------------------------------------------------------------- */
+/* Source textbook batch digestion                                            */
+/* -------------------------------------------------------------------------- */
+
+const MAX_DIGEST_CHARS = 400_000
+const DIGEST_MAX_CHUNK_BYTES = 2_600_000
+
+export interface TextbookDigestJobInput {
+  record: SourceTextbook
+  /** Pass raw PDF bytes on initial upload to skip re-downloading; omit on Retry/Resume. */
+  bytes?: Uint8Array
+  fileName: string
+  pagesPerBatch: number
+  /** When true, skip pages already marked `[p.START-END]` in `record.referenceText`. */
+  resume?: boolean
+}
+
+let textbookController: AbortController | null = null
+
+function mergeTextbookDigestLines(parts: string[]): string {
+  const seen = new Set<string>()
+  const lines: string[] = []
+  for (const part of parts) {
+    for (const raw of part.split('\n')) {
+      const line = raw.trim()
+      if (!line) continue
+      // Always retain page-range markers so resume tracking stays accurate.
+      if (/^\[p\.\d+(?:-\d+)?\]/.test(line)) {
+        if (!seen.has(line)) {
+          seen.add(line)
+          lines.push(line)
+        }
+        continue
+      }
+      if (!seen.has(line)) {
+        seen.add(line)
+        lines.push(line)
+      }
+    }
+  }
+  return lines.join('\n').slice(0, MAX_DIGEST_CHARS)
+}
+
+async function retryDigestBatch(
+  input: { fileName: string; fileData: string; pageRange: string },
+  signal: AbortSignal,
+  attempt = 0,
+): Promise<string> {
+  if (signal.aborted) throw new DOMException('Cancelled', 'AbortError')
+  try {
+    return await digestTextbookBatch(input, signal)
+  } catch (cause) {
+    if (signal.aborted) throw new DOMException('Cancelled', 'AbortError')
+    const message = cause instanceof Error ? cause.message : ''
+    const transient = /high demand|overloaded|resource exhausted|rate limit|too many requests|429|503|timed out|timeout/i.test(message)
+    if (attempt >= 2 || !transient) throw cause
+    await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)))
+    return retryDigestBatch(input, signal, attempt + 1)
+  }
+}
+
+/**
+ * Background textbook PDF digester matching Question Bank's `startPdfJob`:
+ * - Survives tab and page navigation.
+ * - Walks every uncovered page in adaptive batches (shrinking when dense).
+ * - Saves each batch progressively into Supabase with `[p.START-END]` markers.
+ * - Automatically retries failed ranges once with half-size batches down to 1 page.
+ */
+export function startTextbookDigestJob(input: TextbookDigestJobInput): void {
+  if (state.textbook.running) return
+
+  const controller = new AbortController()
+  textbookController = controller
+  const baseText = input.resume ? input.record.referenceText.trim() : ''
+
+  patchTextbook({
+    running: true,
+    bookId: input.record.id,
+    bookTitle: input.record.title,
+    progress: input.bytes ? 'Preparing PDF batches…' : `Fetching "${input.record.title}" from Supabase…`,
+    pagesDigested: 0,
+    totalPages: 0,
+    savedChars: baseText.length,
+    failedRanges: [],
+    finished: false,
+    cancelled: false,
+    error: null,
+    notice: null,
+  })
+
+  void (async () => {
+    const digests: string[] = baseText ? [baseText] : []
+    const retryableFailedRanges: Array<{ start: number; end: number }> = []
+    const finalFailedRanges: string[] = []
+    let savedChars = baseText.length
+    let totalPages = 0
+    let autoSelected = false
+
+    try {
+      let pdfBytes = input.bytes
+      if (!pdfBytes) {
+        if (!input.record.filePath) {
+          throw new Error('No stored PDF path found for this textbook.')
+        }
+        const downloadUrl = await requestSignedTextbookDownload(input.record.filePath)
+        const response = await fetch(downloadUrl, { signal: controller.signal })
+        if (!response.ok) throw new Error(`Could not download stored PDF (${response.status}).`)
+        pdfBytes = new Uint8Array(await response.arrayBuffer())
+      }
+
+      const { buildAdaptivePdfBatch, findUncoveredRanges, loadPdfDocument, parseCoveredPages, toBase64 } =
+        await import('./pdf')
+      const { doc, pageCount } = await loadPdfDocument(pdfBytes)
+      // Release raw byte buffer reference once pdf-lib parses it.
+      pdfBytes = undefined
+      totalPages = pageCount
+
+      const covered = input.resume ? parseCoveredPages(baseText) : new Set<number>()
+      const pendingRanges = input.resume
+        ? findUncoveredRanges(pageCount, covered)
+        : [{ start: 1, end: pageCount }]
+
+      if (pendingRanges.length === 0) {
+        patchTextbook({
+          running: false,
+          finished: true,
+          pagesDigested: pageCount,
+          totalPages: pageCount,
+          savedChars,
+          progress: '',
+          notice: `All ${pageCount} pages of "${input.record.title}" are already digested.`,
+        })
+        return
+      }
+
+      const persistProgress = async (merged: string) => {
+        const updated: SourceTextbook = { ...input.record, referenceText: merged }
+        savedChars = merged.length
+        await saveSourceTextbook(updated)
+        let nextSelected: string[] | undefined
+        if (!autoSelected && merged.trim()) {
+          const currentSelected = getSelectedTextbookIds(input.record.userId)
+          if (!currentSelected.includes(input.record.id)) {
+            nextSelected = [...currentSelected, input.record.id]
+            setSelectedTextbookIds(input.record.userId, nextSelected)
+          }
+          autoSelected = true
+        }
+        emitTextbookUpdate(updated, nextSelected)
+      }
+
+      const processRange = async (
+        range: { start: number; end: number },
+        maxPages: number,
+        isRetryPass: boolean,
+      ) => {
+        let index = range.start - 1
+        const endLimit = range.end
+        while (index < endLimit) {
+          if (controller.signal.aborted) break
+          const batch = await buildAdaptivePdfBatch(
+            doc,
+            index,
+            endLimit,
+            maxPages,
+            DIGEST_MAX_CHUNK_BYTES,
+          )
+          const label = batch.startPage === batch.endPage
+            ? `${batch.startPage}`
+            : `${batch.startPage}-${batch.endPage}`
+          const pct = Math.round((covered.size / pageCount) * 100)
+          patchTextbook({
+            totalPages: pageCount,
+            pagesDigested: covered.size,
+            savedChars,
+            progress: `${isRetryPass ? 'Retrying' : 'Digesting'} pages ${batch.startPage}–${batch.endPage} of ${pageCount} (${pct}%)`,
+          })
+
+          if (batch.oversized) {
+            finalFailedRanges.push(`${label} (single page > 2.6 MB)`)
+            index = batch.nextIndex
+            continue
+          }
+
+          try {
+            const chunkText = await retryDigestBatch(
+              { fileName: input.fileName, fileData: toBase64(batch.bytes), pageRange: label },
+              controller.signal,
+            )
+            if (chunkText.trim()) {
+              digests.push(`[p.${label}]\n${chunkText.trim()}`)
+              const merged = mergeTextbookDigestLines(digests)
+              for (let page = batch.startPage; page <= batch.endPage; page += 1) covered.add(page)
+              await persistProgress(merged)
+            }
+          } catch (cause) {
+            if (controller.signal.aborted) break
+            console.warn(`[Studdi] Textbook digest failed for pages ${label}.`, cause)
+            if (!isRetryPass && batch.endPage >= batch.startPage) {
+              retryableFailedRanges.push({ start: batch.startPage, end: batch.endPage })
+            } else {
+              finalFailedRanges.push(label)
+            }
+          }
+
+          index = batch.nextIndex
+          patchTextbook({ pagesDigested: covered.size, savedChars })
+        }
+      }
+
+      // Pass 1: sweep every uncovered page in adaptive batches.
+      const firstPassBatch = Math.min(10, Math.max(1, Math.floor(input.pagesPerBatch) || 5))
+      for (const range of pendingRanges) {
+        if (controller.signal.aborted) break
+        await processRange(range, firstPassBatch, false)
+      }
+
+      // Pass 2: automatically retry failed ranges with smaller batches (down to 1 page).
+      if (!controller.signal.aborted && retryableFailedRanges.length > 0) {
+        const retryBatchSize = Math.max(1, Math.floor(firstPassBatch / 2))
+        for (const failed of retryableFailedRanges) {
+          if (controller.signal.aborted) break
+          await processRange(failed, retryBatchSize, true)
+        }
+      }
+
+      if (controller.signal.aborted) {
+        patchTextbook({
+          cancelled: true,
+          pagesDigested: covered.size,
+          totalPages: pageCount,
+          savedChars,
+          failedRanges: finalFailedRanges,
+          notice: savedChars > 0
+            ? `Cancelled — ${covered.size} of ${pageCount} pages (${savedChars.toLocaleString()} chars) saved in Supabase. Click Resume to continue.`
+            : `"${input.record.title}" is stored in Supabase; use Resume when ready.`,
+        })
+      } else if (savedChars === 0) {
+        patchTextbook({
+          finished: true,
+          pagesDigested: covered.size,
+          totalPages: pageCount,
+          failedRanges: finalFailedRanges,
+          error: `"${input.record.title}" is stored in Supabase, but no usable reference text was extracted.`,
+        })
+      } else {
+        patchTextbook({
+          finished: true,
+          pagesDigested: covered.size,
+          totalPages: pageCount,
+          savedChars,
+          failedRanges: finalFailedRanges,
+          notice: finalFailedRanges.length > 0
+            ? `Covered ${covered.size} of ${pageCount} pages (${savedChars.toLocaleString()} chars). ${finalFailedRanges.length} range(s) skipped: ${finalFailedRanges.slice(0, 5).join(', ')}.`
+            : `All ${pageCount} pages digested for "${input.record.title}" (${savedChars.toLocaleString()} chars) and set active.`,
+        })
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        patchTextbook({
+          error: cause instanceof Error ? cause.message : 'Could not digest this textbook PDF.',
+          pagesDigested: 0,
+          totalPages,
+          savedChars,
+        })
+      }
+    } finally {
+      patchTextbook({ running: false, progress: '' })
+      textbookController = null
+    }
+  })()
+}
+
+export function cancelTextbookDigestJob(): void {
+  textbookController?.abort()
+  patchTextbook({ cancelled: true, progress: 'Cancelling after the current batch…' })
 }

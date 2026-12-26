@@ -156,7 +156,8 @@ function selectRelevantExcerpt(referenceText: string, queryText: string | undefi
 
   const keywords = extractKeywords(queryText ?? '')
   const scored = chunks.map((chunk) => {
-    const lower = chunk.text.toLowerCase()
+    // Strip `[p.START-END]` page markers before keyword scoring so numbers don't bias results.
+    const lower = chunk.text.replace(/^\[p\.\d+(?:-\d+)?\]\s*/gm, '').toLowerCase()
     let score = 0
     for (const kw of keywords) {
       if (lower.includes(kw)) score += kw.length >= 6 ? 3 : 2
@@ -1093,7 +1094,7 @@ async function digestPageRange(
 }
 
 /** Maximum characters retained across all batches of a large textbook PDF. */
-const MAX_DIGEST_TOTAL_CHARS = 120_000
+const MAX_DIGEST_TOTAL_CHARS = 400_000
 
 /** Splits the PDF into page batches, digests each batch, and merges the results. */
 async function digestTextbookBatched(

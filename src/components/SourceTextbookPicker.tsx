@@ -12,11 +12,14 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import {
-  digestTextbookBatch,
-  requestSignedTextbookDownload,
   requestSignedTextbookUpload,
   uploadTextbookPdf,
 } from '../lib/gemini'
+import {
+  cancelTextbookDigestJob,
+  startTextbookDigestJob,
+  useJobs,
+} from '../lib/jobs'
 import { supabase } from '../lib/supabase'
 import type { ProgramId, SourceTextbook } from '../lib/types'
 import { cn } from '../lib/utils'
@@ -24,9 +27,6 @@ import { Badge } from './ui'
 
 const DIRECT_UPLOAD_LIMIT_BYTES = 2_800_000
 const MAX_TEXTBOOK_FILE_BYTES = 200 * 1024 * 1024
-const MAX_REFERENCE_CHARS = 120_000
-const DIGEST_MAX_PAGES_PER_BATCH = 10
-const DIGEST_MAX_CHUNK_BYTES = 2_600_000
 const STORAGE_BUCKET = 'studdi-textbooks'
 
 /** Base64-encode bytes without pulling pdf-lib into the main bundle. */
@@ -42,39 +42,19 @@ function titleFromFileName(fileName: string): string {
   return fileName.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim() || 'Imported textbook'
 }
 
-/** Merge batch digests while deduplicating repeated lines. */
-function mergeDigestLines(parts: string[]): string {
-  const seen = new Set<string>()
-  const lines: string[] = []
-  for (const part of parts) {
-    for (const raw of part.split('\n')) {
-      const line = raw.trim()
-      if (line && !seen.has(line)) {
-        seen.add(line)
-        lines.push(line)
-      }
+/** Lightweight count of `[p.START-END]` page markers without importing pdf-lib. */
+function countCoveredPages(referenceText: string): number {
+  const covered = new Set<number>()
+  const pattern = /^\[p\.(\d+)(?:-(\d+))?\]/gm
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(referenceText)) !== null) {
+    const start = Number(match[1])
+    const end = match[2] ? Number(match[2]) : start
+    if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
+      for (let page = start; page <= end; page += 1) covered.add(page)
     }
   }
-  return lines.join('\n').slice(0, MAX_REFERENCE_CHARS)
-}
-
-/** Retry transient Gemini overload/timeout errors up to 2 times for a page batch. */
-async function digestBatchWithRetry(
-  input: { fileName: string; fileData: string; pageRange: string },
-  signal: AbortSignal,
-  attempt = 0,
-): Promise<string> {
-  if (signal.aborted) throw new DOMException('Cancelled', 'AbortError')
-  try {
-    return await digestTextbookBatch(input, signal)
-  } catch (cause) {
-    if (signal.aborted) throw new DOMException('Cancelled', 'AbortError')
-    const message = cause instanceof Error ? cause.message : ''
-    const transient = /high demand|overloaded|resource exhausted|rate limit|too many requests|429|503|timed out|timeout/i.test(message)
-    if (attempt >= 2 || !transient) throw cause
-    await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)))
-    return digestBatchWithRetry(input, signal, attempt + 1)
-  }
+  return covered.size
 }
 
 /** Upload raw PDF to Supabase Storage first so digestion reads the stored object. */
@@ -121,7 +101,7 @@ export function SourceTextbookStatus({ matchedCount }: { matchedCount?: number }
   )
 }
 
-/** Settings section: Program & Topic organizer + PDF import (stored in Supabase first, batch-digested). */
+/** Settings section: Program & Topic organizer + PDF import (stored in Supabase first, background batch-digested). */
 export function SourceTextbooksSection() {
   const {
     catalog,
@@ -133,15 +113,13 @@ export function SourceTextbooksSection() {
     deleteSourceTextbook,
   } = useApp()
   const { user } = useAuth()
+  const { textbook: job } = useJobs()
   const [programFilter, setProgramFilter] = useState<ProgramId | ''>('')
   const [topicFilter, setTopicFilter] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [status, setStatus] = useState<string | null>(null)
-  const [progressPct, setProgressPct] = useState<number | null>(null)
-  const [retryingId, setRetryingId] = useState<string | null>(null)
+  const [pagesPerBatch, setPagesPerBatch] = useState(5)
+  const [uploadingStatus, setUploadingStatus] = useState<string | null>(null)
+  const [uploadError, setUploadError] = useState<string | null>(null)
   const pdfInput = useRef<HTMLInputElement>(null)
-  const abortRef = useRef<AbortController | null>(null)
 
   const selected = useMemo(() => new Set(selectedTextbookIds), [selectedTextbookIds])
 
@@ -195,95 +173,18 @@ export function SourceTextbooksSection() {
     }
   }
 
-  /**
-   * Streams through every page of the PDF in adaptive batches (up to 10 pages,
-   * automatically shrinking to fit under serverless body limits), saving each
-   * merged batch progressively into Supabase.
-   */
-  async function digestPdfInBatches(
-    record: SourceTextbook,
-    bytes: Uint8Array,
-    fileName: string,
-    signal: AbortSignal,
-  ): Promise<{ totalPages: number; failedRanges: string[]; savedChars: number; cancelled: boolean }> {
-    const { buildAdaptivePdfBatch, loadPdfDocument, toBase64 } = await import('../lib/pdf')
-    const { doc, pageCount } = await loadPdfDocument(bytes)
-
-    const digests: string[] = record.referenceText.trim() ? [record.referenceText.trim()] : []
-    const failedRanges: string[] = []
-    let index = 0
-    let autoSelected = selected.has(record.id)
-    let savedChars = record.referenceText.trim().length
-    let cancelled = false
-
-    while (index < pageCount) {
-      if (signal.aborted) {
-        cancelled = true
-        break
-      }
-      const batch = await buildAdaptivePdfBatch(
-        doc,
-        index,
-        pageCount,
-        DIGEST_MAX_PAGES_PER_BATCH,
-        DIGEST_MAX_CHUNK_BYTES,
-      )
-      const range = `${batch.startPage}-${batch.endPage}`
-      const pct = Math.round((index / pageCount) * 100)
-      setStatus(`Digesting pages ${batch.startPage}–${batch.endPage} of ${pageCount} (${pct}%)…`)
-      setProgressPct(pct)
-
-      if (batch.oversized) {
-        failedRanges.push(`${range} (page too large)`)
-        index = batch.nextIndex
-        continue
-      }
-
-      try {
-        const chunkDigest = await digestBatchWithRetry(
-          { fileName, fileData: toBase64(batch.bytes), pageRange: range },
-          signal,
-        )
-        if (chunkDigest.trim()) {
-          digests.push(chunkDigest.trim())
-          const merged = mergeDigestLines(digests)
-          savedChars = merged.length
-          await saveSourceTextbook({ ...record, referenceText: merged })
-          if (!autoSelected) {
-            autoSelected = true
-            setSelectedTextbookIds([...new Set([...selectedTextbookIds, record.id])])
-          }
-        }
-      } catch (cause) {
-        if (signal.aborted) {
-          cancelled = true
-          break
-        }
-        console.warn(`[Studdi] Textbook digest failed for pages ${range}.`, cause)
-        failedRanges.push(range)
-      }
-
-      index = batch.nextIndex
-      setProgressPct(Math.round((index / pageCount) * 100))
-    }
-
-    return { totalPages: pageCount, failedRanges, savedChars, cancelled }
-  }
-
   async function handlePdfFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    setError(null)
-    setNotice(null)
-    setProgressPct(null)
+    setUploadError(null)
 
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
-      setError('Please choose a PDF file.')
+      setUploadError('Please choose a PDF file.')
       return
     }
     if (file.size > MAX_TEXTBOOK_FILE_BYTES) {
-      setError('Textbook PDF is too large. Maximum size is 200 MB.')
+      setUploadError('Textbook PDF is too large. Maximum size is 200 MB.')
       return
     }
 
@@ -292,17 +193,13 @@ export function SourceTextbooksSection() {
     const subjectId = chosenTopic?.subjectId ?? null
     const topicId = chosenTopic?.id ?? null
 
-    const controller = new AbortController()
-    abortRef.current = controller
-    let storedRecord: SourceTextbook | null = null
-
     try {
       // 1. Store the raw PDF in Supabase Storage first.
-      setStatus(`Uploading "${file.name}" (${(file.size / 1024 / 1024).toFixed(1)} MB) to Supabase…`)
+      setUploadingStatus(`Uploading "${file.name}" (${(file.size / 1024 / 1024).toFixed(1)} MB) to Supabase…`)
       const uploaded = await storePdfInSupabase(file)
 
       // 2. Save the textbook record in Supabase right away with its storage path.
-      storedRecord = {
+      const storedRecord: SourceTextbook = {
         id: uploaded.id || `tbx-${crypto.randomUUID()}`,
         userId: user?.id ?? 'anonymous',
         title: titleFromFileName(file.name),
@@ -318,83 +215,36 @@ export function SourceTextbooksSection() {
       }
       await saveSourceTextbook(storedRecord)
 
-      // 3. Batch-digest every page adaptively, saving progress incrementally to Supabase.
-      setStatus('Preparing PDF batches…')
+      // 3. Hand off to the background batch digester (keeps running if user leaves Settings).
       const bytes = new Uint8Array(await file.arrayBuffer())
-      const result = await digestPdfInBatches(storedRecord, bytes, file.name, controller.signal)
-
-      if (result.cancelled) {
-        setNotice(
-          result.savedChars > 0
-            ? `Cancelled. Stored "${file.name}" in Supabase with ${result.savedChars.toLocaleString()} chars saved so far.`
-            : `Cancelled. "${file.name}" is stored in Supabase; use Retry digest when ready.`,
-        )
-      } else if (result.savedChars === 0) {
-        setError(`"${file.name}" is stored in Supabase, but no usable reference text was extracted.`)
-      } else if (result.failedRanges.length > 0) {
-        setNotice(
-          `Stored "${file.name}" (${result.totalPages} pages, ${result.savedChars.toLocaleString()} chars). ${result.failedRanges.length} batch(es) skipped: ${result.failedRanges.slice(0, 5).join(', ')}.`,
-        )
-      } else {
-        setNotice(
-          `Stored "${file.name}" in Supabase, digested all ${result.totalPages} pages (${result.savedChars.toLocaleString()} chars), and set it active.`,
-        )
-      }
+      startTextbookDigestJob({
+        record: storedRecord,
+        bytes,
+        fileName: file.name,
+        pagesPerBatch,
+        resume: false,
+      })
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Could not import that PDF.'
-      setError(
-        storedRecord
-          ? `"${file.name}" is stored in Supabase, but reading failed: ${message}`
-          : message,
-      )
+      setUploadError(cause instanceof Error ? cause.message : 'Could not store that PDF.')
     } finally {
-      abortRef.current = null
-      setStatus(null)
-      setProgressPct(null)
+      setUploadingStatus(null)
     }
   }
 
-  async function retryDigest(book: SourceTextbook) {
-    if (!book.filePath) return
-    setError(null)
-    setNotice(null)
-    setProgressPct(null)
-    setRetryingId(book.id)
-
-    const controller = new AbortController()
-    abortRef.current = controller
-
-    try {
-      setStatus(`Fetching "${book.title}" from Supabase…`)
-      const downloadUrl = await requestSignedTextbookDownload(book.filePath)
-      const response = await fetch(downloadUrl, { signal: controller.signal })
-      if (!response.ok) throw new Error(`Could not download stored PDF (${response.status}).`)
-      const bytes = new Uint8Array(await response.arrayBuffer())
-      const result = await digestPdfInBatches(book, bytes, book.fileName ?? `${book.title}.pdf`, controller.signal)
-
-      if (result.cancelled) {
-        setNotice(`Cancelled. Kept ${result.savedChars.toLocaleString()} chars saved for "${book.title}".`)
-      } else if (result.savedChars === 0) {
-        throw new Error('No usable reference content was found in that PDF.')
-      } else {
-        setNotice(
-          `Digested ${result.totalPages} pages for "${book.title}" (${result.savedChars.toLocaleString()} chars)` +
-          (result.failedRanges.length > 0 ? ` — ${result.failedRanges.length} batch(es) skipped.` : ' and set it active.'),
-        )
-      }
-    } catch (cause) {
-      if (!controller.signal.aborted) {
-        setError(cause instanceof Error ? cause.message : 'Could not read that stored PDF.')
-      }
-    } finally {
-      abortRef.current = null
-      setRetryingId(null)
-      setStatus(null)
-      setProgressPct(null)
-    }
+  function resumeDigest(book: SourceTextbook) {
+    if (!book.filePath || job.running || uploadingStatus) return
+    setUploadError(null)
+    startTextbookDigestJob({
+      record: book,
+      fileName: book.fileName ?? `${book.title}.pdf`,
+      pagesPerBatch,
+      resume: book.referenceText.trim().length > 0,
+    })
   }
 
-  const busy = Boolean(status)
+  const busy = Boolean(uploadingStatus) || job.running
+  const progressPct = job.totalPages > 0 ? Math.round((job.pagesDigested / job.totalPages) * 100) : null
+  const activeError = uploadError ?? job.error
 
   return (
     <>
@@ -405,24 +255,24 @@ export function SourceTextbooksSection() {
         <div>
           <h2 className="heading text-base">Source textbooks</h2>
           <p className="text-xs text-muted">
-            Organize PDFs (up to 200 MB) by program and topic. Uploaded PDFs sit in Supabase first, are digested in adaptive page batches to cover every page, and ground 70% of flashcards, questions and notes (30% AI-generated).
+            Organize PDFs (up to 200 MB) by program and topic. Uploaded PDFs sit in Supabase first, are digested in background page batches with automatic retry/resume, and ground 70% of flashcards, questions and notes (30% AI-generated).
           </p>
         </div>
       </div>
 
-      {error && (
+      {activeError && (
         <div className="mb-3 rounded-lg border border-rose-400 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
-          {error}
+          {activeError}
         </div>
       )}
-      {notice && (
+      {!job.running && job.notice && (
         <div className="mb-3 rounded-lg border border-emerald-400 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-          {notice}
+          {job.notice}
         </div>
       )}
 
-      {/* Program & Topic organizer + Import PDF */}
-      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+      {/* Program & Topic organizer + Pages per batch */}
+      <div className="mb-3 grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-muted">Program</span>
           <select
@@ -457,6 +307,23 @@ export function SourceTextbooksSection() {
         </label>
       </div>
 
+      <label className="mb-4 block">
+        <span className="mb-1 flex items-center justify-between text-xs font-semibold text-muted">
+          <span>Pages per batch</span>
+          <span className="font-normal">Smaller batches cover dense PDFs more thoroughly</span>
+        </span>
+        <select
+          className="input !text-xs"
+          value={pagesPerBatch}
+          onChange={(event) => setPagesPerBatch(Number(event.target.value))}
+          disabled={busy}
+        >
+          {[2, 3, 5, 10].map((value) => (
+            <option key={value} value={value}>{value} pages per batch (auto-shrinks if dense)</option>
+          ))}
+        </select>
+      </label>
+
       <input
         ref={pdfInput}
         type="file"
@@ -472,25 +339,39 @@ export function SourceTextbooksSection() {
           onClick={() => pdfInput.current?.click()}
         >
           {busy ? <LoaderCircle size={15} className="animate-spin" /> : <Upload size={15} />}
-          {status ?? 'Import PDF (up to 200 MB)'}
+          {uploadingStatus ?? (job.running ? job.progress || 'Digesting…' : 'Import PDF (up to 200 MB)')}
         </button>
-        {busy && (
+        {job.running && (
           <button
             type="button"
             className="btn btn-secondary !px-3 !text-xs"
-            onClick={() => abortRef.current?.abort()}
+            onClick={cancelTextbookDigestJob}
           >
             <X size={14} /> Cancel
           </button>
         )}
       </div>
 
-      {busy && progressPct !== null && (
-        <div className="mb-4 h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-          <div
-            className="h-full bg-brand-600 transition-all duration-300"
-            style={{ width: `${Math.min(100, Math.max(0, progressPct))}%` }}
-          />
+      {job.running && (
+        <div className="mb-4 space-y-1.5 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs text-brand-800 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
+          <div className="flex flex-wrap items-center gap-2 font-semibold">
+            <LoaderCircle size={14} className="animate-spin" />
+            <span className="flex-1">{job.progress || `Digesting ${job.bookTitle}…`}</span>
+            <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[0.65rem] text-white">
+              {job.savedChars.toLocaleString()} chars saved
+            </span>
+          </div>
+          {progressPct !== null && (
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-brand-200/70 dark:bg-brand-900/60">
+              <div
+                className="h-full bg-brand-600 transition-all duration-300"
+                style={{ width: `${Math.min(100, Math.max(0, progressPct))}%` }}
+              />
+            </div>
+          )}
+          <p className="text-[0.65rem] opacity-80">
+            You can switch tabs or pages — batch digestion continues in the background and saves every batch to Supabase.
+          </p>
         </div>
       )}
 
@@ -508,7 +389,8 @@ export function SourceTextbooksSection() {
             const topic = book.topicId ? catalog.topics.find((item) => item.id === book.topicId) : null
             const subject = !topic && book.subjectId ? catalog.subjects.find((item) => item.id === book.subjectId) : null
             const hasDigest = book.referenceText.trim().length > 0
-            const retrying = retryingId === book.id
+            const coveredPages = hasDigest ? countCoveredPages(book.referenceText) : 0
+            const isThisJob = job.running && job.bookId === book.id
             return (
               <div
                 key={book.id}
@@ -539,6 +421,7 @@ export function SourceTextbooksSection() {
                     {program && <Badge tone="brand">{program.code}</Badge>}
                     {topic && <Badge tone="neutral">{topic.name}</Badge>}
                     {subject && <Badge tone="neutral">{subject.name}</Badge>}
+                    {coveredPages > 0 && <Badge tone="success">{coveredPages} pages covered</Badge>}
                     {hasDigest ? (
                       <Badge tone="neutral">{book.referenceText.length.toLocaleString()} chars</Badge>
                     ) : (
@@ -547,22 +430,22 @@ export function SourceTextbooksSection() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  {!hasDigest && book.filePath && (
+                  {book.filePath && (
                     <button
                       type="button"
                       className="btn btn-ghost size-7 !px-0"
-                      title="Retry reading PDF from Supabase"
-                      disabled={retrying || busy}
-                      onClick={() => void retryDigest(book)}
+                      title={hasDigest ? 'Resume / fill missing pages from Supabase PDF' : 'Digest PDF from Supabase'}
+                      disabled={busy}
+                      onClick={() => resumeDigest(book)}
                     >
-                      <RefreshCw size={13} className={cn(retrying && 'animate-spin')} />
+                      <RefreshCw size={13} className={cn(isThisJob && 'animate-spin')} />
                     </button>
                   )}
                   <button
                     type="button"
                     className="btn btn-ghost size-7 !px-0"
                     title="Delete textbook"
-                    disabled={retrying}
+                    disabled={isThisJob}
                     onClick={() => void deleteSourceTextbook(book.id)}
                   >
                     <Trash2 size={13} />

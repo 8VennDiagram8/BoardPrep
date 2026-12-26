@@ -45,6 +45,7 @@ import {
   updateFeedbackStatus,
   type ExamDateInput,
 } from '../lib/api'
+import { subscribeTextbookUpdates } from '../lib/jobs'
 import { readLocal, removeLocal, writeLocal } from '../lib/local'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import type {
@@ -288,6 +289,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       active = false
     }
   }, [userId])
+
+  useEffect(() => subscribeTextbookUpdates((item, selectedIds) => {
+    if (item.userId !== userId) return
+    setSourceTextbooks((current) =>
+      [item, ...current.filter((row) => row.id !== item.id)].sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt),
+      ),
+    )
+    if (selectedIds) setSelectedIds(selectedIds)
+  }), [userId])
 
   const updateSettings = useCallback((patch: Partial<StudySettings>) => {
     setSettings((current) => ({ ...current, ...patch }))

@@ -35,6 +35,13 @@ export interface AdaptivePdfBatch {
   oversized: boolean
 }
 
+export interface PageRange {
+  /** 1-based inclusive start page. */
+  start: number
+  /** 1-based inclusive end page. */
+  end: number
+}
+
 /** Loads a PDF once so adaptive batches can be streamed out one at a time. */
 export async function loadPdfDocument(bytes: Uint8Array): Promise<{ doc: PDFDocument; pageCount: number }> {
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true })
@@ -44,18 +51,18 @@ export async function loadPdfDocument(bytes: Uint8Array): Promise<{ doc: PDFDocu
 }
 
 /**
- * Extracts the next batch of pages starting at `start` (0-based), shrinking the
- * page count (e.g. 10 → 5 → 2 → 1) whenever a chunk would exceed `maxChunkBytes`
- * so base64 uploads stay safely under serverless request limits.
+ * Extracts the next batch of pages starting at `start` (0-based) up to `endLimit`
+ * (exclusive, defaults to `pageCount`), shrinking the batch size whenever a chunk
+ * exceeds `maxChunkBytes` so base64 stays safely under serverless body limits.
  */
 export async function buildAdaptivePdfBatch(
   source: PDFDocument,
   start: number,
-  pageCount: number,
-  maxPages = 10,
+  endLimit: number,
+  maxPages = 5,
   maxChunkBytes = 2_600_000,
 ): Promise<AdaptivePdfBatch> {
-  let size = Math.min(maxPages, pageCount - start)
+  let size = Math.min(maxPages, endLimit - start)
   while (size >= 1) {
     const end = start + size
     const subset = await PDFDocument.create()
@@ -74,9 +81,40 @@ export async function buildAdaptivePdfBatch(
         oversized: bytes.byteLength > maxChunkBytes,
       }
     }
-    size = size > 5 ? 5 : size > 2 ? 2 : 1
+    size = Math.max(1, Math.floor(size / 2))
   }
   throw new Error('Could not extract page batch from PDF.')
+}
+
+/** Extracts `[p.START-END]` coverage markers embedded in a textbook digest. */
+export function parseCoveredPages(referenceText: string): Set<number> {
+  const covered = new Set<number>()
+  const pattern = /^\[p\.(\d+)(?:-(\d+))?\]/gm
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(referenceText)) !== null) {
+    const start = Number(match[1])
+    const end = match[2] ? Number(match[2]) : start
+    if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
+      for (let page = start; page <= end; page += 1) covered.add(page)
+    }
+  }
+  return covered
+}
+
+/** Groups uncovered 1-based page numbers into contiguous `[start, end]` ranges. */
+export function findUncoveredRanges(pageCount: number, covered: Set<number>): PageRange[] {
+  const ranges: PageRange[] = []
+  let start: number | null = null
+  for (let page = 1; page <= pageCount; page += 1) {
+    if (!covered.has(page)) {
+      if (start === null) start = page
+    } else if (start !== null) {
+      ranges.push({ start, end: page - 1 })
+      start = null
+    }
+  }
+  if (start !== null) ranges.push({ start, end: pageCount })
+  return ranges
 }
 
 export function toBase64(bytes: Uint8Array): string {
