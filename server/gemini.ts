@@ -192,6 +192,34 @@ const NOTE_CONTENT_RULES = [
   '- Favour dense, correct, exam-ready notes over long prose. Every block should help the engineer solve a problem faster.',
 ]
 
+/** Split comma-separated "symbol = meaning" caption lists into one statement per line. */
+function normalizeCaptionLines(text: string): string {
+  const unescaped = text.replace(/\\n/g, '\n').replace(/\r\n/g, '\n')
+  const segments: string[] = []
+  let depth = 0
+  let current = ''
+  for (let index = 0; index < unescaped.length; index += 1) {
+    const ch = unescaped[index]
+    if (ch === '(' || ch === '{') depth += 1
+    else if (ch === ')' || ch === '}') depth = Math.max(0, depth - 1)
+    if ((ch === ',' || ch === ';') && depth === 0) {
+      const rest = unescaped.slice(index + 1).trimStart()
+      if (/^(?:where\s+)?[A-Za-zα-ωΑ-Ω][A-Za-z0-9_{}^]*\s*=/.test(rest)) {
+        segments.push(current)
+        current = ''
+        continue
+      }
+    }
+    current += ch
+  }
+  segments.push(current)
+  return segments
+    .flatMap((segment) => segment.split('\n'))
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n')
+}
+
 function programDiscipline(programId: ProgramId): string {
   const disciplines: Record<ProgramId, string> = {
     ecele: 'Electronics and Communications Engineering (ECE)',
@@ -659,7 +687,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     `  - "blocks" (1 to ${input.light ? 3 : 4} blocks): the FIRST block MUST be a "text" block whose "content" equals the subtopic "title" and whose "caption" equals the "description". Add relevant "equation", "text" or "image" blocks after it. Prioritise the primary equation plus its useful equivalent forms over filler text.`,
     'Each block has a type: "text", "equation" or "image".',
     '- "equation": ONE formal, standalone scientific equation per block — never concatenate several equations onto one line. Use minimal, textbook-style parentheses: no brackets around simple fractions or single variables.',
-    '- Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful. Put EACH variable or statement on its OWN line separated by a newline (\\n), never with commas — e.g. "V_{CC} = supply voltage (V)\\nV_{final} = final capacitor voltage (V)" or just "f = 60 Hz". NEVER repeat the formula itself as the caption.',
+    '- Give each equation a useful short "caption" naming the meaning, unit or given value of its variables when helpful. CRITICAL: put EACH variable or statement on its OWN line separated by a real newline (\\n) — NEVER separate statements with commas or semicolons. BAD: "V_{max} = full scale voltage (V), I_{fs} = full scale current (A), R_{m} = multiplier resistance (Ω)". GOOD (three lines): "V_{max} = full scale voltage (V)\\nI_{fs} = full scale current (A)\\nR_{m} = multiplier resistance (Ω)". NEVER repeat the formula itself as the caption.',
     '- "image": only when a diagram would genuinely help; content should be a brief description of the image to add, not a URL.',
     '',
     ...NOTE_MATH_RULES,
@@ -694,7 +722,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
         .filter((block) => ['text', 'equation', 'image'].includes(String(block.type)))
         .map((block, index) => {
           const content = typeof block.content === 'string' ? block.content.trim() : ''
-          const rawCaption = typeof block.caption === 'string' ? block.caption.trim() : undefined
+          const rawCaption = typeof block.caption === 'string' ? normalizeCaptionLines(block.caption.trim()) : undefined
           // Drop captions that just repeat the formula (even if one is LaTeX and one plain Unicode).
           const caption = rawCaption && signature(rawCaption) !== signature(content) ? rawCaption : undefined
           return {

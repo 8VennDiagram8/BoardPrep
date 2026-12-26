@@ -160,6 +160,38 @@ export function braceIndices(text: string): string {
   return stripRedundantParens(out)
 }
 
+/**
+ * Normalise equation captions so every variable/statement sits on its own line.
+ * Splits comma- or semicolon-separated "symbol = meaning" lists while keeping
+ * commas inside a single statement (e.g. inside units or parentheticals).
+ */
+export function normalizeEquationCaption(text: string): string {
+  const unescaped = text.replace(/\\n/g, '\n').replace(/\r\n/g, '\n')
+  const segments: string[] = []
+  let depth = 0
+  let current = ''
+  for (let index = 0; index < unescaped.length; index += 1) {
+    const ch = unescaped[index]
+    if (ch === '(' || ch === '{') depth += 1
+    else if (ch === ')' || ch === '}') depth = Math.max(0, depth - 1)
+    if ((ch === ',' || ch === ';') && depth === 0) {
+      const rest = unescaped.slice(index + 1).trimStart()
+      if (/^(?:where\s+)?[A-Za-zα-ωΑ-Ω][A-Za-z0-9_{}^]*\s*=/.test(rest)) {
+        segments.push(current)
+        current = ''
+        continue
+      }
+    }
+    current += ch
+  }
+  segments.push(current)
+  return segments
+    .flatMap((segment) => segment.split('\n'))
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n')
+}
+
 /** Render caption text with X_2 -> X<sub>2</sub> and R^2 -> R<sup>2</sup>. */
 export function formatCaption(text: string): string {
   const safe = escapeHtml(text)

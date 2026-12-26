@@ -27,7 +27,7 @@ import { useAuth } from '../context/AuthContext'
 import { requestGeneratedNote } from '../lib/gemini'
 import { createId } from '../lib/local'
 import type { NoteBlock, NoteBlockType, ProgramId, StudyNote } from '../lib/types'
-import { braceIndices, formatCaption } from '../lib/mathText'
+import { braceIndices, formatCaption, normalizeEquationCaption } from '../lib/mathText'
 import { cn } from '../lib/utils'
 
 type Level =
@@ -66,7 +66,7 @@ function visibleCaption(block: NoteBlock): string {
       .replace(/[^a-z0-9]/gi, '')
       .toLowerCase()
   if (signature(caption) === signature(block.content.trim())) return ''
-  return caption
+  return normalizeEquationCaption(caption)
 }
 
 export function NotesPanel() {
