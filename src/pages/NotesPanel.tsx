@@ -21,6 +21,7 @@ import katex from 'katex'
 const EquationEditor = lazy(() =>
   import('../components/EquationEditor').then((module) => ({ default: module.EquationEditor })),
 )
+import { SourceTextbookButton } from '../components/SourceTextbookPicker'
 import { Badge, EmptyState } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -70,7 +71,7 @@ function visibleCaption(block: NoteBlock): string {
 }
 
 export function NotesPanel() {
-  const { catalog, notes, storeNote, removeNote, reorderNotes, availablePrograms } = useApp()
+  const { catalog, notes, storeNote, removeNote, reorderNotes, availablePrograms, activeReferences } = useApp()
   const { user } = useAuth()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
   const [level, setLevel] = useState<Level>({ kind: 'subjects' })
@@ -139,8 +140,8 @@ export function NotesPanel() {
   async function fetchConcepts() {
     setError(null)
     setNotice(null)
-    if (bankQuestions.length === 0) {
-      setError('No questions in this topic to build notes from.')
+    if (bankQuestions.length === 0 && activeReferences.length === 0) {
+      setError('Add source textbooks or generate questions in this topic to build notes from.')
       return
     }
     setBusy(true)
@@ -150,6 +151,7 @@ export function NotesPanel() {
         subjectName: catalog.subjects.find((item) => item.id === activeSubjectId)?.name ?? 'Subject',
         topicName: catalog.topics.find((item) => item.id === activeTopicId)?.name ?? 'Topic',
         questions: bankQuestions.map((item) => ({ prompt: item.prompt, explanation: item.explanation })),
+        references: activeReferences,
       })
       const topicLabel = catalog.topics.find((item) => item.id === activeTopicId)?.name ?? ''
       // Grouped sections from Gemini; fall back to grouping flat concepts by section/label.
@@ -421,14 +423,21 @@ export function NotesPanel() {
       ) : (
         <div>
           <div className="mb-5 flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-primary !text-xs" onClick={() => void fetchConcepts()} disabled={busy || bankQuestions.length === 0}>
+            <button
+              type="button"
+              className="btn btn-primary !text-xs"
+              onClick={() => void fetchConcepts()}
+              disabled={busy || (bankQuestions.length === 0 && activeReferences.length === 0)}
+            >
               {busy ? <LoaderCircle size={14} className="animate-spin" /> : <WandSparkles size={14} />}
-              {busy ? 'Fetching concepts…' : 'Fetch concepts from bank'}
+              {busy ? 'Fetching concepts…' : activeReferences.length > 0 ? 'Fetch summary notes' : 'Fetch concepts from bank'}
             </button>
+            <SourceTextbookButton />
             <button type="button" className="btn btn-secondary !text-xs" onClick={startBlank}>
               <Plus size={14} /> New note
             </button>
             <Badge tone="neutral">{bankQuestions.length} source questions</Badge>
+            {activeReferences.length > 0 && <Badge tone="brand">{activeReferences.length} textbooks</Badge>}
           </div>
 
           {usedLabels.length > 0 && (

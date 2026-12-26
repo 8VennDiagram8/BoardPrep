@@ -110,6 +110,53 @@ export interface TopicCandidate {
   subjectName: string
 }
 
+export interface TextbookReference {
+  title?: string
+  author?: string
+  edition?: string
+  referenceText?: string
+}
+
+/** Cap textbook material so prompts stay within serverless latency limits. */
+export function sanitizeReferences(
+  input: unknown,
+  maxChars = 8000,
+): TextbookReference[] {
+  if (!Array.isArray(input)) return []
+  const result: TextbookReference[] = []
+  let remaining = maxChars
+  for (const item of input.slice(0, 6)) {
+    if (remaining <= 0 || !item || typeof item !== 'object') break
+    const raw = item as Record<string, unknown>
+    const title = typeof raw.title === 'string' ? raw.title.trim().slice(0, 160) : ''
+    const author = typeof raw.author === 'string' ? raw.author.trim().slice(0, 120) : ''
+    const edition = typeof raw.edition === 'string' ? raw.edition.trim().slice(0, 80) : ''
+    const referenceText = typeof raw.referenceText === 'string' ? raw.referenceText.trim() : ''
+    if (!title && !referenceText) continue
+    const allowed = Math.min(remaining, 3000)
+    const excerpt = referenceText.slice(0, allowed)
+    if (!excerpt && !title) continue
+    remaining -= excerpt.length
+    result.push({ title: title || 'Reference', author, edition, referenceText: excerpt })
+  }
+  return result
+}
+
+/** Prompt section that grounds generated content in the user's selected textbooks. */
+function referenceGuidance(references: TextbookReference[] | undefined, maxChars = 8000): string[] {
+  const clean = sanitizeReferences(references, maxChars)
+  if (clean.length === 0) return []
+  return [
+    '',
+    'USER-SELECTED SOURCE TEXTBOOK REFERENCES — treat these as authoritative supporting material for this exam:',
+    ...clean.map((item, index) => {
+      const label = [item.title, item.author, item.edition].filter(Boolean).join(', ')
+      return `${index + 1}. ${label}: ${item.referenceText || '(bibliographic reference only — use to orient emphasis, do not invent quotations)'}`
+    }),
+    'Use their terminology, notation, definitions, formulas and topic emphasis wherever relevant, alongside the required board-exam content mix. Transform the material into original questions/notes — do not copy long passages verbatim or cite page numbers.',
+  ]
+}
+
 export interface GenerateQuestionsInput {
   programId: ProgramId
   subjectId: string
@@ -122,6 +169,8 @@ export interface GenerateQuestionsInput {
   /** When importing a mixed PDF, let the AI pick the topic per question. */
   autoDetectTopic?: boolean
   topics?: TopicCandidate[]
+  /** Selected source textbooks used as extra references. */
+  references?: TextbookReference[]
 }
 
 interface GeminiQuestion {
@@ -298,6 +347,7 @@ function buildPrompt(input: GenerateQuestionsInput): string {
 
   return [
     ...examinerGuidance(input.programId, input.programName, input.subjectName, input.topicName),
+    ...referenceGuidance(input.references),
     '',
     `Write exactly ${input.count} original multiple-choice questions on the topic below.`,
     '',
@@ -330,6 +380,7 @@ function buildExtractPrompt(input: GenerateQuestionsInput, fileName: string): st
 
   return [
     ...examinerGuidance(input.programId, input.programName, input.subjectName, input.topicName),
+    ...referenceGuidance(input.references),
     '',
     'You are extracting questions from a PDF for this board exam. Preserve the source wording, but classify and tag everything against the exam above — never against an unrelated discipline.',
     '',
@@ -465,6 +516,7 @@ export interface FlashcardTarget {
 export interface FlashcardGenerateInput {
   targets: FlashcardTarget[]
   perTopic: number
+  references?: TextbookReference[]
 }
 
 const flashcardSchema = {
@@ -504,6 +556,7 @@ export async function generateFlashcards(
 
   const prompt = [
     ...guidance,
+    ...referenceGuidance(input.references),
     '',
     'Think like that board examiner when choosing what is worth memorising for the exam.',
     '',
@@ -629,6 +682,7 @@ export interface NoteGenerationInput {
   subjectName: string
   topicName: string
   questions: Array<{ prompt: string; explanation: string }>
+  references?: TextbookReference[]
   light?: boolean
 }
 
@@ -679,15 +733,18 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     explanation: item.explanation.slice(0, input.light ? 280 : 420),
   }))
   const prompt = [
-    'You are a board exam reviewer preparing study notes from an existing question bank.',
+    'You are a board exam reviewer preparing study notes from the selected source textbooks and/or an existing question bank.',
     '',
     `Exam: ${input.programName}. Subject: ${input.subjectName}. Topic: ${input.topicName}.`,
+    ...referenceGuidance(input.references, input.light ? 3000 : 6000),
     '',
-    'Turn the underlying ideas in these questions and solutions into study note cards grouped by SECTION.',
+    source.length > 0
+      ? 'Turn the underlying ideas in these questions, solutions and selected source textbooks into study note cards grouped by SECTION.'
+      : 'Build summary study note cards grouped by SECTION directly from the selected source textbooks and the exam topic above.',
     'Do NOT copy questions verbatim and do NOT write new quiz questions. Summarize the knowledge instead.',
-    '',
-    'Source questions and solutions:',
-    ...source.map((item, index) => `${index + 1}. Q: ${item.prompt}\n   Solution: ${item.explanation}`),
+    ...(source.length > 0
+      ? ['', 'Source questions and solutions:', ...source.map((item, index) => `${index + 1}. Q: ${item.prompt}\n   Solution: ${item.explanation}`)]
+      : []),
     '',
     `Return ${input.light ? '1 to 2' : '1 to 3'} "sections". Each section becomes ONE note card: multiple related subtopics that belong to the same section title MUST be grouped into that SINGLE section card (e.g. section "Transistor Operation" containing subtopics "Active Region", "Saturation Region", "Cutoff Region"). If subtopics belong to different section titles, put them in SEPARATE section cards — never split one section across cards and never mix subtopics from different sections in one card.`,
     'Each section has:',
@@ -825,5 +882,53 @@ export async function extractQuestionsFromPdf(
     ],
     apiKey,
     input,
+  )
+}
+
+const digestSchema = {
+  type: 'OBJECT',
+  properties: {
+    referenceText: { type: 'STRING' },
+  },
+  required: ['referenceText'],
+}
+
+/** Summarises an uploaded textbook PDF into a compact, reusable reference digest. */
+export async function digestTextbook(
+  input: { fileName?: string; fileData: string },
+  apiKey: string,
+): Promise<string> {
+  const prompt = [
+    'You are a board exam reviewer building a compact study reference from an uploaded textbook PDF.',
+    `Source file: ${input.fileName ?? 'textbook.pdf'}`,
+    '',
+    'Extract a dense, exam-ready reference digest (maximum 3000 characters):',
+    '- The chapter/section outline and key terminology with formal definitions.',
+    '- Core principles, laws and the most useful equations INCLUDING equivalent and derived forms, written in plain Unicode with braced subscripts (no LaTeX, no backslashes, upright stacked fractions via numerator/denominator).',
+    '- Conditions of applicability, units, common exam traps and typical problem types.',
+    '- Preserve the textbook terminology and notation; do not write quiz questions and do not copy long passages verbatim.',
+    '',
+    'Return ONLY a JSON object matching the response schema.',
+  ].join('\n')
+
+  return requestWithFallback(
+    [
+      { text: prompt },
+      { inline_data: { mime_type: 'application/pdf', data: input.fileData } },
+    ],
+    apiKey,
+    digestSchema,
+    4096,
+    (text) => {
+      let parsed: { referenceText?: unknown }
+      try {
+        parsed = JSON.parse(stripCodeFence(text)) as typeof parsed
+      } catch {
+        throw new Error('Could not read this textbook PDF. Please try a smaller file.')
+      }
+      const digest = typeof parsed.referenceText === 'string' ? parsed.referenceText.trim().slice(0, 4000) : ''
+      if (!digest) throw new Error('No usable reference content was found in this PDF.')
+      return digest
+    },
   )
 }

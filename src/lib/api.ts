@@ -12,6 +12,7 @@ import type {
   Program,
   ProgramId,
   Question,
+  SourceTextbook,
   StudyNote,
   StudySession,
   WeeklyStudyTargets,
@@ -95,6 +96,44 @@ function customQuestionsKey(userId: string): string {
 
 function customFlashcardsKey(userId: string): string {
   return `custom-flashcards:${userId}`
+}
+
+function sourceTextbooksKey(userId: string): string {
+  return `source-textbooks:${userId}`
+}
+
+function selectedTextbooksKey(userId: string): string {
+  return `selected-textbooks:${userId}`
+}
+
+function mapSourceTextbook(row: DbRow): SourceTextbook {
+  return {
+    id: row.id,
+    userId: row.user_id ?? '',
+    title: row.title ?? '',
+    author: row.author ?? '',
+    edition: row.edition ?? '',
+    programId: (row.program_id as ProgramId | null) ?? null,
+    subjectId: row.subject_id ?? null,
+    referenceText: row.reference_text ?? '',
+    fileName: row.file_name ?? undefined,
+    createdAt: row.created_at ?? new Date().toISOString(),
+  }
+}
+
+function sourceTextbookRow(item: SourceTextbook): DbRow {
+  return {
+    id: item.id,
+    user_id: item.userId,
+    title: item.title,
+    author: item.author,
+    edition: item.edition,
+    program_id: item.programId,
+    subject_id: item.subjectId,
+    reference_text: item.referenceText,
+    file_name: item.fileName ?? null,
+    created_at: item.createdAt,
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -942,4 +981,62 @@ export async function updateFeedbackStatus(
   } catch {
     /* no-op */
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Source textbooks                                                           */
+/* -------------------------------------------------------------------------- */
+
+function localSourceTextbooks(userId: string): SourceTextbook[] {
+  return readLocal<SourceTextbook[]>(sourceTextbooksKey(userId), [])
+}
+
+export async function getSourceTextbooks(userId: string): Promise<SourceTextbook[]> {
+  const local = localSourceTextbooks(userId)
+  if (!supabase) return local
+  try {
+    const { data, error } = await supabase
+      .from('source_textbooks')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+    if (error || !data) return local
+    const merged = new Map(data.map((row) => [row.id as string, mapSourceTextbook(row)]))
+    for (const item of local) if (!merged.has(item.id)) merged.set(item.id, item)
+    const items = [...merged.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    writeLocal(sourceTextbooksKey(userId), items)
+    return items
+  } catch {
+    return local
+  }
+}
+
+export async function saveSourceTextbook(item: SourceTextbook): Promise<void> {
+  const items = [item, ...localSourceTextbooks(item.userId).filter((row) => row.id !== item.id)].slice(0, 100)
+  writeLocal(sourceTextbooksKey(item.userId), items)
+  if (!supabase) return
+  try {
+    await supabase.from('source_textbooks').upsert(sourceTextbookRow(item), { onConflict: 'id' })
+  } catch {
+    /* Local copy is already saved. */
+  }
+}
+
+export async function deleteSourceTextbook(id: string, userId: string): Promise<void> {
+  writeLocal(sourceTextbooksKey(userId), localSourceTextbooks(userId).filter((row) => row.id !== id))
+  writeLocal(selectedTextbooksKey(userId), getSelectedTextbookIds(userId).filter((selected) => selected !== id))
+  if (!supabase) return
+  try {
+    await supabase.from('source_textbooks').delete().eq('id', id).eq('user_id', userId)
+  } catch {
+    /* Local copy is already removed. */
+  }
+}
+
+export function getSelectedTextbookIds(userId: string): string[] {
+  return readLocal<string[]>(selectedTextbooksKey(userId), [])
+}
+
+export function setSelectedTextbookIds(userId: string, ids: string[]): void {
+  writeLocal(selectedTextbooksKey(userId), ids)
 }

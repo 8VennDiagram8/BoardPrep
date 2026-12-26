@@ -40,6 +40,7 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
         topicName: body.topicName,
         count: body.count ?? 5,
         difficulty: body.difficulty ?? 'mixed',
+        references: body.references,
       },
       apiKey,
     )

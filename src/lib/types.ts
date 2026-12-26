@@ -207,6 +207,30 @@ export interface UserProfile {
   isAdmin?: boolean
 }
 
+/** User-owned textbook reference used to ground AI generation and note summaries. */
+export interface SourceTextbook {
+  id: string
+  userId: string
+  title: string
+  author: string
+  edition: string
+  programId: ProgramId | null
+  subjectId: string | null
+  /** Compact outline, formulas, definitions or pasted excerpts (or a PDF digest). */
+  referenceText: string
+  /** Original uploaded file name, when created from a PDF/text file. */
+  fileName?: string
+  createdAt: string
+}
+
+/** Compact textbook payload sent to the AI endpoints as extra reference material. */
+export interface TextbookReference {
+  title: string
+  author?: string
+  edition?: string
+  referenceText: string
+}
+
 export interface StudySettings {
   instantFeedback: boolean
   examMinutes: number

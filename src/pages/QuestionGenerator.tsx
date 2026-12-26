@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { SourceTextbookButton } from '../components/SourceTextbookPicker'
 import { Badge, EmptyState, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -232,7 +233,7 @@ function LoadingCard({ message }: { message: string }) {
 /* -------------------------------------------------------------------------- */
 
 function GeneratePanel() {
-  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms } = useApp()
+  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms, activeReferences } = useApp()
   const { user } = useAuth()
   const { generate } = useJobs()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
@@ -310,6 +311,14 @@ function GeneratePanel() {
             ))}
           </div>
         </div>
+        <div className="mb-4">
+          <SourceTextbookButton />
+          {activeReferences.length > 0 && (
+            <p className="mt-1.5 text-[0.7rem] text-brand-600 dark:text-brand-400">
+              Using {activeReferences.length} source textbook{activeReferences.length === 1 ? '' : 's'} as references.
+            </p>
+          )}
+        </div>
         <DifficultySelect value={difficulty} onChange={setDifficulty} />
         <label className="mb-5 block">
           <span className="mb-1.5 block text-xs font-semibold text-muted">Questions per topic</span>
@@ -333,7 +342,7 @@ function GeneratePanel() {
               return
             }
             setLocalError(null)
-            startGenerateJob({ targets, perTopic, difficulty, userId: user?.id ?? 'anonymous' })
+            startGenerateJob({ targets, perTopic, difficulty, references: activeReferences, userId: user?.id ?? 'anonymous' })
           }}
         >
           {generate.running ? <LoaderCircle size={17} className="animate-spin" /> : <WandSparkles size={17} />}
@@ -404,7 +413,7 @@ function GeneratePanel() {
 const MAX_PDF_BYTES = 20 * 1024 * 1024
 
 function PdfImportPanel() {
-  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms } = useApp()
+  const { catalog, subjectsForProgram, topicsForSubject, availablePrograms, activeReferences } = useApp()
   const { user } = useAuth()
   const { pdf } = useJobs()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
@@ -482,6 +491,7 @@ function PdfImportPanel() {
         difficulty: 'mixed',
         autoDetectTopic: autoDetect,
         topics: candidates,
+        references: activeReferences,
       },
       topicName: autoDetect
         ? 'Detect per question'
@@ -547,6 +557,14 @@ function PdfImportPanel() {
             Every extracted question will be saved under the topic you choose below.
           </p>
         )}
+        <div className="mb-4">
+          <SourceTextbookButton />
+          {activeReferences.length > 0 && (
+            <p className="mt-1.5 text-[0.7rem] text-brand-600 dark:text-brand-400">
+              Scraping also uses {activeReferences.length} selected textbook{activeReferences.length === 1 ? '' : 's'} as reference.
+            </p>
+          )}
+        </div>
         <TopicPicker
           programId={programId}
           subjectId={subjectId}

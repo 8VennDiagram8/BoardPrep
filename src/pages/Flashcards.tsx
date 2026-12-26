@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { SourceTextbookButton } from '../components/SourceTextbookPicker'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -245,7 +246,7 @@ function StudyPanel() {
 type CardScope = 'topic' | 'subject' | 'program'
 
 function GeneratePanel() {
-  const { catalog, availablePrograms } = useApp()
+  const { catalog, availablePrograms, activeReferences } = useApp()
   const { user } = useAuth()
   const { flashcards: job } = useJobs()
   const [programId, setProgramId] = useState<ProgramId>(() => availablePrograms[0]?.id ?? 'ecele')
@@ -355,6 +356,14 @@ function GeneratePanel() {
             )}
           </>
         )}
+        <div className="mb-4">
+          <SourceTextbookButton />
+          {activeReferences.length > 0 && (
+            <p className="mt-1.5 text-[0.7rem] text-brand-600 dark:text-brand-400">
+              Concept cards will follow {activeReferences.length} selected textbook{activeReferences.length === 1 ? '' : 's'}.
+            </p>
+          )}
+        </div>
         <label className="mb-5 block">
           <span className="mb-1.5 flex items-center justify-between text-xs font-semibold text-muted">
             <span>Cards per topic</span><span className="text-ink">{perTopic}</span>
@@ -368,6 +377,7 @@ function GeneratePanel() {
           onClick={() => startFlashcardJob({
             targets,
             perTopic,
+            references: activeReferences,
             userId: user?.id ?? 'anonymous',
             existingFronts: catalog.flashcards.map((card) => card.front),
           })}

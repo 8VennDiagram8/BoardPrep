@@ -29,7 +29,12 @@ import {
   getNotes,
   getStudySessions,
   getStudyTargets,
+  getSelectedTextbookIds,
+  getSourceTextbooks,
   getTodos,
+  deleteSourceTextbook,
+  saveSourceTextbook,
+  setSelectedTextbookIds,
   saveAttempt,
   saveNote,
   saveNoteOrder,
@@ -54,10 +59,12 @@ import type {
   Program,
   ProgramId,
   Question,
+  SourceTextbook,
   StudyNote,
   StudySession,
   StudySettings,
   StudyTask,
+  TextbookReference,
   WeeklyStudyTargets,
   Subject,
   Topic,
@@ -119,6 +126,15 @@ interface AppContextValue {
   studyTargets: WeeklyStudyTargets
   feedback: FeedbackItem[]
   notes: StudyNote[]
+  /** User-owned textbooks available as AI references. */
+  sourceTextbooks: SourceTextbook[]
+  /** IDs of textbooks currently used for generation and note fetching. */
+  selectedTextbookIds: string[]
+  /** Active textbook references in compact form for AI requests. */
+  activeReferences: TextbookReference[]
+  saveSourceTextbook: (item: SourceTextbook) => Promise<void>
+  deleteSourceTextbook: (id: string) => Promise<void>
+  setSelectedTextbookIds: (ids: string[]) => void
   settings: StudySettings
   updateSettings: (patch: Partial<StudySettings>) => void
   recordAttempt: (attempt: Attempt) => Promise<void>
@@ -180,6 +196,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [studyTargets, setStudyTargetsState] = useState<WeeklyStudyTargets>(DEFAULT_STUDY_TARGETS)
   const [feedback, setFeedback] = useState<FeedbackItem[]>([])
   const [notes, setNotes] = useState<StudyNote[]>([])
+  const [sourceTextbooks, setSourceTextbooks] = useState<SourceTextbook[]>([])
+  const [selectedTextbookIds, setSelectedIds] = useState<string[]>(() => getSelectedTextbookIds(userId))
   const [settings, setSettings] = useState<StudySettings>(() => loadSettings(userId))
   const [settingsOwner, setSettingsOwner] = useState<string | null>(null)
 
@@ -260,6 +278,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void getStudyTargets(userId).then((targets) => {
       if (active) setStudyTargetsState(targets)
     })
+    void getSourceTextbooks(userId).then((items) => {
+      if (active) setSourceTextbooks(items)
+    })
+    setSelectedIds(getSelectedTextbookIds(userId))
     return () => {
       active = false
     }
@@ -484,6 +506,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setCatalog(await getCatalog(userId))
   }, [userId])
 
+  const saveTextbook = useCallback(
+    async (item: SourceTextbook) => {
+      await saveSourceTextbook(item)
+      setSourceTextbooks((current) =>
+        [item, ...current.filter((row) => row.id !== item.id)].sort((a, b) =>
+          b.createdAt.localeCompare(a.createdAt),
+        ),
+      )
+    },
+    [],
+  )
+
+  const removeTextbook = useCallback(
+    async (id: string) => {
+      await deleteSourceTextbook(id, userId)
+      setSourceTextbooks((current) => current.filter((row) => row.id !== id))
+      setSelectedIds((current) => {
+        const next = current.filter((selected) => selected !== id)
+        setSelectedTextbookIds(userId, next)
+        return next
+      })
+    },
+    [userId],
+  )
+
+  const chooseTextbooks = useCallback(
+    (ids: string[]) => {
+      setSelectedIds(ids)
+      setSelectedTextbookIds(userId, ids)
+    },
+    [userId],
+  )
+
   const addGeneratedQuestions = useCallback(
     async (questions: Question[]) => {
       await addQuestions(questions, userId)
@@ -499,6 +554,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<AppContextValue>(() => {
+    const activeReferences: TextbookReference[] = sourceTextbooks
+      .filter((item) => selectedTextbookIds.includes(item.id) && item.referenceText.trim())
+      .map((item) => ({
+        title: item.title,
+        author: item.author || undefined,
+        edition: item.edition || undefined,
+        referenceText: item.referenceText,
+      }))
     const assignedProgram = user?.programId ?? null
     const isProgramAvailable = (id: ProgramId | string | undefined) =>
       isAdmin || !assignedProgram || id === assignedProgram
@@ -590,6 +653,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       studyTargets,
       feedback,
       notes,
+      sourceTextbooks,
+      selectedTextbookIds,
+      activeReferences,
+      saveSourceTextbook: saveTextbook,
+      deleteSourceTextbook: removeTextbook,
+      setSelectedTextbookIds: chooseTextbooks,
       settings,
       updateSettings,
       recordAttempt,
@@ -643,6 +712,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     studyTargets,
     feedback,
     notes,
+    sourceTextbooks,
+    selectedTextbookIds,
+    saveTextbook,
+    removeTextbook,
+    chooseTextbooks,
     settings,
     updateSettings,
     recordAttempt,

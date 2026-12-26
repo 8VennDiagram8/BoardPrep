@@ -53,7 +53,7 @@ Open http://localhost:5173. With no environment variables the app runs in **demo
 
 1. Create a Supabase project.
 2. Run [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) in the SQL editor.
-3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql`, `007_program_accents.sql`, `008_profile_program.sql`, `009_study_tasks.sql`, `010_feedback.sql`, `013_study_notes.sql`, `014_note_labels_order.sql`, `015_calendar_events.sql` and `016_study_sessions.sql` in order.
+3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql`, `007_program_accents.sql`, `008_profile_program.sql`, `009_study_tasks.sql`, `010_feedback.sql`, `013_study_notes.sql`, `014_note_labels_order.sql`, `015_calendar_events.sql`, `016_study_sessions.sql` and `017_source_textbooks.sql` in order.
 4. Run [`supabase/seed.sql`](supabase/seed.sql) to load the starter question bank.
 5. Copy `.env.example` to `.env.local` and fill in your project URL and anon key.
 6. Restart the dev server.

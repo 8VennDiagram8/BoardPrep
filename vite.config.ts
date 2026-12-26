@@ -3,9 +3,11 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import {
+  digestTextbook,
   extractQuestionsFromPdf,
   generateFlashcards,
   generateQuestions,
+  sanitizeReferences,
   sanitizeTopics,
   solveQuestion,
   type GenerateQuestionsInput,
@@ -103,8 +105,9 @@ function geminiApiPlugin() {
             topicName?: string
             light?: boolean
             questions?: Array<{ prompt?: string; explanation?: string }>
+            references?: unknown
           }
-          if (!body.questions?.length || !body.subjectName) {
+          if ((!body.questions?.length && !sanitizeReferences(body.references).length) || !body.subjectName) {
             return send(res, 400, { error: 'Questions and subject are required.' })
           }
           const note = await generateStudyNote(
@@ -112,11 +115,12 @@ function geminiApiPlugin() {
               programName: body.programName ?? 'Exam',
               subjectName: body.subjectName,
               topicName: body.topicName ?? 'Topic',
-              questions: body.questions.map((item) => ({
+              questions: (body.questions ?? []).map((item) => ({
                 prompt: item.prompt ?? '',
                 explanation: item.explanation ?? '',
               })),
               light: body.light,
+              references: sanitizeReferences(body.references, body.light ? 3000 : 6000),
             },
             getApiKey(),
           )
@@ -140,6 +144,7 @@ function geminiApiPlugin() {
               topicName: body.topicName ?? 'Topic',
               count: body.count ?? 5,
               difficulty: body.difficulty ?? 'mixed',
+              references: sanitizeReferences(body.references),
             },
             getApiKey(),
           )
@@ -169,6 +174,7 @@ function geminiApiPlugin() {
               difficulty: 'mixed',
               autoDetectTopic: body.autoDetectTopic ?? false,
               topics: sanitizeTopics(body.topics),
+              references: sanitizeReferences(body.references),
             },
             getApiKey(),
             body.fileData,
@@ -193,6 +199,7 @@ function geminiApiPlugin() {
               subjectName?: string
             }>
             perTopic?: number
+            references?: unknown
           }
           if (!body.targets?.length) return send(res, 400, { error: 'At least one topic is required.' })
           const cards = await generateFlashcards(
@@ -206,12 +213,31 @@ function geminiApiPlugin() {
                 subjectName: target.subjectName ?? 'Subject',
               })),
               perTopic: body.perTopic ?? 5,
+              references: sanitizeReferences(body.references),
             },
             getApiKey(),
           )
           send(res, 200, { flashcards: cards })
         } catch (error) {
           send(res, 400, { error: error instanceof Error ? error.message : 'Flashcard generation failed' })
+        }
+      })
+
+      server.middlewares.use('/api/digest-textbook', async (req: any, res: any) => {
+        if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' })
+        try {
+          const body = await readJson(req) as { fileName?: string; fileData?: string }
+          if (!body.fileData) return send(res, 400, { error: 'A PDF file is required.' })
+          if (body.fileData.length > 4_000_000) {
+            return send(res, 413, { error: 'Textbook PDF is too large. Please use a file under 3 MB.' })
+          }
+          const referenceText = await digestTextbook(
+            { fileName: body.fileName ?? 'textbook.pdf', fileData: body.fileData },
+            getApiKey(),
+          )
+          send(res, 200, { referenceText })
+        } catch (error) {
+          send(res, 400, { error: error instanceof Error ? error.message : 'Could not read this textbook PDF' })
         }
       })
 

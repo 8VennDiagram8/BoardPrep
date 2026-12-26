@@ -12,7 +12,7 @@ import {
   type PdfImportRequest,
   type TopicCandidate,
 } from './gemini'
-import type { Difficulty, Flashcard, ProgramId, Question } from './types'
+import type { Difficulty, Flashcard, ProgramId, Question, TextbookReference } from './types'
 
 interface GenerateBatch {
   topicId: string
@@ -154,6 +154,7 @@ export interface GenerateJobInput {
   targets: GenerateTarget[]
   perTopic: number
   difficulty: 'mixed' | Difficulty
+  references?: TextbookReference[]
   userId: string
 }
 
@@ -191,6 +192,7 @@ export function startGenerateJob(input: GenerateJobInput): void {
             topicName: target.name,
             count: input.perTopic,
             difficulty: input.difficulty,
+            references: input.references,
           }),
           controller.signal,
         )
@@ -364,6 +366,7 @@ export function cancelPdfJob(): void {
 export interface FlashcardJobInput {
   targets: FlashcardTarget[]
   perTopic: number
+  references?: TextbookReference[]
   userId: string
   existingFronts: string[]
 }
@@ -403,7 +406,7 @@ export function startFlashcardJob(input: FlashcardJobInput): void {
         })
         try {
           const found = await retryOnDemand(
-            () => requestGeneratedFlashcards([target], input.perTopic),
+            () => requestGeneratedFlashcards([target], input.perTopic, input.references),
             controller.signal,
           )
           if (controller.signal.aborted) break

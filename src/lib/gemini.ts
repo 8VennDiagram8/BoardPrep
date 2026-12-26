@@ -1,4 +1,6 @@
-import type { Difficulty, Flashcard, ProgramId, Question } from './types'
+import type { Difficulty, Flashcard, ProgramId, Question, TextbookReference } from './types'
+
+export type { TextbookReference }
 
 export interface GenerateRequest {
   programId: ProgramId
@@ -9,6 +11,8 @@ export interface GenerateRequest {
   topicName: string
   count: number
   difficulty: 'mixed' | Difficulty
+  /** Selected source textbooks used as additional reference material. */
+  references?: TextbookReference[]
 }
 
 /** Calls Studdi's own API route; the key stays on the server. */
@@ -66,6 +70,7 @@ export async function requestGeneratedNote(input: {
   subjectName: string
   topicName: string
   questions: Array<{ prompt: string; explanation: string }>
+  references?: TextbookReference[]
   light?: boolean
 }): Promise<GeneratedNote> {
   async function call(light: boolean) {
@@ -122,11 +127,12 @@ export interface FlashcardTarget {
 export async function requestGeneratedFlashcards(
   targets: FlashcardTarget[],
   perTopic: number,
+  references?: TextbookReference[],
 ): Promise<Flashcard[]> {
   const response = await fetch('/api/generate-flashcards', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ targets, perTopic }),
+    body: JSON.stringify({ targets, perTopic, references }),
   })
   const data = (await response.json().catch(() => ({}))) as {
     flashcards?: Flashcard[]
@@ -186,4 +192,18 @@ export async function importQuestionsFromPdf(
     throw new Error(data.error ?? `Request failed with status ${response.status}.`)
   }
   return data.questions ?? []
+}
+
+/** Turns an uploaded textbook PDF (base64) into a compact reference digest via Gemini. */
+export async function digestTextbookPdf(fileName: string, fileData: string): Promise<string> {
+  const response = await fetch('/api/digest-textbook', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fileName, fileData }),
+  })
+  const data = (await response.json().catch(() => ({}))) as { referenceText?: string; error?: string }
+  if (!response.ok) {
+    throw new Error(data.error ?? `Could not read this textbook (${response.status}).`)
+  }
+  return data.referenceText ?? ''
 }

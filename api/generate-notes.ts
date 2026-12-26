@@ -19,8 +19,9 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
   }
 
   const body = req.body
-  if (!body?.questions?.length || !body.subjectName) {
-    return res.status(400).json({ error: 'Questions and subject are required.' })
+  const hasReferences = Array.isArray(body?.references) && body.references.length > 0
+  if ((!body?.questions?.length && !hasReferences) || !body.subjectName) {
+    return res.status(400).json({ error: 'Questions, source textbooks, and subject are required.' })
   }
 
   try {
