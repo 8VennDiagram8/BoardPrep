@@ -2,6 +2,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Check,
+  ChevronDown,
   FileImage,
   Folder,
   FolderOpen,
@@ -15,7 +16,7 @@ import {
   WandSparkles,
   X,
 } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState, type ChangeEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import katex from 'katex'
 
 const EquationEditor = lazy(() =>
@@ -80,6 +81,78 @@ function noteDedupKey(value: string): string {
     .trim()
 }
 
+function LabelFilterDropdown({
+  value,
+  options,
+  onChange,
+}: {
+  value: string
+  options: Array<{ label: string; color: string }>
+  onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const selected = options.find((option) => option.label === value)
+
+  useEffect(() => {
+    if (!open) return
+    function closeOnOutsideClick(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    return () => document.removeEventListener('mousedown', closeOnOutsideClick)
+  }, [open])
+
+  function choose(next: string) {
+    onChange(next)
+    setOpen(false)
+  }
+
+  return (
+    <div ref={rootRef} className="relative min-w-44">
+      <button
+        type="button"
+        className="input flex w-full items-center justify-between gap-3 !py-1.5 !text-xs"
+        onClick={() => setOpen((current) => !current)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className="flex min-w-0 items-center gap-2 truncate" style={selected ? { color: selected.color } : undefined}>
+          {selected && <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: selected.color }} />}
+          <span className="truncate">{selected?.label ?? 'All labels'}</span>
+        </span>
+        <ChevronDown size={14} className="shrink-0 text-muted" />
+      </button>
+      {open && (
+        <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-line bg-surface shadow-lg" role="listbox">
+          <button
+            type="button"
+            role="option"
+            aria-selected={value === 'all'}
+            className={cn('flex w-full items-center px-3 py-2 text-left text-xs hover:bg-surface-2', value === 'all' && 'bg-surface-2 font-semibold')}
+            onClick={() => choose('all')}
+          >
+            All labels
+          </button>
+          {options.map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              role="option"
+              aria-selected={value === option.label}
+              className={cn('flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-surface-2', value === option.label && 'bg-surface-2 font-semibold')}
+              onClick={() => choose(option.label)}
+            >
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: option.color }} />
+              <span style={{ color: option.color }}>{option.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function NotesPanel() {
   const { catalog, notes, storeNote, removeNote, reorderNotes, availablePrograms, referencesForTarget } = useApp()
   const { user } = useAuth()
@@ -104,6 +177,10 @@ export function NotesPanel() {
     item.topicId === activeTopicId,
   )
   const usedLabels = Array.from(new Set(topicNotes.map((item) => item.label).filter(Boolean)))
+  const labelOptions = usedLabels.map((label) => ({
+    label,
+    color: topicNotes.find((item) => item.label === label)?.labelColor ?? '#6366f1',
+  }))
   const categoryNotes = labelFilter === 'all'
     ? topicNotes
     : topicNotes.filter((item) => item.label === labelFilter)
@@ -490,14 +567,7 @@ export function NotesPanel() {
           {usedLabels.length > 0 && (
             <label className="mb-4 flex flex-wrap items-center gap-2">
               <span className="text-[0.7rem] font-semibold text-muted">Filter by label:</span>
-              <select
-                className="input min-w-44 !w-auto !py-1.5 !text-xs"
-                value={labelFilter}
-                onChange={(event) => setLabelFilter(event.target.value)}
-              >
-                <option value="all">All labels</option>
-                {usedLabels.map((label) => <option key={label} value={label}>{label}</option>)}
-              </select>
+              <LabelFilterDropdown value={labelFilter} options={labelOptions} onChange={setLabelFilter} />
             </label>
           )}
 
