@@ -520,7 +520,7 @@ function buildExtractPrompt(input: GenerateQuestionsInput, fileName: string): st
     'You are extracting questions from a questionnaire PDF for this board exam. Preserve the source wording, but classify and tag everything against the exam above — never against an unrelated discipline. Do not introduce material from any other source textbook.',
     '',
     `Source file: ${fileName}`,
-    ...savedQuestionsGuidance(input.existingPrompts),
+    'The question bank may already contain some questions from this source. Still extract every distinct question present in this PDF; the app will filter questions that are already saved before showing them for review.',
     ...classifyInstruction,
     '',
     'Requirements:',
