@@ -579,18 +579,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
       programId: ProgramId,
       subjectId?: string | null,
       topicId?: string | null,
-    ): TextbookReference[] =>
-      sourceTextbooks
+    ): TextbookReference[] => {
+      const bookTopics = (item: SourceTextbook): string[] =>
+        item.topicIds?.length ? item.topicIds : item.topicId ? [item.topicId] : []
+      return sourceTextbooks
         .filter((item) => {
           if (!selectedTextbookIds.includes(item.id) || !item.referenceText.trim()) return false
           if (item.programId && item.programId !== programId) return false
+          const topics = bookTopics(item)
+          if (topics.length > 0) {
+            // Multi-topic textbooks match any of their assigned topics across subjects.
+            return !topicId || topics.includes(topicId)
+          }
           if (item.subjectId && subjectId && item.subjectId !== subjectId) return false
-          if (item.topicId && topicId && item.topicId !== topicId) return false
           return true
         })
         .sort((a, b) => {
           const score = (item: SourceTextbook) =>
-            item.topicId ? 3 : item.subjectId ? 2 : item.programId ? 1 : 0
+            bookTopics(item).length > 0 ? 3 : item.subjectId ? 2 : item.programId ? 1 : 0
           return score(b) - score(a)
         })
         .map((item) => ({
@@ -599,6 +605,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           edition: item.edition || undefined,
           referenceText: item.referenceText,
         }))
+    }
     const assignedProgram = user?.programId ?? null
     const isProgramAvailable = (id: ProgramId | string | undefined) =>
       isAdmin || !assignedProgram || id === assignedProgram

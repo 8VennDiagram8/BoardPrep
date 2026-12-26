@@ -1,8 +1,10 @@
 import {
   BookMarked,
   Check,
+  ChevronDown,
   LoaderCircle,
   RefreshCw,
+  Tag,
   Trash2,
   Upload,
   X,
@@ -21,7 +23,7 @@ import {
   useJobs,
 } from '../lib/jobs'
 import { supabase } from '../lib/supabase'
-import type { ProgramId, SourceTextbook } from '../lib/types'
+import type { ProgramId, SourceTextbook, Subject, Topic } from '../lib/types'
 import { cn } from '../lib/utils'
 import { Badge } from './ui'
 
@@ -55,6 +57,63 @@ function countCoveredPages(referenceText: string): number {
     }
   }
   return covered.size
+}
+
+/** Returns all assigned topic IDs for a textbook (supporting legacy single `topicId`). */
+function textbookTopicIds(book: SourceTextbook): string[] {
+  if (Array.isArray(book.topicIds) && book.topicIds.length > 0) return book.topicIds
+  return book.topicId ? [book.topicId] : []
+}
+
+/** Reusable multi-topic checkbox list grouped by subject. */
+function MultiTopicList({
+  groups,
+  selectedIds,
+  onToggle,
+  disabled,
+}: {
+  groups: Array<{ subject: Subject; topics: Topic[] }>
+  selectedIds: string[]
+  onToggle: (topicId: string) => void
+  disabled?: boolean
+}) {
+  const picked = new Set(selectedIds)
+  if (groups.length === 0) {
+    return <p className="p-3 text-xs text-muted">No topics available for this program.</p>
+  }
+  return (
+    <div className="max-h-56 space-y-3 overflow-y-auto p-3">
+      {groups.map(({ subject, topics }) => (
+        <div key={subject.id}>
+          <p className="mb-1.5 text-[0.65rem] font-bold uppercase tracking-wider text-muted">
+            {subject.name}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {topics.map((topic) => {
+              const active = picked.has(topic.id)
+              return (
+                <button
+                  key={topic.id}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onToggle(topic.id)}
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[0.7rem] font-semibold transition',
+                    active
+                      ? 'border-brand-600 bg-brand-600 text-white'
+                      : 'border-line bg-surface text-ink hover:border-brand-400',
+                  )}
+                >
+                  {active && <Check size={11} strokeWidth={3} />}
+                  {topic.name}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 /** Upload raw PDF to Supabase Storage first so digestion reads the stored object. */
@@ -101,7 +160,7 @@ export function SourceTextbookStatus({ matchedCount }: { matchedCount?: number }
   )
 }
 
-/** Settings section: Program & Topic organizer + PDF import (stored in Supabase first, background batch-digested). */
+/** Settings section: Program & multi-Topic organizer + PDF import (stored in Supabase first, background batch-digested). */
 export function SourceTextbooksSection() {
   const {
     catalog,
@@ -115,7 +174,9 @@ export function SourceTextbooksSection() {
   const { user } = useAuth()
   const { textbook: job } = useJobs()
   const [programFilter, setProgramFilter] = useState<ProgramId | ''>('')
-  const [topicFilter, setTopicFilter] = useState('')
+  const [topicFilters, setTopicFilters] = useState<string[]>([])
+  const [topicMenuOpen, setTopicMenuOpen] = useState(false)
+  const [editingTopicsId, setEditingTopicsId] = useState<string | null>(null)
   const [pagesPerBatch, setPagesPerBatch] = useState(5)
   const [uploadingStatus, setUploadingStatus] = useState<string | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
@@ -123,29 +184,36 @@ export function SourceTextbooksSection() {
 
   const selected = useMemo(() => new Set(selectedTextbookIds), [selectedTextbookIds])
 
-  // Group available topics by subject for the selected program.
-  const topicGroups = useMemo(() => {
-    const subjects = catalog.subjects.filter((subject) =>
-      programFilter
-        ? subject.programId === programFilter
-        : availablePrograms.some((program) => program.id === subject.programId),
-    )
-    return subjects
-      .map((subject) => ({
-        subject,
-        topics: catalog.topics.filter((topic) => topic.subjectId === subject.id),
-      }))
-      .filter((group) => group.topics.length > 0)
-  }, [catalog.subjects, catalog.topics, programFilter, availablePrograms])
+  const buildTopicGroups = useMemo(
+    () => (forProgram: ProgramId | '') => {
+      const subjects = catalog.subjects.filter((subject) =>
+        forProgram
+          ? subject.programId === forProgram
+          : availablePrograms.some((program) => program.id === subject.programId),
+      )
+      return subjects
+        .map((subject) => ({
+          subject,
+          topics: catalog.topics.filter((topic) => topic.subjectId === subject.id),
+        }))
+        .filter((group) => group.topics.length > 0)
+    },
+    [catalog.subjects, catalog.topics, availablePrograms],
+  )
+
+  const topicGroups = useMemo(() => buildTopicGroups(programFilter), [buildTopicGroups, programFilter])
 
   const filteredTextbooks = useMemo(
     () =>
       sourceTextbooks.filter((book) => {
         if (programFilter && book.programId !== programFilter) return false
-        if (topicFilter && book.topicId !== topicFilter) return false
+        if (topicFilters.length > 0) {
+          const ids = textbookTopicIds(book)
+          if (!ids.some((id) => topicFilters.includes(id))) return false
+        }
         return true
       }),
-    [sourceTextbooks, programFilter, topicFilter],
+    [sourceTextbooks, programFilter, topicFilters],
   )
 
   function toggleSelection(id: string) {
@@ -157,20 +225,46 @@ export function SourceTextbooksSection() {
 
   function handleProgramChange(next: ProgramId | '') {
     setProgramFilter(next)
-    if (topicFilter) {
-      const topic = catalog.topics.find((item) => item.id === topicFilter)
-      if (!topic || (next && topic.programId !== next)) {
-        setTopicFilter('')
-      }
+    if (next && topicFilters.length > 0) {
+      setTopicFilters((current) =>
+        current.filter((id) => catalog.topics.find((item) => item.id === id)?.programId === next),
+      )
     }
   }
 
-  function handleTopicChange(next: string) {
-    setTopicFilter(next)
-    if (next && !programFilter) {
-      const topic = catalog.topics.find((item) => item.id === next)
-      if (topic) setProgramFilter(topic.programId)
-    }
+  function toggleTopicFilter(topicId: string) {
+    setTopicFilters((current) => {
+      const next = current.includes(topicId)
+        ? current.filter((id) => id !== topicId)
+        : [...current, topicId]
+      if (!programFilter && next.length > 0) {
+        const programs = new Set(
+          next
+            .map((id) => catalog.topics.find((item) => item.id === id)?.programId)
+            .filter((value): value is ProgramId => Boolean(value)),
+        )
+        if (programs.size === 1) setProgramFilter([...programs][0])
+      }
+      return next
+    })
+  }
+
+  async function toggleBookTopic(book: SourceTextbook, topicId: string) {
+    const current = textbookTopicIds(book)
+    const next = current.includes(topicId)
+      ? current.filter((id) => id !== topicId)
+      : [...current, topicId]
+    const subjects = new Set(
+      next
+        .map((id) => catalog.topics.find((item) => item.id === id)?.subjectId)
+        .filter((value): value is string => Boolean(value)),
+    )
+    await saveSourceTextbook({
+      ...book,
+      subjectId: subjects.size === 1 ? [...subjects][0] : null,
+      topicId: next[0] ?? null,
+      topicIds: next,
+    })
   }
 
   async function handlePdfFile(event: ChangeEvent<HTMLInputElement>) {
@@ -188,10 +282,14 @@ export function SourceTextbooksSection() {
       return
     }
 
-    const chosenTopic = topicFilter ? catalog.topics.find((item) => item.id === topicFilter) : null
-    const programId = chosenTopic?.programId ?? (programFilter || null)
-    const subjectId = chosenTopic?.subjectId ?? null
-    const topicId = chosenTopic?.id ?? null
+    const chosenTopics = topicFilters
+      .map((id) => catalog.topics.find((item) => item.id === id))
+      .filter((item): item is Topic => Boolean(item))
+    const uniquePrograms = new Set(chosenTopics.map((item) => item.programId))
+    const uniqueSubjects = new Set(chosenTopics.map((item) => item.subjectId))
+    const programId = programFilter || (uniquePrograms.size === 1 ? [...uniquePrograms][0] : null)
+    const subjectId = uniqueSubjects.size === 1 ? [...uniqueSubjects][0] : null
+    const topicIds = chosenTopics.map((item) => item.id)
 
     try {
       // 1. Store the raw PDF in Supabase Storage first.
@@ -207,13 +305,15 @@ export function SourceTextbooksSection() {
         edition: '',
         programId,
         subjectId,
-        topicId,
+        topicId: topicIds[0] ?? null,
+        topicIds,
         referenceText: '',
         fileName: file.name,
         filePath: uploaded.path,
         createdAt: new Date().toISOString(),
       }
       await saveSourceTextbook(storedRecord)
+      setTopicMenuOpen(false)
 
       // 3. Hand off to the background batch digester (keeps running if user leaves Settings).
       const bytes = new Uint8Array(await file.arrayBuffer())
@@ -255,7 +355,7 @@ export function SourceTextbooksSection() {
         <div>
           <h2 className="heading text-base">Source textbooks</h2>
           <p className="text-xs text-muted">
-            Organize PDFs (up to 200 MB) by program and topic. Uploaded PDFs sit in Supabase first, are digested in background page batches with automatic retry/resume, and ground 70% of flashcards, questions and notes (30% AI-generated).
+            Organize PDFs (up to 200 MB) by program and one or more topics. Uploaded PDFs sit in Supabase first, are digested in background page batches with automatic retry/resume, and ground 70% of flashcards, questions and notes (30% AI-generated).
           </p>
         </div>
       </div>
@@ -271,7 +371,7 @@ export function SourceTextbooksSection() {
         </div>
       )}
 
-      {/* Program & Topic organizer + Pages per batch */}
+      {/* Program & Multi-topic organizer */}
       <div className="mb-3 grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-muted">Program</span>
@@ -287,25 +387,69 @@ export function SourceTextbooksSection() {
             ))}
           </select>
         </label>
-        <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-muted">Topic</span>
-          <select
-            className="input"
-            value={topicFilter}
-            onChange={(event) => handleTopicChange(event.target.value)}
+
+        <div className="block">
+          <span className="mb-1 flex items-center justify-between text-xs font-semibold text-muted">
+            <span>Topics (multiple)</span>
+            {topicFilters.length > 0 && (
+              <button
+                type="button"
+                className="font-semibold text-brand-600 hover:underline dark:text-brand-400"
+                disabled={busy}
+                onClick={() => setTopicFilters([])}
+              >
+                Clear ({topicFilters.length})
+              </button>
+            )}
+          </span>
+          <button
+            type="button"
             disabled={busy}
+            onClick={() => setTopicMenuOpen((open) => !open)}
+            className="input flex items-center justify-between gap-2 text-left"
           >
-            <option value="">All topics</option>
-            {topicGroups.map(({ subject, topics }) => (
-              <optgroup key={subject.id} label={subject.name}>
-                {topics.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
+            <span className="truncate">
+              {topicFilters.length === 0
+                ? 'All topics'
+                : `${topicFilters.length} topic${topicFilters.length === 1 ? '' : 's'} selected`}
+            </span>
+            <ChevronDown size={15} className={cn('shrink-0 text-muted transition-transform', topicMenuOpen && 'rotate-180')} />
+          </button>
+        </div>
       </div>
+
+      {topicFilters.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-1.5">
+          {topicFilters.map((id) => {
+            const topic = catalog.topics.find((item) => item.id === id)
+            if (!topic) return null
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={busy}
+                onClick={() => toggleTopicFilter(id)}
+                className="inline-flex items-center gap-1 rounded-full border border-brand-500 bg-brand-50 px-2.5 py-0.5 text-[0.7rem] font-semibold text-brand-700 transition hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-300"
+                title="Remove topic"
+              >
+                {topic.name}
+                <X size={11} />
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {topicMenuOpen && (
+        <div className="mb-3 overflow-hidden rounded-xl border border-line bg-surface-2">
+          <MultiTopicList
+            groups={topicGroups}
+            selectedIds={topicFilters}
+            onToggle={toggleTopicFilter}
+            disabled={busy}
+          />
+        </div>
+      )}
 
       <label className="mb-4 block">
         <span className="mb-1 flex items-center justify-between text-xs font-semibold text-muted">
@@ -378,79 +522,106 @@ export function SourceTextbooksSection() {
       {filteredTextbooks.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted">
           {sourceTextbooks.length === 0
-            ? 'No source textbooks yet. Pick a program and topic above, then import a PDF.'
-            : 'No source textbooks match the selected program and topic.'}
+            ? 'No source textbooks yet. Pick a program and one or more topics above, then import a PDF.'
+            : 'No source textbooks match the selected program and topics.'}
         </div>
       ) : (
         <div className="space-y-2">
           {filteredTextbooks.map((book) => {
             const isSelected = selected.has(book.id)
             const program = book.programId ? catalog.programs.find((item) => item.id === book.programId) : null
-            const topic = book.topicId ? catalog.topics.find((item) => item.id === book.topicId) : null
-            const subject = !topic && book.subjectId ? catalog.subjects.find((item) => item.id === book.subjectId) : null
+            const assignedTopicIds = textbookTopicIds(book)
+            const assignedTopics = assignedTopicIds
+              .map((id) => catalog.topics.find((item) => item.id === id))
+              .filter((item): item is Topic => Boolean(item))
+            const subject = assignedTopics.length === 0 && book.subjectId
+              ? catalog.subjects.find((item) => item.id === book.subjectId)
+              : null
             const hasDigest = book.referenceText.trim().length > 0
             const coveredPages = hasDigest ? countCoveredPages(book.referenceText) : 0
             const isThisJob = job.running && job.bookId === book.id
+            const editingTopics = editingTopicsId === book.id
             return (
               <div
                 key={book.id}
                 className={cn(
-                  'flex items-start gap-3 rounded-xl border p-3 transition',
+                  'rounded-xl border p-3 transition',
                   isSelected ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-500/10' : 'border-line bg-surface-2',
                 )}
               >
-                <button
-                  type="button"
-                  onClick={() => toggleSelection(book.id)}
-                  className={cn(
-                    'mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 transition',
-                    isSelected
-                      ? 'border-brand-600 bg-brand-600 text-white'
-                      : 'border-line bg-surface text-transparent hover:border-brand-400',
-                  )}
-                  aria-label={isSelected ? `Deselect ${book.title}` : `Select ${book.title}`}
-                >
-                  <Check size={13} strokeWidth={3} />
-                </button>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold">{book.title}</p>
-                  {book.fileName && (
-                    <p className="truncate text-[0.7rem] text-muted">{book.fileName}</p>
-                  )}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    {program && <Badge tone="brand">{program.code}</Badge>}
-                    {topic && <Badge tone="neutral">{topic.name}</Badge>}
-                    {subject && <Badge tone="neutral">{subject.name}</Badge>}
-                    {coveredPages > 0 && <Badge tone="success">{coveredPages} pages covered</Badge>}
-                    {hasDigest ? (
-                      <Badge tone="neutral">{book.referenceText.length.toLocaleString()} chars</Badge>
-                    ) : (
-                      <Badge tone="warning">Pending digest</Badge>
+                <div className="flex items-start gap-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSelection(book.id)}
+                    className={cn(
+                      'mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 transition',
+                      isSelected
+                        ? 'border-brand-600 bg-brand-600 text-white'
+                        : 'border-line bg-surface text-transparent hover:border-brand-400',
                     )}
+                    aria-label={isSelected ? `Deselect ${book.title}` : `Select ${book.title}`}
+                  >
+                    <Check size={13} strokeWidth={3} />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold">{book.title}</p>
+                    {book.fileName && (
+                      <p className="truncate text-[0.7rem] text-muted">{book.fileName}</p>
+                    )}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {program && <Badge tone="brand">{program.code}</Badge>}
+                      {assignedTopics.map((topic) => (
+                        <Badge key={topic.id} tone="neutral">{topic.name}</Badge>
+                      ))}
+                      {subject && <Badge tone="neutral">{subject.name}</Badge>}
+                      {coveredPages > 0 && <Badge tone="success">{coveredPages} pages covered</Badge>}
+                      {hasDigest ? (
+                        <Badge tone="neutral">{book.referenceText.length.toLocaleString()} chars</Badge>
+                      ) : (
+                        <Badge tone="warning">Pending digest</Badge>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  {book.filePath && (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      className={cn('btn btn-ghost size-7 !px-0', editingTopics && 'text-brand-600 dark:text-brand-400')}
+                      title="Assign topics covered by this textbook"
+                      onClick={() => setEditingTopicsId(editingTopics ? null : book.id)}
+                    >
+                      <Tag size={13} />
+                    </button>
+                    {book.filePath && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost size-7 !px-0"
+                        title={hasDigest ? 'Resume / fill missing pages from Supabase PDF' : 'Digest PDF from Supabase'}
+                        disabled={busy}
+                        onClick={() => resumeDigest(book)}
+                      >
+                        <RefreshCw size={13} className={cn(isThisJob && 'animate-spin')} />
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-ghost size-7 !px-0"
-                      title={hasDigest ? 'Resume / fill missing pages from Supabase PDF' : 'Digest PDF from Supabase'}
-                      disabled={busy}
-                      onClick={() => resumeDigest(book)}
+                      title="Delete textbook"
+                      disabled={isThisJob}
+                      onClick={() => void deleteSourceTextbook(book.id)}
                     >
-                      <RefreshCw size={13} className={cn(isThisJob && 'animate-spin')} />
+                      <Trash2 size={13} />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-ghost size-7 !px-0"
-                    title="Delete textbook"
-                    disabled={isThisJob}
-                    onClick={() => void deleteSourceTextbook(book.id)}
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  </div>
                 </div>
+                {editingTopics && (
+                  <div className="mt-3 overflow-hidden rounded-lg border border-line bg-surface">
+                    <MultiTopicList
+                      groups={buildTopicGroups(book.programId ?? '')}
+                      selectedIds={assignedTopicIds}
+                      onToggle={(topicId) => void toggleBookTopic(book, topicId)}
+                    />
+                  </div>
+                )}
               </div>
             )
           })}
@@ -459,7 +630,7 @@ export function SourceTextbooksSection() {
 
       <p className="mt-3 text-xs text-muted">
         {selectedTextbookIds.length} active reference{selectedTextbookIds.length === 1 ? '' : 's'}
-        {(programFilter || topicFilter) && sourceTextbooks.length > filteredTextbooks.length
+        {(programFilter || topicFilters.length > 0) && sourceTextbooks.length > filteredTextbooks.length
           ? ` · Showing ${filteredTextbooks.length} of ${sourceTextbooks.length} stored PDFs`
           : ''}
       </p>

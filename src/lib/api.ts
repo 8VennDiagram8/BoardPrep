@@ -107,6 +107,11 @@ function selectedTextbooksKey(userId: string): string {
 }
 
 function mapSourceTextbook(row: DbRow): SourceTextbook {
+  const rawTopicIds = Array.isArray(row.topic_ids)
+    ? row.topic_ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    : []
+  const legacyTopicId = typeof row.topic_id === 'string' && row.topic_id.trim() ? row.topic_id : null
+  const topicIds = rawTopicIds.length > 0 ? rawTopicIds : legacyTopicId ? [legacyTopicId] : []
   return {
     id: row.id,
     userId: row.user_id ?? '',
@@ -115,7 +120,8 @@ function mapSourceTextbook(row: DbRow): SourceTextbook {
     edition: row.edition ?? '',
     programId: (row.program_id as ProgramId | null) ?? null,
     subjectId: row.subject_id ?? null,
-    topicId: row.topic_id ?? null,
+    topicId: topicIds[0] ?? null,
+    topicIds,
     referenceText: row.reference_text ?? '',
     fileName: row.file_name ?? undefined,
     filePath: row.pdf_path ?? undefined,
@@ -124,6 +130,11 @@ function mapSourceTextbook(row: DbRow): SourceTextbook {
 }
 
 function sourceTextbookRow(item: SourceTextbook): DbRow {
+  const topicIds = item.topicIds?.length
+    ? [...new Set(item.topicIds)]
+    : item.topicId
+      ? [item.topicId]
+      : []
   return {
     id: item.id,
     user_id: item.userId,
@@ -132,7 +143,8 @@ function sourceTextbookRow(item: SourceTextbook): DbRow {
     edition: item.edition,
     program_id: item.programId,
     subject_id: item.subjectId,
-    topic_id: item.topicId,
+    topic_id: topicIds[0] ?? null,
+    topic_ids: topicIds,
     reference_text: item.referenceText,
     file_name: item.fileName ?? null,
     pdf_path: item.filePath ?? null,
@@ -992,7 +1004,14 @@ export async function updateFeedbackStatus(
 /* -------------------------------------------------------------------------- */
 
 function localSourceTextbooks(userId: string): SourceTextbook[] {
-  return readLocal<SourceTextbook[]>(sourceTextbooksKey(userId), [])
+  return readLocal<SourceTextbook[]>(sourceTextbooksKey(userId), []).map((item) => {
+    const topicIds = Array.isArray(item.topicIds) && item.topicIds.length > 0
+      ? item.topicIds
+      : item.topicId
+        ? [item.topicId]
+        : []
+    return { ...item, topicId: topicIds[0] ?? null, topicIds }
+  })
 }
 
 export async function getSourceTextbooks(userId: string): Promise<SourceTextbook[]> {
@@ -1023,9 +1042,10 @@ export async function saveSourceTextbook(item: SourceTextbook): Promise<void> {
     const row = sourceTextbookRow(item)
     const { error } = await supabase.from('source_textbooks').upsert(row, { onConflict: 'id' })
     if (error) {
-      if (/topic_id|pdf_path/i.test(error.message)) {
+      if (/topic_ids|topic_id|pdf_path/i.test(error.message)) {
         const fallback = { ...row }
-        if (/topic_id/i.test(error.message)) delete fallback.topic_id
+        if (/topic_ids/i.test(error.message)) delete fallback.topic_ids
+        if (/\btopic_id\b/i.test(error.message)) delete fallback.topic_id
         if (/pdf_path/i.test(error.message)) delete fallback.pdf_path
         const retry = await supabase.from('source_textbooks').upsert(fallback, { onConflict: 'id' })
         if (retry.error) {

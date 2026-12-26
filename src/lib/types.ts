@@ -216,7 +216,10 @@ export interface SourceTextbook {
   edition: string
   programId: ProgramId | null
   subjectId: string | null
+  /** Primary topic (first entry of `topicIds`), kept for backward compatibility. */
   topicId: string | null
+  /** All topics covered by this textbook (empty means all topics). */
+  topicIds: string[]
   /** Compact outline, formulas, definitions or pasted excerpts (or a PDF digest). */
   referenceText: string
   /** Original uploaded file name, when created from a PDF/text file. */
