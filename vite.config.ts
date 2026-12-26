@@ -174,7 +174,6 @@ function geminiApiPlugin() {
               difficulty: 'mixed',
               autoDetectTopic: body.autoDetectTopic ?? false,
               topics: sanitizeTopics(body.topics),
-              references: sanitizeReferences(body.references),
             },
             getApiKey(),
             body.fileData,

@@ -344,6 +344,10 @@ function buildPrompt(input: GenerateQuestionsInput): string {
     input.difficulty === 'mixed'
       ? 'Use a natural mix of easy, medium and hard items, with most at medium difficulty.'
       : `Make every question ${input.difficulty} difficulty.`
+  const hasReferences = sanitizeReferences(input.references).length > 0
+  const contentMix = hasReferences
+    ? `CONTENT MIX (70/30 SOURCE RATIO): about 70% of the questions must be drawn directly from the USER-SELECTED SOURCE TEXTBOOK REFERENCES above (their definitions, principles, formulas, problem styles and terminology), and about 30% must be newly AI-generated board-exam questions on complementary principles, calculations and reasoning. Within that AI-generated portion, favour ${programDiscipline(input.programId)}. Round to the nearest whole question; never label which questions came from where.`
+    : `CONTENT MIX: about 60% of the questions must be grounded in ${programDiscipline(input.programId)} (real devices, systems, codes, calculations and scenarios from that field), and about 40% must be general board-exam style questions on core engineering principles, reasoning, data analysis and professional practice. Round to the nearest whole question; if only one question is requested, make it program-related. Do not label which is which.`
 
   return [
     ...examinerGuidance(input.programId, input.programName, input.subjectName, input.topicName),
@@ -351,7 +355,7 @@ function buildPrompt(input: GenerateQuestionsInput): string {
     '',
     `Write exactly ${input.count} original multiple-choice questions on the topic below.`,
     '',
-    `CONTENT MIX: about 60% of the questions must be grounded in ${programDiscipline(input.programId)} (real devices, systems, codes, calculations and scenarios from that field), and about 40% must be general board-exam style questions on core engineering principles, reasoning, data analysis and professional practice. Round to the nearest whole question; if only one question is requested, make it program-related. Do not label which is which.`,
+    contentMix,
     '',
     'Requirements for every question:',
     '- Four plausible options, with exactly one unambiguously correct answer.',
@@ -380,9 +384,8 @@ function buildExtractPrompt(input: GenerateQuestionsInput, fileName: string): st
 
   return [
     ...examinerGuidance(input.programId, input.programName, input.subjectName, input.topicName),
-    ...referenceGuidance(input.references),
     '',
-    'You are extracting questions from a PDF for this board exam. Preserve the source wording, but classify and tag everything against the exam above — never against an unrelated discipline.',
+    'You are extracting questions from a questionnaire PDF for this board exam. Preserve the source wording, but classify and tag everything against the exam above — never against an unrelated discipline. Do not introduce material from any other source textbook.',
     '',
     `Source file: ${fileName}`,
     ...classifyInstruction,
@@ -559,6 +562,12 @@ export async function generateFlashcards(
     ...referenceGuidance(input.references),
     '',
     'Think like that board examiner when choosing what is worth memorising for the exam.',
+    ...(sanitizeReferences(input.references).length > 0
+      ? [
+          '',
+          'SOURCE MIX (70/30): about 70% of the cards for each topic must be taken directly from the USER-SELECTED SOURCE TEXTBOOK REFERENCES above (their definitions, laws, classifications, terminology and conceptual distinctions), and the remaining 30% must be freshly AI-generated complementary board-exam concepts. Never label which cards came from where.',
+        ]
+      : []),
     '',
     'IMPORTANT: Cards must be purely CONCEPTUAL. Write concept-check questions and the concepts themselves as found in standard textbooks and review books. Never write numerical problems, calculations, or "solve for X" items. Do not ask the learner to compute anything.',
     'For a mathematics subject, ask conceptually how an engineering-math tool is used in electronics engineering — for example "What does a Laplace transform let an engineer analyze?" — never a computation.',
@@ -727,7 +736,8 @@ const noteSchema = {
 
 export async function generateStudyNote(input: NoteGenerationInput, apiKey: string) {
   // Keep the prompt small so serverless generation finishes well before gateway timeouts.
-  const maxQuestions = input.light ? 5 : 12
+  const hasReferences = sanitizeReferences(input.references, input.light ? 3000 : 6000).length > 0
+  const maxQuestions = hasReferences ? (input.light ? 3 : 5) : (input.light ? 5 : 12)
   const source = input.questions.slice(0, maxQuestions).map((item) => ({
     prompt: item.prompt.slice(0, input.light ? 220 : 320),
     explanation: item.explanation.slice(0, input.light ? 280 : 420),
@@ -737,6 +747,12 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     '',
     `Exam: ${input.programName}. Subject: ${input.subjectName}. Topic: ${input.topicName}.`,
     ...referenceGuidance(input.references, input.light ? 3000 : 6000),
+    ...(hasReferences
+      ? [
+          '',
+          'SOURCE MIX (70/30): about 70% of the note content (section titles, definitions, equations and equivalent forms) must come from the USER-SELECTED SOURCE TEXTBOOK REFERENCES above; the remaining 30% must synthesize the supplied question-bank and flashcard material. Never label which parts came from where.',
+        ]
+      : []),
     '',
     source.length > 0
       ? 'Turn the underlying ideas in these questions, solutions and selected source textbooks into study note cards grouped by SECTION.'

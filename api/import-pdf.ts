@@ -59,7 +59,6 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
         difficulty: body.difficulty ?? 'mixed',
         autoDetectTopic: body.autoDetectTopic ?? false,
         topics: sanitizeTopics(body.topics),
-        references: body.references,
       },
       apiKey,
       body.fileData,

@@ -1,5 +1,6 @@
 import { Bell, BellRing, CalendarClock, Check, Download, Moon, Plus, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { SourceTextbooksSection } from '../components/SourceTextbookPicker'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -176,6 +177,11 @@ export function Settings() {
       />
 
       <div className="space-y-6">
+        {/* Source textbooks */}
+        <section id="source-textbooks" className="card scroll-mt-24 p-5 sm:p-6">
+          <SourceTextbooksSection />
+        </section>
+
         {/* Profile */}
         <section className="card p-5 sm:p-6">
           <div className="mb-5 flex items-center gap-3">

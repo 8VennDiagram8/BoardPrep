@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { SourceTextbookButton } from '../components/SourceTextbookPicker'
+import { SourceTextbookStatus } from '../components/SourceTextbookPicker'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -357,10 +357,10 @@ function GeneratePanel() {
           </>
         )}
         <div className="mb-4">
-          <SourceTextbookButton />
+          <SourceTextbookStatus />
           {activeReferences.length > 0 && (
             <p className="mt-1.5 text-[0.7rem] text-brand-600 dark:text-brand-400">
-              Concept cards will follow {activeReferences.length} selected textbook{activeReferences.length === 1 ? '' : 's'}.
+              {activeReferences.length} selected textbook{activeReferences.length === 1 ? '' : 's'} supply 70% of concept cards; the remaining 30% is AI-generated.
             </p>
           )}
         </div>

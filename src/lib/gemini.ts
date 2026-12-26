@@ -107,7 +107,7 @@ export interface TopicCandidate {
   subjectName: string
 }
 
-export interface PdfImportRequest extends GenerateRequest {
+export interface PdfImportRequest extends Omit<GenerateRequest, 'references'> {
   fileName: string
   /** Base64-encoded PDF bytes, without the data-URL prefix. */
   fileData: string
