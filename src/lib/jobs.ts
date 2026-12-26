@@ -9,6 +9,7 @@ import {
   getSelectedTextbookIds,
   saveSourceTextbook,
   setSelectedTextbookIds,
+  type QuestionSaveResult,
 } from './api'
 import {
   digestTextbookBatch,
@@ -43,6 +44,7 @@ interface GenerateJob {
   batches: GenerateBatch[]
   error: string | null
   saved: boolean
+  saveNotice: string | null
 }
 
 interface PdfJob {
@@ -57,6 +59,7 @@ interface PdfJob {
   cancelled: boolean
   error: string | null
   notice: string | null
+  saveNotice: string | null
 }
 
 interface FlashcardJob {
@@ -100,6 +103,7 @@ const initialGenerate: GenerateJob = {
   batches: [],
   error: null,
   saved: false,
+  saveNotice: null,
 }
 
 const initialPdf: PdfJob = {
@@ -114,6 +118,7 @@ const initialPdf: PdfJob = {
   cancelled: false,
   error: null,
   notice: null,
+  saveNotice: null,
 }
 
 const initialFlashcards: FlashcardJob = {
@@ -254,7 +259,7 @@ export function startGenerateJob(input: GenerateJobInput): void {
 
   const controller = new AbortController()
   generateController = controller
-  patchGenerate({ running: true, progress: '', batches: [], error: null, saved: false })
+  patchGenerate({ running: true, progress: '', batches: [], error: null, saved: false, saveNotice: null })
 
   void (async () => {
     const results: GenerateBatch[] = []
@@ -369,13 +374,24 @@ export function resetGenerateJob(): void {
 
 export async function saveGenerateJob(
   userId: string,
-  persist: (questions: Question[]) => Promise<void> = (questions) => addQuestions(questions, userId),
+  persist: (questions: Question[]) => Promise<void | QuestionSaveResult> = (questions) => addQuestions(questions, userId),
 ): Promise<void> {
   const questions = state.generate.batches.flatMap((batch) => batch.questions)
   if (questions.length === 0) return
   patchGenerate({ saving: true })
-  await persist(questions)
-  patchGenerate({ saving: false, saved: true, batches: [] })
+  const result = await persist(questions)
+  const savedCount = result?.saved.length ?? questions.length
+  const skippedCount = result?.skippedCount ?? 0
+  patchGenerate({
+    saving: false,
+    saved: true,
+    saveNotice: savedCount > 0
+      ? `${savedCount} question${savedCount === 1 ? '' : 's'} saved to your bank.`
+      : skippedCount > 0
+        ? 'These questions are already in your question bank.'
+        : 'Questions saved to your bank.',
+    batches: [],
+  })
 }
 
 /* -------------------------------------------------------------------------- */
@@ -452,6 +468,7 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
     savedCount: 0,
     saving: false,
     saved: false,
+    saveNotice: null,
     failedRanges: [],
     finished: false,
     cancelled: false,
@@ -643,12 +660,12 @@ export function removePdfQuestion(questionId: string): void {
 
 export async function savePdfJob(
   userId: string,
-  persist: (questions: Question[]) => Promise<void> = (questions) => addQuestions(questions, userId),
+  persist: (questions: Question[]) => Promise<void | QuestionSaveResult> = (questions) => addQuestions(questions, userId),
 ): Promise<void> {
   const questions = state.pdf.questions
   if (questions.length === 0) return
   patchPdf({ saving: true })
-  await persist(questions)
+  const result = await persist(questions)
   const savedPrompts = questions.map((question) => normalisePrompt(question.prompt)).filter(Boolean)
 
   // Retry uses the original input object. Keep the newly saved prompts in that
@@ -682,7 +699,18 @@ export async function savePdfJob(
   } else if (activePdfCheckpointKey) {
     removeLocal(activePdfCheckpointKey)
   }
-  patchPdf({ saving: false, saved: true, questions: [] })
+  const savedCount = result?.saved.length ?? questions.length
+  const skippedCount = result?.skippedCount ?? 0
+  patchPdf({
+    saving: false,
+    saved: true,
+    saveNotice: savedCount > 0
+      ? `${savedCount} question${savedCount === 1 ? '' : 's'} saved to your bank.`
+      : skippedCount > 0
+        ? 'These questions are already in your question bank.'
+        : 'Questions saved to your bank.',
+    questions: [],
+  })
 }
 
 export function resetPdfJob(): void {

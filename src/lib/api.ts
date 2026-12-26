@@ -227,9 +227,14 @@ export async function getCatalog(userId: string): Promise<Catalog> {
   }
 }
 
+export interface QuestionSaveResult {
+  saved: Question[]
+  skippedCount: number
+}
+
 /** Persists one account's questions locally and, when available, to Supabase. */
-export async function addQuestions(questions: Question[], userId: string): Promise<void> {
-  if (questions.length === 0) return
+export async function addQuestions(questions: Question[], userId: string): Promise<QuestionSaveResult> {
+  if (questions.length === 0) return { saved: [], skippedCount: 0 }
 
   const known = [
     ...seedCatalog.questions,
@@ -253,7 +258,7 @@ export async function addQuestions(questions: Question[], userId: string): Promi
     seen.add(key)
     return true
   })
-  if (fresh.length === 0) return
+  if (fresh.length === 0) return { saved: [], skippedCount: questions.length }
 
   const existing = getLocalQuestions(userId)
   const ids = new Set(existing.map((question) => question.id))
@@ -262,7 +267,7 @@ export async function addQuestions(questions: Question[], userId: string): Promi
     [...existing, ...fresh.filter((question) => !ids.has(question.id))].slice(0, 2000),
   )
 
-  if (!supabase) return
+  if (!supabase) return { saved: fresh, skippedCount: questions.length - fresh.length }
   try {
     const { error } = await supabase.from('questions').upsert(
       fresh.map((question) => ({
@@ -284,6 +289,8 @@ export async function addQuestions(questions: Question[], userId: string): Promi
   } catch {
     /* Local copy is already saved. */
   }
+
+  return { saved: fresh, skippedCount: questions.length - fresh.length }
 }
 
 /** Persists one account's flashcards locally and, when available, to Supabase. */

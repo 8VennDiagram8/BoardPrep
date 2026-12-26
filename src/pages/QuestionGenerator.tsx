@@ -173,12 +173,14 @@ function SaveBar({
   count,
   busy,
   saved,
+  notice,
   onSave,
   onDiscard,
 }: {
   count: number
   busy: boolean
   saved: boolean
+  notice?: string | null
   onSave: () => void
   onDiscard: () => void
 }) {
@@ -187,7 +189,7 @@ function SaveBar({
     <>
       {saved && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
-          <Check size={16} /> Questions saved to your bank.
+          <Check size={16} /> {notice ?? 'Questions saved to your bank.'}
           <Link to="/practice" className="ml-auto inline-flex items-center gap-1 underline">
             Practice <ArrowRight size={13} />
           </Link>
@@ -433,6 +435,7 @@ function GeneratePanel() {
           count={total}
           busy={generate.saving}
           saved={generate.saved}
+          notice={generate.saveNotice}
           onSave={() => void saveGenerateJob(user?.id ?? 'anonymous', addQuestions)}
           onDiscard={resetGenerateJob}
         />
@@ -686,6 +689,7 @@ function PdfImportPanel() {
           count={pdf.questions.length}
           busy={pdf.saving}
           saved={pdf.saved}
+          notice={pdf.saveNotice}
           onSave={() => void savePdfJob(user?.id ?? 'anonymous', addQuestions)}
           onDiscard={resetPdfJob}
         />

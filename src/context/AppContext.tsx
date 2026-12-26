@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -44,6 +45,7 @@ import {
   updateEvent,
   updateFeedbackStatus,
   type ExamDateInput,
+  type QuestionSaveResult,
 } from '../lib/api'
 import { subscribeTextbookUpdates } from '../lib/jobs'
 import { readLocal, removeLocal, writeLocal } from '../lib/local'
@@ -165,7 +167,7 @@ interface AppContextValue {
   storeNote: (note: StudyNote) => Promise<void>
   removeNote: (id: string) => Promise<void>
   reorderNotes: (ids: string[]) => Promise<void>
-  addQuestions: (questions: Question[]) => Promise<void>
+  addQuestions: (questions: Question[]) => Promise<QuestionSaveResult>
   addFlashcards: (cards: Flashcard[]) => Promise<void>
   refreshCatalog: () => Promise<void>
   program: (id: ProgramId | string | undefined) => Program | undefined
@@ -203,11 +205,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedTextbookIds, setSelectedIds] = useState<string[]>(() => getSelectedTextbookIds(userId))
   const [settings, setSettings] = useState<StudySettings>(() => loadSettings(userId))
   const [settingsOwner, setSettingsOwner] = useState<string | null>(null)
+  const catalogRequestRef = useRef(0)
 
   useEffect(() => {
     let active = true
+    const requestId = ++catalogRequestRef.current
     void getCatalog(userId).then((next) => {
-      if (active) setCatalog(next)
+      // A save can finish while this initial catalog request is in flight.
+      // Do not let that stale response erase the newly saved questions.
+      if (active && requestId === catalogRequestRef.current) setCatalog(next)
     })
     return () => {
       active = false
@@ -554,14 +560,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const addGeneratedQuestions = useCallback(
     async (questions: Question[]) => {
-      await addQuestions(questions, userId)
+      const result = await addQuestions(questions, userId)
+      if (result.saved.length === 0) return result
+      // Invalidate an older catalog request before updating the in-memory bank.
+      catalogRequestRef.current += 1
       setCatalog((current) => {
         const ids = new Set(current.questions.map((question) => question.id))
         return {
           ...current,
-          questions: [...current.questions, ...questions.filter((question) => !ids.has(question.id))],
+          questions: [...current.questions, ...result.saved.filter((question) => !ids.has(question.id))],
         }
       })
+      return result
     },
     [userId],
   )
