@@ -474,6 +474,16 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
       const restored = checkpoint && checkpoint.fingerprint === fingerprint && checkpoint.pageCount === pageCount
         ? checkpoint
         : null
+      // An earlier run may have marked every page complete after Gemini returned
+      // only duplicates. Reprocess that empty checkpoint so the current run can
+      // recognize the saved questions instead of reporting an empty PDF.
+      const emptyCompletedCheckpoint = Boolean(
+        restored &&
+        restored.questions.length === 0 &&
+        restored.completedPages.length >= pageCount,
+      )
+      const usableRestored = emptyCompletedCheckpoint ? null : restored
+      if (emptyCompletedCheckpoint) removeLocal(activePdfCheckpointKey)
       const savedExtraction = readLocal<SavedPdfExtraction | null>(savedPdfExtractionKey(input.userId, fingerprint), null)
       const savedPromptKeys = new Set(input.existingPrompts.map(normalisePrompt))
       const allSavedQuestionsStillExist = Boolean(
@@ -493,8 +503,8 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
         })
         return
       }
-      const collected: Question[] = restored?.questions ?? []
-      const completedPages = new Set(restored?.completedPages ?? [])
+      const collected: Question[] = usableRestored?.questions ?? []
+      const completedPages = new Set(usableRestored?.completedPages ?? [])
       const seen = new Set([
         ...input.existingPrompts.map(normalisePrompt),
         ...collected.map((question) => normalisePrompt(question.prompt)),
@@ -504,7 +514,7 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
       patchPdf({
         questions: [...collected],
         savedCount: collected.length,
-        progress: restored && completedPages.size > 0
+        progress: usableRestored && completedPages.size > 0
           ? `Resuming after page ${Math.max(...completedPages) + 1}…`
           : 'Reading PDF…',
       })
