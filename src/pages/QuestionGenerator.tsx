@@ -677,9 +677,14 @@ function PdfImportPanel() {
         {!pdf.running && pdf.failedRanges.length > 0 && (
           <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
             <RotateCcw size={15} />
-            <span className="flex-1">
-              {pdf.failedRanges.length} batch{pdf.failedRanges.length === 1 ? '' : 'es'} failed. Retry only the incomplete PDF pages.
-            </span>
+            <div className="min-w-0 flex-1">
+              <p>
+                {pdf.failedRanges.length} batch{pdf.failedRanges.length === 1 ? '' : 'es'} failed. Retry only the incomplete PDF pages.
+              </p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[0.7rem]">
+                {pdf.failedRanges.map((failure) => <li key={failure}>{failure}</li>)}
+              </ul>
+            </div>
             <button type="button" className="btn btn-secondary !text-xs" onClick={retryFailedPdfJob}>
               <RotateCcw size={13} /> Retry failed batches
             </button>

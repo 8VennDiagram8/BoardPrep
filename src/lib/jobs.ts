@@ -458,6 +458,14 @@ function normalisePrompt(value: string): string {
   return value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim()
 }
 
+function pdfFailureMessage(failures: string[]): string {
+  if (failures.length === 0) return 'The study assistant could not finish reading this PDF. Please try again.'
+  const details = failures.join(' · ')
+  return failures.length === 1
+    ? `PDF extraction could not finish ${details}.`
+    : `PDF extraction could not finish ${failures.length} page batches: ${details}.`
+}
+
 export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolean }): void {
   if (state.pdf.running) return
 
@@ -640,10 +648,8 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
           error:
             allQuestionsAlreadySaved
               ? null
-              : failures.some((failure) => failure.includes(AGENT_BUSY_MESSAGE))
-                ? AGENT_BUSY_MESSAGE
-                : failures.length > 0
-                  ? `${failures.length} batch(es) could not finish. ${failures[0]}`
+              : failures.length > 0
+                  ? pdfFailureMessage(failures)
                   : collected.length === 0
                     ? 'No questions were found in this PDF.'
                     : null,
