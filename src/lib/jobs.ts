@@ -379,7 +379,16 @@ export async function saveGenerateJob(
   const questions = state.generate.batches.flatMap((batch) => batch.questions)
   if (questions.length === 0) return
   patchGenerate({ saving: true })
-  const result = await persist(questions)
+  let result: void | QuestionSaveResult
+  try {
+    result = await persist(questions)
+  } catch (cause) {
+    patchGenerate({
+      saving: false,
+      error: friendlyStudyMessage(cause, 'Your questions could not be saved right now. Please try again.'),
+    })
+    return
+  }
   const savedCount = result ? result.saved.length : questions.length
   const skippedCount = result ? result.skippedCount : 0
   patchGenerate({
@@ -665,7 +674,16 @@ export async function savePdfJob(
   const questions = state.pdf.questions
   if (questions.length === 0) return
   patchPdf({ saving: true })
-  const result = await persist(questions)
+  let result: void | QuestionSaveResult
+  try {
+    result = await persist(questions)
+  } catch (cause) {
+    patchPdf({
+      saving: false,
+      error: friendlyStudyMessage(cause, 'Your questions could not be saved right now. Please try again.'),
+    })
+    return
+  }
   const savedPrompts = questions.map((question) => normalisePrompt(question.prompt)).filter(Boolean)
 
   // Retry uses the original input object. Keep the newly saved prompts in that

@@ -1,17 +1,21 @@
 import { Check, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Badge, EmptyState } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { cn } from '../lib/utils'
 
 /** Admin-only full question bank with answers and solutions. */
 export function QuestionnairesPanel() {
-  const { catalog, isAdmin } = useApp()
+  const { catalog, isAdmin, refreshCatalog } = useApp()
   const [programFilter, setProgramFilter] = useState('all')
   const [subjectFilter, setSubjectFilter] = useState('all')
   const [topicFilter, setTopicFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [limit, setLimit] = useState(40)
+
+  useEffect(() => {
+    if (isAdmin) void refreshCatalog()
+  }, [isAdmin, refreshCatalog])
 
   const filtered = useMemo(() => {
     return catalog.questions.filter((question) => {

@@ -232,6 +232,8 @@ export interface QuestionSaveResult {
   skippedCount: number
 }
 
+const QUESTION_SAVE_ERROR = 'Your questions could not be saved right now. Please try again.'
+
 /** Persists one account's questions locally and, when available, to Supabase. */
 export async function addQuestions(questions: Question[], userId: string): Promise<QuestionSaveResult> {
   if (questions.length === 0) return { saved: [], skippedCount: 0 }
@@ -262,12 +264,19 @@ export async function addQuestions(questions: Question[], userId: string): Promi
 
   const existing = getLocalQuestions(userId)
   const ids = new Set(existing.map((question) => question.id))
-  writeLocal(
-    customQuestionsKey(userId),
-    [...existing, ...fresh.filter((question) => !ids.has(question.id))].slice(0, 2000),
-  )
+  // Keep the newest questions. The previous first-2,000 cap silently dropped
+  // new items after a large bank was reached.
+  const localQuestions = [...existing, ...fresh.filter((question) => !ids.has(question.id))]
+  const localWriteSucceeded = writeLocal(customQuestionsKey(userId), localQuestions)
+  const localSavedIds = new Set(getLocalQuestions(userId).map((question) => question.id))
+  const locallySaved = fresh.filter((question) => localSavedIds.has(question.id))
 
-  if (!supabase) return { saved: fresh, skippedCount: questions.length - fresh.length }
+  if (!supabase) {
+    if (!localWriteSucceeded || locallySaved.length !== fresh.length) throw new Error(QUESTION_SAVE_ERROR)
+    return { saved: fresh, skippedCount: questions.length - fresh.length }
+  }
+
+  let remoteSaved = false
   try {
     const { error } = await supabase.from('questions').upsert(
       fresh.map((question) => ({
@@ -280,14 +289,22 @@ export async function addQuestions(questions: Question[], userId: string): Promi
         answer_index: question.answerIndex,
         explanation: question.explanation,
         difficulty: question.difficulty,
-        source: question.source ?? 'generated',
+        // This path only handles user-created questions. Treat missing/seed
+        // metadata as generated so the ownership policy accepts the insert.
+        source: question.source === 'manual' ? 'manual' : 'generated',
         generated_at: question.generatedAt ?? null,
         user_id: userId,
       })),
     )
-    if (error) console.warn('Could not sync questions to Supabase:', error.message)
+    remoteSaved = !error
   } catch {
-    /* Local copy is already saved. */
+    remoteSaved = false
+  }
+
+  // Local storage is the offline fallback and is merged into the catalog on
+  // every load. Never claim success if neither persistence path accepted it.
+  if (!remoteSaved && (!localWriteSucceeded || locallySaved.length !== fresh.length)) {
+    throw new Error(QUESTION_SAVE_ERROR)
   }
 
   return { saved: fresh, skippedCount: questions.length - fresh.length }

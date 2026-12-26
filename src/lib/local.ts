@@ -24,12 +24,14 @@ export function readLocal<T>(key: string, fallback: T): T {
   }
 }
 
-export function writeLocal<T>(key: string, value: T): void {
+export function writeLocal<T>(key: string, value: T): boolean {
   try {
     window.localStorage.setItem(PREFIX + key, JSON.stringify(value))
     window.localStorage.removeItem(LEGACY_PREFIX + key)
+    return true
   } catch {
     /* Storage may be unavailable in private browsing — the app still works in memory. */
+    return false
   }
 }
 
