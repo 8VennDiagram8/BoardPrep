@@ -485,12 +485,14 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
       const usableRestored = emptyCompletedCheckpoint ? null : restored
       if (emptyCompletedCheckpoint) removeLocal(activePdfCheckpointKey)
       const savedExtraction = readLocal<SavedPdfExtraction | null>(savedPdfExtractionKey(input.userId, fingerprint), null)
-      const savedPromptKeys = new Set(input.existingPrompts.map(normalisePrompt))
+      // This marker is written only after the user successfully saves the
+      // extracted questions. Do not depend on the catalog being finished
+      // loading after a refresh; that used to cause one duplicate preview.
       const allSavedQuestionsStillExist = Boolean(
         savedExtraction &&
         savedExtraction.fingerprint === fingerprint &&
         savedExtraction.prompts.length > 0 &&
-        savedExtraction.prompts.every((prompt) => savedPromptKeys.has(prompt)),
+        savedExtraction.prompts.every((prompt) => typeof prompt === 'string' && prompt.length > 0),
       )
       if (allSavedQuestionsStillExist) {
         patchPdf({
@@ -503,6 +505,7 @@ export function startPdfJob(input: PdfJobInput, options?: { retryFailed?: boolea
         })
         return
       }
+      const savedPromptKeys = new Set(input.existingPrompts.map(normalisePrompt))
       const collected: Question[] = usableRestored?.questions ?? []
       const completedPages = new Set(usableRestored?.completedPages ?? [])
       const seen = new Set([
