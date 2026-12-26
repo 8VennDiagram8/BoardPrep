@@ -491,6 +491,7 @@ export interface FlashcardJobInput {
   referencesByTopic?: Record<string, TextbookReference[]>
   userId: string
   existingFronts: string[]
+  saveImmediately?: boolean
 }
 
 let flashcardController: AbortController | null = null
@@ -545,7 +546,10 @@ export function startFlashcardJob(input: FlashcardJobInput): void {
             collected.push(card)
           }
           if (fresh.length > 0) {
-            await addFlashcards(fresh, input.userId)
+            if (input.saveImmediately) {
+              await addFlashcards(fresh, input.userId)
+            }
+            collected.push(...fresh)
             patchFlashcards({ cards: [...collected], savedCount: collected.length })
           }
         } catch (cause) {
