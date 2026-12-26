@@ -81,16 +81,76 @@ function noteDedupKey(value: string): string {
     .trim()
 }
 
+const NOTE_DEDUP_STOPWORDS = new Set([
+  'about', 'after', 'also', 'because', 'before', 'being', 'between', 'both', 'could',
+  'does', 'from', 'have', 'into', 'more', 'most', 'other', 'over', 'same', 'should',
+  'such', 'than', 'that', 'their', 'these', 'this', 'those', 'through', 'under',
+  'using', 'very', 'what', 'when', 'where', 'which', 'with', 'would',
+  'concept', 'concepts', 'definition', 'definitions', 'example', 'examples',
+  'explain', 'explains', 'explanation', 'important', 'overview', 'principle',
+  'principles', 'section', 'summary', 'topic',
+])
+
+function noteStem(token: string): string {
+  if (token.length >= 7 && token.endsWith('ies')) return `${token.slice(0, -3)}y`
+  if (token.length >= 7 && token.endsWith('ing')) return token.slice(0, -3)
+  if (token.length >= 6 && token.endsWith('ed')) return token.slice(0, -2)
+  if (token.length >= 6 && token.endsWith('es')) return token.slice(0, -2)
+  if (token.length >= 5 && token.endsWith('s')) return token.slice(0, -1)
+  return token
+}
+
 function noteMeaningTokens(value: string): Set<string> {
-  const ignored = new Set(['about', 'after', 'from', 'into', 'that', 'this', 'these', 'those', 'their', 'with', 'what', 'when', 'where', 'which'])
-  return new Set(noteDedupKey(value).split(' ').filter((token) => token.length >= 4 && !ignored.has(token)))
+  return new Set(
+    noteDedupKey(value)
+      .split(' ')
+      .map(noteStem)
+      .filter((token) => token.length >= 4 && !NOTE_DEDUP_STOPWORDS.has(token)),
+  )
+}
+
+function notePhrases(value: string): Set<string> {
+  const tokens = [...noteMeaningTokens(value)]
+  const phrases = new Set<string>()
+  for (let index = 0; index < tokens.length - 1; index += 1) {
+    phrases.add(`${tokens[index]} ${tokens[index + 1]}`)
+  }
+  return phrases
+}
+
+function noteFormulaKey(value: string): string {
+  return value
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\\[a-z]+/g, '')
+    .replace(/[^a-z0-9]+/g, '')
+}
+
+function setSharedCount(left: Set<string>, right: Set<string>): number {
+  let shared = 0
+  for (const value of left) if (right.has(value)) shared += 1
+  return shared
 }
 
 function tokenOverlap(left: Set<string>, right: Set<string>): number {
   if (left.size === 0 || right.size === 0) return 0
-  let shared = 0
-  for (const token of left) if (right.has(token)) shared += 1
-  return shared / Math.min(left.size, right.size)
+  return setSharedCount(left, right) / Math.min(left.size, right.size)
+}
+
+function phraseOverlap(left: Set<string>, right: Set<string>): number {
+  if (left.size === 0 || right.size === 0) return 0
+  return setSharedCount(left, right) / Math.min(left.size, right.size)
+}
+
+type NoteDuplicateFingerprint = {
+  titleKey: string
+  titleTokens: Set<string>
+  bodyKey: string
+  bodyTokens: Set<string>
+  phrases: Set<string>
+  subtopicKeys: string[]
+  subtopicTokens: Set<string>[]
+  formulaKeys: string[]
 }
 
 function LabelFilterDropdown({
@@ -288,47 +348,56 @@ export function NotesPanel() {
           })()
       // The model receives saved cards as context, but enforce the same rule in
       // the client so a repeated section can never be stored accidentally.
-      const savedCards = topicNotes.map((note) => {
-        const text = [
-          note.title,
-          note.label,
-          ...note.blocks.flatMap((block) => [block.content, block.caption ?? '']),
-        ].join(' ')
+      const fingerprintNote = (title: string, label: string | undefined, blocks: NoteBlock[]): NoteDuplicateFingerprint => {
+        const text = [title, label ?? '', ...blocks.flatMap((block) => [block.content, block.caption ?? ''])].join(' ')
+        const subtopics = blocks.filter((block) => block.heading).map((block) => block.content).filter(Boolean)
+        const fallbackSubtopic = label && noteDedupKey(label) !== noteDedupKey(title) ? [label] : []
         return {
-          titleKey: noteDedupKey(note.title),
+          titleKey: noteDedupKey(title),
+          titleTokens: noteMeaningTokens(title),
           bodyKey: noteDedupKey(text),
-          subtopicKeys: note.blocks
-            .filter((block) => block.heading)
-            .map((block) => noteDedupKey(block.content))
-            .filter(Boolean),
-          tokens: noteMeaningTokens(text),
+          bodyTokens: noteMeaningTokens(text),
+          phrases: notePhrases(text),
+          subtopicKeys: [...subtopics, ...fallbackSubtopic].map(noteDedupKey).filter(Boolean),
+          subtopicTokens: [...subtopics, ...fallbackSubtopic].map(noteMeaningTokens).filter((tokens) => tokens.size > 0),
+          formulaKeys: blocks
+            .filter((block) => block.type === 'equation')
+            .map((block) => noteFormulaKey(`${block.content} ${block.caption ?? ''}`))
+            .filter((formula) => formula.length >= 3),
         }
-      })
-      const acceptedSections: Array<{ titleKey: string; bodyKey: string; subtopicKeys: string[]; tokens: Set<string> }> = []
+      }
+      const savedCards = topicNotes.map((note) => fingerprintNote(note.title, note.label, note.blocks))
+      const acceptedSections: NoteDuplicateFingerprint[] = []
       const freshSections = sections.filter((section) => {
-        const text = [
-          section.sectionTitle,
-          ...section.subtopics.flatMap((subtopic) => [
-            subtopic.title,
-            subtopic.description ?? '',
-            ...subtopic.blocks.map((block) => [block.content, block.caption ?? ''].join(' ')),
-          ]),
-        ].join(' ')
-        const candidate = {
-          titleKey: noteDedupKey(section.sectionTitle),
-          bodyKey: noteDedupKey(text),
-          subtopicKeys: section.subtopics.map((subtopic) => noteDedupKey(subtopic.title)).filter(Boolean),
-          tokens: noteMeaningTokens(text),
-        }
+        const blocks: NoteBlock[] = section.subtopics.flatMap((subtopic) => [
+          { id: 'generated-heading', type: 'text' as const, content: subtopic.title, caption: subtopic.description ?? '', heading: true },
+          ...subtopic.blocks,
+        ])
+        const candidate = fingerprintNote(section.sectionTitle, undefined, blocks)
         const isDuplicate = [...savedCards, ...acceptedSections].some((card) => {
           if (candidate.titleKey && candidate.titleKey === card.titleKey) return true
           if (candidate.bodyKey && candidate.bodyKey === card.bodyKey) return true
-          const titleTokens = noteMeaningTokens(section.sectionTitle)
-          const savedTitleTokens = noteMeaningTokens(card.titleKey)
-          if (titleTokens.size >= 2 && savedTitleTokens.size >= 2 && tokenOverlap(titleTokens, savedTitleTokens) >= 0.75) return true
-          const sharedSubtopics = candidate.subtopicKeys.filter((key) => card.subtopicKeys.includes(key)).length
-          if (candidate.subtopicKeys.length >= 1 && sharedSubtopics >= Math.max(1, Math.ceil(candidate.subtopicKeys.length * 0.6))) return true
-          return candidate.tokens.size >= 6 && card.tokens.size >= 6 && tokenOverlap(candidate.tokens, card.tokens) >= 0.65
+          const titleShared = setSharedCount(candidate.titleTokens, card.titleTokens)
+          if (titleShared >= 2 && tokenOverlap(candidate.titleTokens, card.titleTokens) >= 0.6) return true
+
+          const matchingSubtopics = candidate.subtopicTokens.filter((candidateSubtopic) =>
+            card.subtopicTokens.some((savedSubtopic) => {
+              const shared = setSharedCount(candidateSubtopic, savedSubtopic)
+              return shared >= 2 && tokenOverlap(candidateSubtopic, savedSubtopic) >= 0.6
+            }),
+          ).length
+          if (matchingSubtopics >= 1 && matchingSubtopics >= Math.max(1, Math.ceil(candidate.subtopicTokens.length * 0.5))) return true
+
+          const sharedFormulas = candidate.formulaKeys.filter((formula) => card.formulaKeys.includes(formula)).length
+          if (sharedFormulas > 0 && candidate.formulaKeys.length <= card.formulaKeys.length + 1) return true
+
+          const bodyShared = setSharedCount(candidate.bodyTokens, card.bodyTokens)
+          const bodyOverlap = tokenOverlap(candidate.bodyTokens, card.bodyTokens)
+          const sharedPhrases = setSharedCount(candidate.phrases, card.phrases)
+          const phraseSimilarity = phraseOverlap(candidate.phrases, card.phrases)
+          if (bodyShared >= 5 && bodyOverlap >= 0.58) return true
+          if (bodyShared >= 4 && bodyOverlap >= 0.45 && sharedPhrases >= 2 && phraseSimilarity >= 0.4) return true
+          return false
         })
         if (isDuplicate) return false
         acceptedSections.push(candidate)

@@ -949,6 +949,11 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
           ...existingNotes.map((item, index) => `${index + 1}. ${item.title}${item.label && item.label !== item.title ? ` (${item.label})` : ''}: ${item.summary}`),
         ]
       : []),
+    ...(existingNotes.length > 0
+      ? [
+          'Before returning each section, perform a semantic coverage check against every saved card above. Treat a renamed, reordered or paraphrased definition, formula, relationship, classification, process or worked principle as the same covered idea. If a proposed section would teach substantially the same idea or repeat the same equation family, omit it and choose a genuinely uncovered section. Saved cards may be verified or unverified; both are protected from duplication.',
+        ]
+      : []),
     '',
     'Return 3 to 7 "sections". Each section becomes ONE note card: multiple related subtopics that belong to the same section title MUST be grouped into that SINGLE section card (e.g. section "Transistor Operation" containing subtopics "Active Region", "Saturation Region", "Cutoff Region"). If subtopics belong to different section titles, put them in SEPARATE section cards — never split one section across cards and never mix subtopics from different sections in one card.',
     'Each section has:',
