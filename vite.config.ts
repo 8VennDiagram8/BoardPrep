@@ -227,8 +227,8 @@ function geminiApiPlugin() {
         try {
           const body = await readJson(req) as { fileName?: string; fileData?: string }
           if (!body.fileData) return send(res, 400, { error: 'A PDF file is required.' })
-          if (body.fileData.length > 4_000_000) {
-            return send(res, 413, { error: 'Textbook PDF is too large. Please use a file under 3 MB.' })
+          if (body.fileData.length > 28_000_000) {
+            return send(res, 413, { error: 'Textbook PDF is too large. Please use a file under 20 MB.' })
           }
           const referenceText = await digestTextbook(
             { fileName: body.fileName ?? 'textbook.pdf', fileData: body.fileData },

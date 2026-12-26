@@ -5,6 +5,7 @@
  * Model identifier is configured server-side; callers never see it.
  */
 import type { Difficulty, Flashcard, ProgramId, Question } from '../src/lib/types.ts'
+import { PDFDocument } from 'pdf-lib'
 
 export const GEMINI_MODEL = 'gemini-3.6-flash'
 export const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const
@@ -280,6 +281,17 @@ function normalizeCaptionLines(text: string): string {
     .join('\n')
 }
 
+/**
+ * Uniqueness rules shared by every Gemini generation prompt (flashcards,
+ * questions, PDF extraction and study notes): the model must be conscious
+ * about not committing duplicate items.
+ */
+const UNIQUENESS_RULES = [
+  '- Never commit duplicates: each output item must be unique.',
+  '- Do not emit two items that cover the same idea (same or equivalent front/back, same question, same options, same equation or concept).',
+  '- If the same idea already appears in the source material or input questions, express it only once and do not repeat it in another item.',
+]
+
 function programDiscipline(programId: ProgramId): string {
   const disciplines: Record<ProgramId, string> = {
     ecele: 'Electronics and Communications Engineering (ECE)',
@@ -365,6 +377,7 @@ function buildPrompt(input: GenerateQuestionsInput): string {
     '- Provide a concise solution/explanation that shows the reasoning, formula or principle behind the correct answer.',
     '- Do not repeat questions from other topics and do not number the questions yourself.',
     `- ${difficultyInstruction}`,
+    ...UNIQUENESS_RULES,
     '',
     'Return ONLY a JSON object matching the provided response schema.',
   ].join('\n')
@@ -392,6 +405,7 @@ function buildExtractPrompt(input: GenerateQuestionsInput, fileName: string): st
     '',
     'Requirements:',
     '- Extract EVERY distinct multiple-choice question present in the PDF, including any that appear in a separate answer-key section.',
+    '- Extract each distinct question exactly once — never extract the same question twice, even if it appears on several pages or in more than one place.',
     '- Each question must have exactly four options and exactly one correct answer.',
     '- Determine the correct answer from the PDF answer key when one is provided; otherwise work the problem out yourself.',
     '- If the PDF includes a rationale or solution, include it. Otherwise write a concise solution showing the key reasoning or formula.',
@@ -399,6 +413,7 @@ function buildExtractPrompt(input: GenerateQuestionsInput, fileName: string): st
     '- Keep the original wording as closely as possible; do not invent questions that are not in the document.',
     '- Set difficulty to easy, medium or hard based on the question.',
     '- Return at most 100 questions from this portion of the PDF.',
+    ...UNIQUENESS_RULES,
     '',
     'Return ONLY a JSON object matching the provided response schema.',
   ].join('\n')
@@ -578,6 +593,7 @@ export async function generateFlashcards(
     'Create cards for each of these topics:',
     ...instructions,
     '',
+    ...UNIQUENESS_RULES,
     'Set topicId to the exact topicId shown for each topic.',
     'Return ONLY a JSON object matching the response schema. No extra commentary.',
   ].join('\n')
@@ -777,6 +793,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     ...NOTE_MATH_RULES,
     ...NOTE_FORMULA_FAMILIES,
     ...NOTE_CONTENT_RULES,
+    ...UNIQUENESS_RULES,
     'Return ONLY a JSON object matching the response schema.',
   ].join('\n')
 
@@ -909,42 +926,120 @@ const digestSchema = {
   required: ['referenceText'],
 }
 
+/** Maximum number of PDF pages per Gemini request when digesting a textbook. */
+const DIGEST_BATCH_PAGES = 10
+
+/** Uniqueness rules for the digest prompt. */
+const DIGEST_UNIQUENESS_RULES = [
+  '- Do not duplicate: each concept, equation and principle must appear only once in this digest.',
+  '- If the same idea already appears elsewhere in this PDF, express it only once and do not repeat it in another portion.',
+]
+
+function parseDigestResponse(text: string): string {
+  let parsed: { referenceText?: unknown }
+  try {
+    parsed = JSON.parse(stripCodeFence(text)) as typeof parsed
+  } catch {
+    throw new Error('Could not read this textbook PDF. Please try a smaller file.')
+  }
+  const digest = typeof parsed.referenceText === 'string' ? parsed.referenceText.trim().slice(0, 4000) : ''
+  if (!digest) throw new Error('No usable reference content was found in this PDF.')
+  return digest
+}
+
+/** Merges per-batch digests into one deduplicated reference text. */
+function mergeDigestLines(digests: string[]): string {
+  const seen = new Set<string>()
+  const lines: string[] = []
+  for (const digest of digests) {
+    for (const line of digest.split('\n')) {
+      const trimmed = line.trim()
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed)
+        lines.push(trimmed)
+      }
+    }
+  }
+  return lines.join('\n')
+}
+
+function buildDigestPrompt(fileName: string, pageRange?: string): string {
+  return [
+    'You are a board exam reviewer building a compact study reference from an uploaded textbook PDF.',
+    `Source file: ${fileName}`,
+    ...(pageRange ? [`Pages in this portion: ${pageRange}`] : []),
+    '',
+    'Extract a dense, exam-ready reference digest (maximum 3000 characters):',
+    '- Cover only the pages listed above; do not invent content that is not present in this portion.',
+    '- The chapter/section outline and key terminology with formal definitions.',
+    '- Core principles, laws and the most useful equations INCLUDING equivalent and derived forms, written in plain Unicode with braced subscripts (no LaTeX, no backslashes, upright stacked fractions via numerator/denominator).',
+    '- Conditions of applicability, units, common exam traps and typical problem types.',
+    '- Preserve the textbook terminology and notation; do not write quiz questions and do not copy long passages verbatim.',
+    ...DIGEST_UNIQUENESS_RULES,
+    '',
+    'Return ONLY a JSON object matching the response schema.',
+  ].join('\n')
+}
+
+/** Digests a single page-range subset of a textbook PDF. */
+async function digestPageRange(
+  apiKey: string,
+  fileName: string,
+  batchBase64: string,
+  pageRange: string,
+): Promise<string> {
+  return requestWithFallback(
+    [
+      { text: buildDigestPrompt(fileName, pageRange) },
+      { inline_data: { mime_type: 'application/pdf', data: batchBase64 } },
+    ],
+    apiKey,
+    digestSchema,
+    4096,
+    (text) => parseDigestResponse(text),
+  )
+}
+
+/** Splits the PDF into page batches, digests each batch, and merges the results. */
+async function digestTextbookBatched(
+  input: { fileName?: string; fileData: string },
+  apiKey: string,
+): Promise<string> {
+  const fileName = input.fileName ?? 'textbook.pdf'
+  let doc: PDFDocument
+  try {
+    doc = await PDFDocument.load(input.fileData)
+  } catch {
+    throw new Error('Could not read this textbook PDF. Please try a smaller file.')
+  }
+  const totalPages = doc.getPageCount()
+  if (totalPages === 0) throw new Error('No pages found in this PDF.')
+
+  const digests: string[] = []
+  for (let start = 0; start < totalPages; start += DIGEST_BATCH_PAGES) {
+    const end = Math.min(start + DIGEST_BATCH_PAGES, totalPages)
+    const subset = await PDFDocument.create()
+    const indices: number[] = []
+    for (let index = start; index < end; index += 1) indices.push(index)
+    const pages = await subset.copyPages(doc, indices)
+    for (const page of pages) subset.addPage(page)
+    const batchBase64 = await subset.saveAsBase64()
+    try {
+      const digest = await digestPageRange(apiKey, fileName, batchBase64, `${start + 1}-${end}`)
+      if (digest.trim()) digests.push(digest.trim())
+    } catch (error) {
+      // A single failing batch should not discard the rest of the PDF.
+      console.warn(`[Studdi] Textbook digest failed for pages ${start + 1}-${end}.`, error)
+    }
+  }
+  if (digests.length === 0) throw new Error('No usable reference content was found in this PDF.')
+  return mergeDigestLines(digests).slice(0, 4000)
+}
+
 /** Summarises an uploaded textbook PDF into a compact, reusable reference digest. */
 export async function digestTextbook(
   input: { fileName?: string; fileData: string },
   apiKey: string,
 ): Promise<string> {
-  const prompt = [
-    'You are a board exam reviewer building a compact study reference from an uploaded textbook PDF.',
-    `Source file: ${input.fileName ?? 'textbook.pdf'}`,
-    '',
-    'Extract a dense, exam-ready reference digest (maximum 3000 characters):',
-    '- The chapter/section outline and key terminology with formal definitions.',
-    '- Core principles, laws and the most useful equations INCLUDING equivalent and derived forms, written in plain Unicode with braced subscripts (no LaTeX, no backslashes, upright stacked fractions via numerator/denominator).',
-    '- Conditions of applicability, units, common exam traps and typical problem types.',
-    '- Preserve the textbook terminology and notation; do not write quiz questions and do not copy long passages verbatim.',
-    '',
-    'Return ONLY a JSON object matching the response schema.',
-  ].join('\n')
-
-  return requestWithFallback(
-    [
-      { text: prompt },
-      { inline_data: { mime_type: 'application/pdf', data: input.fileData } },
-    ],
-    apiKey,
-    digestSchema,
-    4096,
-    (text) => {
-      let parsed: { referenceText?: unknown }
-      try {
-        parsed = JSON.parse(stripCodeFence(text)) as typeof parsed
-      } catch {
-        throw new Error('Could not read this textbook PDF. Please try a smaller file.')
-      }
-      const digest = typeof parsed.referenceText === 'string' ? parsed.referenceText.trim().slice(0, 4000) : ''
-      if (!digest) throw new Error('No usable reference content was found in this PDF.')
-      return digest
-    },
-  )
+  return digestTextbookBatched(input, apiKey)
 }

@@ -15,7 +15,7 @@ import type { SourceTextbook } from '../lib/types'
 import { cn } from '../lib/utils'
 import { Badge } from './ui'
 
-const MAX_TEXTBOOK_FILE_BYTES = 2_800_000
+const MAX_TEXTBOOK_FILE_BYTES = 20 * 1024 * 1024
 const MAX_REFERENCE_CHARS = 12_000
 
 /** Base64-encode bytes without pulling pdf-lib into the main bundle. */
@@ -81,7 +81,7 @@ export function SourceTextbooksSection() {
     setError(null)
     setNotice(null)
     if (file.size > MAX_TEXTBOOK_FILE_BYTES) {
-      setError('Textbook file is too large. Please use a file under 2.8 MB.')
+      setError('Textbook file is too large. Please use a file under 20 MB.')
       return
     }
     try {
