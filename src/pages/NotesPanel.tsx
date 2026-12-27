@@ -27,7 +27,7 @@ import { Badge, EmptyState } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { requestGeneratedNote } from '../lib/gemini'
-import { createId } from '../lib/local'
+import { createId, readLocal, writeLocal } from '../lib/local'
 import type { NoteBlock, NoteBlockType, ProgramId, StudyNote } from '../lib/types'
 import { braceIndices, formatCaption, normalizeEquationCaption } from '../lib/mathText'
 import { friendlyStudyMessage } from '../lib/userMessages'
@@ -151,6 +151,79 @@ type NoteDuplicateFingerprint = {
   subtopicKeys: string[]
   subtopicTokens: Set<string>[]
   formulaKeys: string[]
+}
+
+function fingerprintNote(title: string, label: string | undefined, blocks: NoteBlock[]): NoteDuplicateFingerprint {
+  const text = [title, label ?? '', ...blocks.flatMap((block) => [block.content, block.caption ?? ''])].join(' ')
+  const subtopics = blocks.filter((block) => block.heading).map((block) => block.content).filter(Boolean)
+  const fallbackSubtopic = label && noteDedupKey(label) !== noteDedupKey(title) ? [label] : []
+  return {
+    titleKey: noteDedupKey(title),
+    titleTokens: noteMeaningTokens(title),
+    bodyKey: noteDedupKey(text),
+    bodyTokens: noteMeaningTokens(text),
+    phrases: notePhrases(text),
+    subtopicKeys: [...subtopics, ...fallbackSubtopic].map(noteDedupKey).filter(Boolean),
+    subtopicTokens: [...subtopics, ...fallbackSubtopic].map(noteMeaningTokens).filter((tokens) => tokens.size > 0),
+    formulaKeys: blocks
+      .filter((block) => block.type === 'equation')
+      .map((block) => noteFormulaKey(`${block.content} ${block.caption ?? ''}`))
+      .filter((formula) => formula.length >= 3),
+  }
+}
+
+function isDuplicateFingerprint(
+  candidate: NoteDuplicateFingerprint,
+  cards: NoteDuplicateFingerprint[],
+): boolean {
+  return cards.some((card) => {
+    if (candidate.titleKey && candidate.titleKey === card.titleKey) return true
+    if (candidate.bodyKey && candidate.bodyKey === card.bodyKey) return true
+    const titleShared = setSharedCount(candidate.titleTokens, card.titleTokens)
+    if (titleShared >= 2 && tokenOverlap(candidate.titleTokens, card.titleTokens) >= 0.6) return true
+
+    const matchingSubtopics = candidate.subtopicTokens.filter((candidateSubtopic) =>
+      card.subtopicTokens.some((savedSubtopic) => {
+        const shared = setSharedCount(candidateSubtopic, savedSubtopic)
+        return shared >= 2 && tokenOverlap(candidateSubtopic, savedSubtopic) >= 0.6
+      }),
+    ).length
+    if (matchingSubtopics >= 1 && matchingSubtopics >= Math.max(1, Math.ceil(candidate.subtopicTokens.length * 0.5))) return true
+
+    const sharedFormulas = candidate.formulaKeys.filter((formula) => card.formulaKeys.includes(formula)).length
+    if (sharedFormulas > 0 && candidate.formulaKeys.length <= card.formulaKeys.length + 1) return true
+
+    const bodyShared = setSharedCount(candidate.bodyTokens, card.bodyTokens)
+    const bodyOverlap = tokenOverlap(candidate.bodyTokens, card.bodyTokens)
+    const sharedPhrases = setSharedCount(candidate.phrases, card.phrases)
+    const phraseSimilarity = phraseOverlap(candidate.phrases, card.phrases)
+    if (bodyShared >= 5 && bodyOverlap >= 0.58) return true
+    if (bodyShared >= 4 && bodyOverlap >= 0.45 && sharedPhrases >= 2 && phraseSimilarity >= 0.4) return true
+    return false
+  })
+}
+
+/** Conservative check used to prioritise question/flashcard sources not yet covered by saved notes. */
+function isSourceCoveredByNotes(
+  source: { prompt: string; explanation: string },
+  savedFingerprints: NoteDuplicateFingerprint[],
+): boolean {
+  const text = `${source.prompt} ${source.explanation}`
+  const key = noteDedupKey(text)
+  const tokens = noteMeaningTokens(text)
+  const phrases = notePhrases(text)
+  if (tokens.size < 2) return false
+  return savedFingerprints.some((card) => {
+    if (key && key === card.bodyKey) return true
+    const shared = setSharedCount(tokens, card.bodyTokens)
+    if (shared >= 3 && tokenOverlap(tokens, card.bodyTokens) >= 0.6) return true
+    const sharedPhrases = setSharedCount(phrases, card.phrases)
+    return sharedPhrases >= 2 && phraseOverlap(phrases, card.phrases) >= 0.45
+  })
+}
+
+function noteSourceCursorKey(userId: string, topicId: string): string {
+  return `note-source-cursor:${userId}:${topicId}`
 }
 
 function LabelFilterDropdown({
@@ -315,11 +388,28 @@ export function NotesPanel() {
     }
     setBusy(true)
     try {
+      // Prioritise question/flashcard sources whose concepts are not yet covered by
+      // saved note cards, and rotate through them between fetches so repeated clicks
+      // send a new batch instead of the same first few questions every time.
+      const savedCards = topicNotes.map((note) => fingerprintNote(note.title, note.label, note.blocks))
+      const uncoveredSources = noteSource.filter((item) => !isSourceCoveredByNotes(item, savedCards))
+      const coveredSources = noteSource.filter((item) => isSourceCoveredByNotes(item, savedCards))
+      const cursorKey = noteSourceCursorKey(user?.id ?? 'anonymous', activeTopicId)
+      const offset = uncoveredSources.length > 0
+        ? ((readLocal<number>(cursorKey, 0) % uncoveredSources.length) + uncoveredSources.length) % uncoveredSources.length
+        : 0
+      const prioritizedSources = uncoveredSources.length > 0
+        ? [...uncoveredSources.slice(offset), ...uncoveredSources.slice(0, offset), ...coveredSources]
+        : noteSource
+      if (uncoveredSources.length > 0) {
+        writeLocal(cursorKey, (offset + 3) % uncoveredSources.length)
+      }
+
       const generated = await requestGeneratedNote({
         programName: catalog.programs.find((item) => item.id === programId)?.name ?? programId,
         subjectName: catalog.subjects.find((item) => item.id === activeSubjectId)?.name ?? 'Subject',
         topicName: catalog.topics.find((item) => item.id === activeTopicId)?.name ?? 'Topic',
-        questions: noteSource,
+        questions: prioritizedSources,
         existingNotes: topicNotes.map((note) => ({
           title: note.title,
           label: note.label,
@@ -348,25 +438,6 @@ export function NotesPanel() {
           })()
       // The model receives saved cards as context, but enforce the same rule in
       // the client so a repeated section can never be stored accidentally.
-      const fingerprintNote = (title: string, label: string | undefined, blocks: NoteBlock[]): NoteDuplicateFingerprint => {
-        const text = [title, label ?? '', ...blocks.flatMap((block) => [block.content, block.caption ?? ''])].join(' ')
-        const subtopics = blocks.filter((block) => block.heading).map((block) => block.content).filter(Boolean)
-        const fallbackSubtopic = label && noteDedupKey(label) !== noteDedupKey(title) ? [label] : []
-        return {
-          titleKey: noteDedupKey(title),
-          titleTokens: noteMeaningTokens(title),
-          bodyKey: noteDedupKey(text),
-          bodyTokens: noteMeaningTokens(text),
-          phrases: notePhrases(text),
-          subtopicKeys: [...subtopics, ...fallbackSubtopic].map(noteDedupKey).filter(Boolean),
-          subtopicTokens: [...subtopics, ...fallbackSubtopic].map(noteMeaningTokens).filter((tokens) => tokens.size > 0),
-          formulaKeys: blocks
-            .filter((block) => block.type === 'equation')
-            .map((block) => noteFormulaKey(`${block.content} ${block.caption ?? ''}`))
-            .filter((formula) => formula.length >= 3),
-        }
-      }
-      const savedCards = topicNotes.map((note) => fingerprintNote(note.title, note.label, note.blocks))
       const acceptedSections: NoteDuplicateFingerprint[] = []
       const freshSections = sections.filter((section) => {
         const blocks: NoteBlock[] = section.subtopics.flatMap((subtopic) => [
@@ -374,32 +445,7 @@ export function NotesPanel() {
           ...subtopic.blocks,
         ])
         const candidate = fingerprintNote(section.sectionTitle, undefined, blocks)
-        const isDuplicate = [...savedCards, ...acceptedSections].some((card) => {
-          if (candidate.titleKey && candidate.titleKey === card.titleKey) return true
-          if (candidate.bodyKey && candidate.bodyKey === card.bodyKey) return true
-          const titleShared = setSharedCount(candidate.titleTokens, card.titleTokens)
-          if (titleShared >= 2 && tokenOverlap(candidate.titleTokens, card.titleTokens) >= 0.6) return true
-
-          const matchingSubtopics = candidate.subtopicTokens.filter((candidateSubtopic) =>
-            card.subtopicTokens.some((savedSubtopic) => {
-              const shared = setSharedCount(candidateSubtopic, savedSubtopic)
-              return shared >= 2 && tokenOverlap(candidateSubtopic, savedSubtopic) >= 0.6
-            }),
-          ).length
-          if (matchingSubtopics >= 1 && matchingSubtopics >= Math.max(1, Math.ceil(candidate.subtopicTokens.length * 0.5))) return true
-
-          const sharedFormulas = candidate.formulaKeys.filter((formula) => card.formulaKeys.includes(formula)).length
-          if (sharedFormulas > 0 && candidate.formulaKeys.length <= card.formulaKeys.length + 1) return true
-
-          const bodyShared = setSharedCount(candidate.bodyTokens, card.bodyTokens)
-          const bodyOverlap = tokenOverlap(candidate.bodyTokens, card.bodyTokens)
-          const sharedPhrases = setSharedCount(candidate.phrases, card.phrases)
-          const phraseSimilarity = phraseOverlap(candidate.phrases, card.phrases)
-          if (bodyShared >= 5 && bodyOverlap >= 0.58) return true
-          if (bodyShared >= 4 && bodyOverlap >= 0.45 && sharedPhrases >= 2 && phraseSimilarity >= 0.4) return true
-          return false
-        })
-        if (isDuplicate) return false
+        if (isDuplicateFingerprint(candidate, [...savedCards, ...acceptedSections])) return false
         acceptedSections.push(candidate)
         return true
       })
@@ -441,9 +487,15 @@ export function NotesPanel() {
       for (const note of created) {
         await storeNote(note)
       }
+      const duplicatesSkipped = sections.length - freshSections.length
+      const allBankSourcesCovered = noteSource.length > 0 && uncoveredSources.length === 0
       setNotice(created.length > 0
-        ? `Created ${created.length} new section card${created.length === 1 ? '' : 's'} with ${totalSubtopics} subtopic${totalSubtopics === 1 ? '' : 's'}. Review and verify each one.`
-        : 'Those note sections are already saved for this topic. No duplicate cards were added.')
+        ? `Created ${created.length} new section card${created.length === 1 ? '' : 's'} with ${totalSubtopics} subtopic${totalSubtopics === 1 ? '' : 's'}.${duplicatesSkipped > 0 ? ` Skipped ${duplicatesSkipped} duplicate section${duplicatesSkipped === 1 ? '' : 's'}.` : ''} Review and verify each one.`
+        : sections.length === 0
+          ? 'The System returned no new note sections for this topic. Please try fetching again.'
+          : allBankSourcesCovered
+            ? `Every question-bank and flashcard concept for this topic is already covered by your saved note cards, so no duplicate cards were added.${activeReferences.length > 0 ? ' If your source textbooks still have uncovered areas, fetch again for different textbook sections.' : ''}`
+            : `The fetched sections repeated concepts already saved for this topic, so no duplicate cards were added.${uncoveredSources.length > 0 ? ' Uncovered questions and concepts still remain — fetching again will prioritise a different set of sources.' : ' Try fetching again to target uncovered textbook areas.'}`)
     } catch (cause) {
       setError(friendlyStudyMessage(cause, 'The study assistant could not prepare these concepts. Please try again.'))
     } finally {

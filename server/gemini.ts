@@ -952,6 +952,7 @@ export async function generateStudyNote(input: NoteGenerationInput, apiKey: stri
     ...(existingNotes.length > 0
       ? [
           'Before returning each section, perform a semantic coverage check against every saved card above. Treat a renamed, reordered or paraphrased definition, formula, relationship, classification, process or worked principle as the same covered idea. If a proposed section would teach substantially the same idea or repeat the same equation family, omit it and choose a genuinely uncovered section. Saved cards may be verified or unverified; both are protected from duplication.',
+          'PRIORITISE NEW MATERIAL: build sections first from the supplied question-bank entries, flashcards and textbook passages whose concepts are not represented in the saved cards above. Do not keep returning the same covered concepts under a new heading. If there are still uncovered areas in the supplied sources or textbook, cover those rather than repeating saved cards.',
         ]
       : []),
     '',

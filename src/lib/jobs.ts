@@ -775,7 +775,7 @@ export interface FlashcardJobInput {
 let flashcardController: AbortController | null = null
 
 function normaliseFront(value: string): string {
-  return value.toLowerCase().replace(/\s+/g, ' ').trim()
+  return normalisePrompt(value)
 }
 
 export function startFlashcardJob(input: FlashcardJobInput): void {
@@ -867,8 +867,16 @@ export async function saveFlashcardJob(
 ): Promise<void> {
   const cards = state.flashcards.cards
   if (cards.length === 0) return
-  patchFlashcards({ saving: true })
-  await persist(cards)
+  patchFlashcards({ saving: true, error: null })
+  try {
+    await persist(cards)
+  } catch (cause) {
+    patchFlashcards({
+      saving: false,
+      error: friendlyStudyMessage(cause, 'Your flashcards could not be saved right now. Please try again.'),
+    })
+    return
+  }
   patchFlashcards({ saving: false, saved: true, cards: [] })
 }
 
