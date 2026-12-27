@@ -173,14 +173,7 @@ export function Organize() {
   const taskListRows = useMemo(() => {
     const rows: TaskListRow[] = []
     for (const task of sortedTasks) {
-      if (isRepeatingTask(task)) {
-        // Render individual row for repeating tasks so they remain
-        // clickable, editable and deletable. The taskDisplayDate logic
-        // handles advancing the date when the card is completed.
-        rows.push({ id: task.id, node: taskRow(task) })
-        continue
-      }
-      if (!task.done) rows.push({ id: task.id, node: taskRow(task) })
+      rows.push({ id: task.id, node: taskRow(task) })
     }
     return rows
   }, [sortedTasks, settings.timeFormat24])
