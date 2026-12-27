@@ -23,6 +23,36 @@ import type {
 
 type DbRow = Record<string, any>
 
+const SUPABASE_PAGE_SIZE = 1000
+
+/**
+ * PostgREST caps a single select at 1000 rows by default. Page through ordered
+ * results so large question banks and flashcard decks load completely on every
+ * device, regardless of how many entries exist.
+ */
+async function selectAll(
+  table: string,
+  columns = '*',
+): Promise<{ data: DbRow[] | null; error: { message: string } | null }> {
+  const client = supabase
+  if (!client) return { data: null, error: { message: 'Not configured' } }
+  const rows: DbRow[] = []
+  let offset = 0
+  for (;;) {
+    const { data, error } = await client
+      .from(table)
+      .select(columns)
+      .order('id', { ascending: true })
+      .range(offset, offset + SUPABASE_PAGE_SIZE - 1)
+    if (error) return { data: null, error }
+    const batch = (data ?? []) as DbRow[]
+    rows.push(...batch)
+    if (batch.length < SUPABASE_PAGE_SIZE) break
+    offset += SUPABASE_PAGE_SIZE
+  }
+  return { data: rows, error: null }
+}
+
 /** Supabase columns are snake_case; the app models are camelCase. */
 function mapProgram(row: DbRow): Program {
   return {
@@ -203,11 +233,11 @@ export async function getCatalog(userId: string): Promise<Catalog> {
 
   try {
     const [programs, subjects, topics, questions, flashcards] = await Promise.all([
-      supabase.from('programs').select('*'),
-      supabase.from('subjects').select('*'),
-      supabase.from('topics').select('*'),
-      supabase.from('questions').select('*'),
-      supabase.from('flashcards').select('*'),
+      selectAll('programs'),
+      selectAll('subjects'),
+      selectAll('topics'),
+      selectAll('questions'),
+      selectAll('flashcards'),
     ])
 
     const results = [programs, subjects, topics, questions, flashcards]
@@ -244,7 +274,7 @@ export async function addQuestions(questions: Question[], userId: string): Promi
   ]
   if (supabase) {
     try {
-      const { data } = await supabase.from('questions').select('prompt')
+      const { data } = await selectAll('questions', 'prompt')
       if (data) {
         known.push(...data.map((row) => ({ prompt: row.prompt } as Question)))
       }
@@ -320,7 +350,7 @@ export async function addFlashcards(cards: Flashcard[], userId: string): Promise
   ]
   if (supabase) {
     try {
-      const { data } = await supabase.from('flashcards').select('front')
+      const { data } = await selectAll('flashcards', 'front')
       if (data) {
         known.push(...data.map((row) => ({ front: row.front } as Flashcard)))
       }
