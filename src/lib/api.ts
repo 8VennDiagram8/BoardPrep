@@ -1,4 +1,5 @@
 import { seedCatalog } from '../data/seed'
+import { DEFAULT_SETTINGS, type StudySettings } from './types'
 import { createId, readLocal, removeLocal, writeLocal } from './local'
 import { supabase } from './supabase'
 import type {
@@ -51,6 +52,33 @@ async function selectAll(
     offset += SUPABASE_PAGE_SIZE
   }
   return { data: rows, error: null }
+}
+
+/** Loads the account's saved preferences from the server, falling back to local settings. */
+export async function getSettings(userId: string, fallback: StudySettings): Promise<StudySettings> {
+  if (!supabase || !userId || userId === 'anonymous') return fallback
+  try {
+    const { data } = await supabase
+      .from('profiles')
+      .select('settings')
+      .eq('id', userId)
+      .maybeSingle()
+    const remote = data?.settings as Partial<StudySettings> | null
+    if (remote && typeof remote === 'object') return { ...DEFAULT_SETTINGS, ...remote }
+  } catch {
+    /* Offline fallback keeps local preferences usable. */
+  }
+  return fallback
+}
+
+/** Persists preferences on the server so every device shares the same settings. */
+export async function saveSettings(userId: string, settings: StudySettings): Promise<void> {
+  if (!supabase || !userId || userId === 'anonymous') return
+  try {
+    await supabase.from('profiles').update({ settings }).eq('id', userId)
+  } catch {
+    /* Local copy is already saved. */
+  }
 }
 
 /** Supabase columns are snake_case; the app models are camelCase. */

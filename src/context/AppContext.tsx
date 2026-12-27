@@ -31,6 +31,7 @@ import {
   getStudySessions,
   getStudyTargets,
   getSelectedTextbookIds,
+  getSettings,
   getSourceTextbooks,
   getTodos,
   deleteSourceTextbook,
@@ -39,6 +40,7 @@ import {
   saveAttempt,
   saveNote,
   saveNoteOrder,
+  saveSettings,
   saveStudyTargets,
   saveTodo,
   submitFeedback,
@@ -233,7 +235,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       getStudySessions(userId),
       getStudyTargets(userId),
       getSourceTextbooks(userId),
-    ]).then(([nextCatalog, nextAttempts, examDates, todos, events, feedback, notes, sessions, targets, textbooks]) => {
+      getSettings(userId, loadSettings(userId)),
+    ]).then(([nextCatalog, nextAttempts, examDates, todos, events, feedback, notes, sessions, targets, textbooks, remoteSettings]) => {
       // A save can finish while this initial load is in flight.
       // Do not let a stale response erase newly saved data.
       if (!active || requestId !== catalogRequestRef.current) return
@@ -257,8 +260,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })
       setStudyTargetsState(targets)
       setSourceTextbooks(textbooks)
-      // Preferences are stored per account, not shared across the browser.
-      setSettings(loadSettings(userId))
+      // Preferences are shared across the account's devices, with local fallback.
+      setSettings(remoteSettings)
       setSettingsOwner(userId)
       setSelectedIds(getSelectedTextbookIds(userId))
       setLoadingAttempts(false)
@@ -330,6 +333,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           break
         case 'profiles':
           void refreshProfile()
+          void getSettings(userId, loadSettings(userId)).then(setSettings)
           break
       }
     }
@@ -389,6 +393,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSettings((current) => {
       const next = { ...current, ...patch }
       publishClientState(userId, 'settings', next)
+      void saveSettings(userId, next)
       return next
     })
   }, [userId])
