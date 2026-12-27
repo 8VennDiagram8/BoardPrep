@@ -61,7 +61,6 @@ export function TaskEventModal({
   function submit(event: FormEvent) {
     event.preventDefault()
     if (readOnly || !title.trim() || !date) return
-    if (isTask && repeat !== 'none' && !endDate) return
     if (isTask && repeat === 'weekly' && repeatDays.length === 0) return
     onSubmit({
       title: title.trim(),
@@ -70,7 +69,7 @@ export function TaskEventModal({
       notes: notes.trim(),
       programId: programId || null,
       repeat,
-      endDate: isTask && repeat !== 'none' ? endDate : undefined,
+      endDate: isTask && repeat !== 'none' && endDate ? endDate : undefined,
       repeatDays: isTask && repeat === 'weekly' ? repeatDays : undefined,
     })
     onClose()
@@ -158,14 +157,13 @@ export function TaskEventModal({
           )}
           {isTask && repeat !== 'none' && (
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-muted">End date</span>
+              <span className="mb-1.5 block text-xs font-semibold text-muted">End date (optional)</span>
               <input
                 className="input"
                 type="date"
                 value={endDate}
                 disabled={readOnly}
                 onChange={(event) => setEndDate(event.target.value)}
-                required
               />
             </label>
           )}
