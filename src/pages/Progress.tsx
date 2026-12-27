@@ -127,7 +127,7 @@ export function Progress() {
       return a.mastery.accuracy - b.mastery.accuracy
     })
 
-  const history = showAllHistory ? attempts : attempts.slice(0, 8)
+  const history = showAllHistory ? attempts : attempts.slice(0, 5)
 
   if (loadingAttempts) {
     return (
@@ -373,13 +373,13 @@ export function Progress() {
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-line p-5">
               <h2 className="heading text-base">Session history</h2>
-              {attempts.length > 8 && (
+              {attempts.length > 5 && (
                 <button type="button" className="btn btn-ghost !text-xs" onClick={() => setShowAllHistory((value) => !value)}>
                   {showAllHistory ? 'Show less' : 'View all'}
                 </button>
               )}
             </div>
-            <div className="divide-y divide-line">
+            <div className={cn('divide-y divide-line', history.length > 5 && 'scrollbar-thin max-h-[360px] overflow-y-auto')}>
               {history.map((attempt) => {
                 const score = percent(attempt.score, attempt.total)
                 return (
@@ -422,7 +422,7 @@ export function Progress() {
                 </p>
               </div>
             ) : (
-              <div className="scrollbar-thin max-h-80 divide-y divide-line overflow-y-auto">
+              <div className={cn('divide-y divide-line', studySessions.length > 5 && 'scrollbar-thin max-h-[360px] overflow-y-auto')}>
                 {[...studySessions]
                   .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
                   .map((session) => (

@@ -76,7 +76,7 @@ export function Dashboard() {
     .map((item) => ({ topic: item, mastery: topicMastery(item.id) }))
     .filter((item) => item.mastery.answered > 0)
     .sort((a, b) => a.mastery.accuracy - b.mastery.accuracy)
-    .slice(0, 3)
+    .slice(0, 10)
 
   const nextExam = examDates
     .filter((item) => new Date(item.date).getTime() > Date.now())
@@ -438,7 +438,7 @@ export function Dashboard() {
               action={isGuest ? undefined : <Link to="/practice" className="btn btn-primary !text-xs">Take a drill <ArrowRight size={15} /></Link>}
             />
           ) : (
-            <div className="-mx-2 divide-y divide-line sm:-mx-3">
+            <div className={cn('-mx-2 divide-y divide-line sm:-mx-3', weakTopics.length > 5 && 'scrollbar-thin max-h-[360px] overflow-y-auto pr-1')}>
               {weakTopics.map(({ topic: item, mastery }) => {
                 const parentSubject = subject(item.subjectId)
                 const styles = accentStyles[program(item.programId)?.accent ?? 'indigo']
@@ -483,8 +483,8 @@ export function Dashboard() {
           {attempts.length === 0 ? (
             <EmptyState icon="📈" title="Nothing here yet" description="Your completed drills and mock exams will appear here." />
           ) : (
-            <div className="-mx-2 divide-y divide-line sm:-mx-3">
-              {attempts.slice(0, 4).map((attempt) => {
+            <div className={cn('-mx-2 divide-y divide-line sm:-mx-3', attempts.slice(0, 10).length > 5 && 'scrollbar-thin max-h-[360px] overflow-y-auto pr-1')}>
+              {attempts.slice(0, 10).map((attempt) => {
                 const item = program(attempt.programId)
                 const styles = accentStyles[item?.accent ?? 'indigo']
                 const score = percent(attempt.score, attempt.total)
