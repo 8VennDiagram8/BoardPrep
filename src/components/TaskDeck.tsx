@@ -1,4 +1,4 @@
-﻿import { Check, Clock3 } from 'lucide-react'
+﻿import { Check, Clock3, Trash2 } from 'lucide-react'
 import type { StudyTask } from '../lib/types'
 import { cn, formatTime, taskDisplayDate } from '../lib/utils'
 import { DateChip } from './DateChip'
@@ -10,6 +10,8 @@ interface TaskDeckProps {
   onToggle?: (id: string) => void
   /** Open editor for a task. */
   onEdit?: (task: StudyTask) => void
+  /** Delete the top task. */
+  onDelete?: (id: string) => void
   timeFormat24?: boolean
   /** Local today key (YYYY-MM-DD) for overdue/today styling. */
   todayKey?: string
@@ -24,7 +26,7 @@ function deckDayLabel(key: string): string {
 }
 
 /** A stacked deck of task cards occupying one list slot. Earliest is on top. */
-export function TaskDeck({ tasks, onToggle, onEdit, timeFormat24 = false, todayKey, completed = false }: TaskDeckProps) {
+export function TaskDeck({ tasks, onToggle, onEdit, onDelete, timeFormat24 = false, todayKey, completed = false }: TaskDeckProps) {
   const visible = tasks.slice(0, 3)
   const height = 74 + (visible.length - 1) * CARD_OFFSET
 
@@ -96,6 +98,17 @@ export function TaskDeck({ tasks, onToggle, onEdit, timeFormat24 = false, todayK
                 </div>
               </div>
               <DateChip date={displayDate} label={deckDayLabel(displayDate)} tone="task" isToday={isToday} />
+              {onDelete && isTop && (
+                <button
+                  type="button"
+                  onClick={() => onDelete(task.id)}
+                  className="btn btn-ghost size-7 !px-0"
+                  title="Delete task"
+                  aria-label="Delete task"
+                >
+                  <Trash2 size={13} />
+                </button>
+              )}
             </div>
           </div>
         )

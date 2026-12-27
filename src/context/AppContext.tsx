@@ -509,6 +509,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return
       }
 
+      // Undo a completed series occurrence: restore it to pending and remove the
+      // advanced pending master for the same series so it returns to its own date.
+      if (task.done && task.seriesId) {
+        const restored: StudyTask = { ...task, done: false }
+        const duplicatePending = todos.filter(
+          (item) => !item.done && item.id !== task.id && (item.seriesId ?? item.id) === task.seriesId,
+        )
+        setTodos((current) => [
+          ...current.filter((item) => item.id !== task.id && !duplicatePending.some((d) => d.id === item.id)),
+          restored,
+        ])
+        await saveTodo(restored, userId)
+        await Promise.all(duplicatePending.map((item) => deleteTodo(item.id, userId)))
+        return
+      }
+
       const updated = { ...task, done: !task.done }
       await saveTodo(updated, userId)
       setTodos((current) => current.map((item) => (item.id === id ? updated : item)))

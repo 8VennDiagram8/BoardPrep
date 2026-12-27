@@ -487,6 +487,7 @@ export function Organize() {
                   tasks={slot.tasks}
                   onToggle={(id) => void toggleTodo(id)}
                   onEdit={(task) => openEditor('task', task)}
+                  onDelete={(id) => void removeTodo(id)}
                   timeFormat24={settings.timeFormat24}
                   todayKey={today}
                 />
@@ -523,7 +524,9 @@ export function Organize() {
                       <TaskDeck
                         key={slot.id}
                         tasks={slot.tasks}
+                        onToggle={(id) => void toggleTodo(id)}
                         onEdit={(task) => openEditor('task', task)}
+                        onDelete={(id) => void removeTodo(id)}
                         timeFormat24={settings.timeFormat24}
                         todayKey={today}
                         completed
