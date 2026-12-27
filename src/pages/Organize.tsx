@@ -495,15 +495,16 @@ export function Organize() {
                 <div key={slot.id}>{taskRow(slot.task)}</div>
               ),
             )}
-            {pendingSlots.length === 0 && (
+            {Array.from({ length: Math.max(0, 5 - pendingSlots.length) }, (_, index) => (
               <button
+                key={`task-placeholder-${index}`}
                 type="button"
                 onClick={() => setModal('task')}
-                className="flex h-[76px] w-full items-center justify-center rounded-xl border border-dashed border-line text-[0.7rem] text-muted/80 transition hover:border-brand-400 hover:text-ink"
+                className="flex h-[76px] w-full shrink-0 items-center justify-center rounded-xl border border-dashed border-line text-[0.7rem] text-muted/80 transition hover:border-brand-400 hover:text-ink"
               >
                 Add a task
               </button>
-            )}
+            ))}
           </div>
 
           {completedSlots.length > 0 && (
