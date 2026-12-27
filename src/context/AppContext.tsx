@@ -49,6 +49,7 @@ import {
 } from '../lib/api'
 import { subscribeTextbookUpdates } from '../lib/jobs'
 import { readLocal, removeLocal, writeLocal } from '../lib/local'
+import { publishClientState, subscribeAccountRealtime, type SyncTable } from '../lib/realtime'
 import { DEFAULT_SETTINGS } from '../lib/types'
 import type {
   Attempt,
@@ -186,7 +187,7 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null)
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, refreshProfile } = useAuth()
   const userId = user?.id ?? 'anonymous'
   const isAdmin = Boolean(user?.isAdmin) || user?.email?.toLowerCase() === 'venjrd@gmail.com'
   const feedbackAdmin = user?.email?.toLowerCase() === 'venjrd@gmail.com'
@@ -306,9 +307,113 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (selectedIds) setSelectedIds(selectedIds)
   }), [userId])
 
+  // Keep the web app and mobile PWA in sync in real time for the same account.
+  useEffect(() => {
+    if (userId === 'anonymous') return
+    const timers = new Map<SyncTable, ReturnType<typeof setTimeout>>()
+
+    const refreshFor = (table: SyncTable) => {
+      switch (table) {
+        case 'programs':
+        case 'subjects':
+        case 'topics':
+        case 'questions':
+        case 'flashcards': {
+          catalogRequestRef.current += 1
+          void getCatalog(userId).then((next) => setCatalog(next))
+          break
+        }
+        case 'attempts':
+          void getAttempts(userId).then(setAttempts)
+          break
+        case 'exam_dates':
+          void getExamDates(userId).then(setExamDates)
+          break
+        case 'todos':
+          void getTodos(userId).then(setTodos)
+          break
+        case 'events':
+          void getEvents(userId).then(setEvents)
+          break
+        case 'study_sessions':
+          void getStudySessions(userId).then(setStudySessions)
+          break
+        case 'study_targets':
+          void getStudyTargets(userId).then(setStudyTargetsState)
+          break
+        case 'notes':
+          void getNotes(userId).then(setNotes)
+          break
+        case 'feedback':
+          void getFeedback(userId, feedbackAdmin).then(setFeedback)
+          break
+        case 'source_textbooks':
+          void getSourceTextbooks(userId).then(setSourceTextbooks)
+          break
+        case 'profiles':
+          void refreshProfile()
+          break
+      }
+    }
+
+    const unsubscribe = subscribeAccountRealtime(userId, {
+      onTableChange: (table) => {
+        const pending = timers.get(table)
+        if (pending) clearTimeout(pending)
+        timers.set(table, setTimeout(() => {
+          timers.delete(table)
+          refreshFor(table)
+        }, 150))
+      },
+      onClientState: (kind, value) => {
+        if (kind === 'settings') {
+          setSettings(value as StudySettings)
+        } else if (kind === 'selected-textbooks') {
+          const ids = Array.isArray(value) ? (value as string[]) : []
+          setSelectedIds(ids)
+          setSelectedTextbookIds(userId, ids)
+        } else if (kind === 'known') {
+          const known = Array.isArray(value) ? (value as string[]) : []
+          writeLocal(`known:${userId}`, known)
+          window.dispatchEvent(new CustomEvent('studdi:known-sync', { detail: known }))
+        }
+      },
+    })
+
+    // Same-browser tabs stay live even in demo/offline mode (localStorage only).
+    const suffix = `:${userId}`
+    const onStorage = (event: StorageEvent) => {
+      if (!event.key || !event.key.endsWith(suffix)) return
+      const key = event.key.slice(0, -suffix.length)
+      let parsed: unknown = null
+      if (event.newValue) {
+        try {
+          parsed = JSON.parse(event.newValue)
+        } catch {
+          return
+        }
+      }
+      if (key === 'studdi:settings') setSettings(parsed as StudySettings)
+      else if (key === 'studdi:selected-textbooks') setSelectedIds(Array.isArray(parsed) ? (parsed as string[]) : [])
+      else if (key === 'studdi:known') window.dispatchEvent(new CustomEvent('studdi:known-sync', { detail: parsed }))
+    }
+    window.addEventListener('storage', onStorage)
+
+    return () => {
+      unsubscribe()
+      window.removeEventListener('storage', onStorage)
+      for (const timer of timers.values()) clearTimeout(timer)
+      timers.clear()
+    }
+  }, [userId, feedbackAdmin, refreshProfile])
+
   const updateSettings = useCallback((patch: Partial<StudySettings>) => {
-    setSettings((current) => ({ ...current, ...patch }))
-  }, [])
+    setSettings((current) => {
+      const next = { ...current, ...patch }
+      publishClientState(userId, 'settings', next)
+      return next
+    })
+  }, [userId])
 
   const recordAttempt = useCallback(
     async (attempt: Attempt) => {
@@ -544,6 +649,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSelectedIds((current) => {
         const next = current.filter((selected) => selected !== id)
         setSelectedTextbookIds(userId, next)
+        publishClientState(userId, 'selected-textbooks', next)
         return next
       })
     },
@@ -554,6 +660,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (ids: string[]) => {
       setSelectedIds(ids)
       setSelectedTextbookIds(userId, ids)
+      publishClientState(userId, 'selected-textbooks', ids)
     },
     [userId],
   )

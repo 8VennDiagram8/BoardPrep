@@ -21,6 +21,7 @@ interface AuthContextValue {
   signOut: () => Promise<void>
   continueAsGuest: (name?: string) => void
   updateName: (name: string) => void
+  refreshProfile: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -163,6 +164,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user],
   )
 
+  const refreshProfile = useCallback(async () => {
+    if (!supabase) return
+    const { data } = await supabase.auth.getSession()
+    const next = await profileFromSession(data.session)
+    setUser(next)
+  }, [])
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -173,8 +181,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       continueAsGuest,
       updateName,
+      refreshProfile,
     }),
-    [user, loading, signIn, signUp, signOut, continueAsGuest, updateName],
+    [user, loading, signIn, signUp, signOut, continueAsGuest, updateName, refreshProfile],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -30,6 +30,7 @@ import {
   useJobs,
 } from '../lib/jobs'
 import { createId, readLocal, writeLocal } from '../lib/local'
+import { publishClientState } from '../lib/realtime'
 import type { Flashcard, ProgramId } from '../lib/types'
 import { cn, shuffle } from '../lib/utils'
 
@@ -56,6 +57,24 @@ function StudyPanel() {
 
   useEffect(() => {
     setKnown(readLocal<string[]>(`known:${ownerId}`, []))
+  }, [ownerId])
+
+  useEffect(() => {
+    const onKnownSync = (event: Event) => {
+      const next = (event as CustomEvent<string[] | null>).detail
+      setKnown(Array.isArray(next) ? next : [])
+    }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === `studdi:known:${ownerId}`) {
+        setKnown(readLocal<string[]>(`known:${ownerId}`, []))
+      }
+    }
+    window.addEventListener('studdi:known-sync', onKnownSync)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener('studdi:known-sync', onKnownSync)
+      window.removeEventListener('storage', onStorage)
+    }
   }, [ownerId])
 
   useEffect(() => {
@@ -96,6 +115,7 @@ function StudyPanel() {
     (next: string[]) => {
       setKnown(next)
       writeLocal(`known:${ownerId}`, next)
+      publishClientState(ownerId, 'known', next)
     },
     [ownerId],
   )
