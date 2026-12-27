@@ -13,15 +13,16 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DateChip } from '../components/DateChip'
 import { FixedSlotList } from '../components/FixedSlotList'
+import { TaskDeck } from '../components/TaskDeck'
 import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEventModal'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import type { CalendarEvent, StudyTask } from '../lib/types'
-import { cn, compareSchedule, formatDateKey, formatDuration, formatTime, localDateKey, percent, taskDisplayDate, taskOccurrenceDates } from '../lib/utils'
+import { cn, compareSchedule, formatDateKey, formatDuration, formatTime, isRepeatingTask, localDateKey, percent, taskDisplayDate, taskOccurrenceDates } from '../lib/utils'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -167,10 +168,51 @@ export function Organize() {
   const selectedExams = examsByDate.get(selectedDate) ?? []
 
   const sortedTasks = [...todos].sort(compareSchedule)
-  const isRepeatingTask = (task: StudyTask) =>
-    task.repeat === 'weekly' && Array.isArray(task.repeatDays) && task.repeatDays.length > 0
-  const activeTasks = sortedTasks.filter((task) => !task.done || isRepeatingTask(task))
-  const completedTasks = sortedTasks.filter((task) => task.done && !isRepeatingTask(task))
+  const completedTasks = sortedTasks.filter((task) => task.done)
+
+  const compareTaskDisplay = (a: StudyTask, b: StudyTask) =>
+    compareSchedule(
+      { date: taskDisplayDate(a), time: a.time },
+      { date: taskDisplayDate(b), time: b.time },
+    )
+
+  // Deck of pending repeating tasks: sorted by display date, earliest on top.
+  const deckTasks = sortedTasks
+    .filter((task) => isRepeatingTask(task) && !task.done)
+    .sort(compareTaskDisplay)
+
+  // Deck of completed repeating tasks (same deck treatment in the completed dropdown).
+  const completedDeckTasks = sortedTasks
+    .filter((task) => isRepeatingTask(task) && task.done)
+    .sort(compareTaskDisplay)
+
+  type TaskListRow = { id: string; node: ReactNode }
+  const taskListRows = useMemo(() => {
+    const rows: TaskListRow[] = []
+    let deckAdded = false
+    for (const task of sortedTasks) {
+      if (isRepeatingTask(task)) {
+        // All repeating task cards are stacked in one deck at the position
+        // of the earliest repeating task.
+        if (!deckAdded) {
+          rows.push({
+            id: '__deck__',
+            node: (
+              <TaskDeck
+                tasks={deckTasks}
+                onToggle={(id) => void toggleTodo(id)}
+                timeFormat24={settings.timeFormat24}
+              />
+            ),
+          })
+          deckAdded = true
+        }
+        continue
+      }
+      if (!task.done) rows.push({ id: task.id, node: taskRow(task) })
+    }
+    return rows
+  }, [sortedTasks, deckTasks, settings.timeFormat24])
   const sortedEvents = [...events].sort(compareSchedule)
   const upcomingEvents = sortedEvents.filter((event) => event.date >= today)
   const pastEvents = sortedEvents.filter((event) => event.date < today)
@@ -412,9 +454,9 @@ export function Organize() {
             </button>
           </div>
           <FixedSlotList
-            items={activeTasks}
-            getKey={(task) => task.id}
-            renderItem={taskRow}
+            items={taskListRows}
+            getKey={(row) => row.id}
+            renderItem={(row) => row.node}
             placeholder="Add a task"
             onPlaceholderClick={() => setModal('task')}
           />
@@ -431,7 +473,16 @@ export function Organize() {
                 Completed ({completedTasks.length})
               </button>
               {showCompleted && (
-                <div className="mt-2 space-y-2">{completedTasks.map(taskRow)}</div>
+                <div className="mt-2 space-y-2">
+                  {completedTasks.filter((task) => !isRepeatingTask(task)).map(taskRow)}
+                  {completedDeckTasks.length > 0 && (
+                    <TaskDeck
+                      tasks={completedDeckTasks}
+                      onToggle={(id) => void toggleTodo(id)}
+                      timeFormat24={settings.timeFormat24}
+                    />
+                  )}
+                </div>
               )}
             </div>
           )}

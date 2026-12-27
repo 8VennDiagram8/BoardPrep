@@ -89,8 +89,15 @@ export function Dashboard() {
   const todayKey = dateKey(now)
   const weekEndKey = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7))
   const upcomingTasks = todos
-    .filter((task) => !task.done && task.date <= weekEndKey)
-    .sort(compareSchedule)
+    .filter((task) => !task.done)
+    .map((task) => ({ task, display: taskDisplayDate(task) }))
+    .filter((item) => item.display <= weekEndKey)
+    .sort((a, b) =>
+      compareSchedule(
+        { date: a.display, time: a.task.time },
+        { date: b.display, time: b.task.time },
+      ),
+    )
   const upcomingEvents = events
     .filter((event) => event.date >= todayKey && event.date <= weekEndKey)
     .sort(compareSchedule)
@@ -259,14 +266,15 @@ export function Dashboard() {
             </h3>
             <FixedSlotList
               items={upcomingTasks}
-              getKey={(task) => task.id}
+              getKey={(item) => item.task.id}
               rowHeight={68}
               placeholder="Add a task"
               onPlaceholderClick={() => navigate('/organize')}
-              renderItem={(task) => {
-                const isToday = task.date === todayKey
+              renderItem={(item) => {
+                const task = item.task
+                const isToday = item.display === todayKey
                 // Only a task from an earlier day counts as overdue; today's tasks wait for the day to end.
-                const isOverdue = !task.done && task.date < todayKey
+                const isOverdue = !task.done && item.display < todayKey
                 return (
                   <button
                     type="button"
@@ -295,7 +303,7 @@ export function Dashboard() {
                       </span>
                       {task.notes && <span className="block truncate text-[0.65rem] text-muted/80">{task.notes}</span>}
                     </span>
-                    <DateChip date={task.date} label={shortDay(task.date)} tone="task" isToday={isToday} />
+                    <DateChip date={item.display} label={shortDay(item.display)} tone="task" isToday={isToday} />
                   </button>
                 )
               }}

@@ -1,6 +1,6 @@
 import { CalendarPlus, ListTodo, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
-import { taskDisplayDate } from '../lib/utils'
+import { effectiveTaskDate } from '../lib/utils'
 import type { ProgramId, TaskRepeat, TaskRepeatDay } from '../lib/types'
 
 export interface TaskEventFormValues {
@@ -63,8 +63,11 @@ export function TaskEventModal({
     event.preventDefault()
     if (readOnly || !title.trim() || !date) return
     if (isTask && repeat === 'weekly' && repeatDays.length === 0) return
+    // For weekly repetition the start date is only a starting point: the
+    // stored/displayed date becomes the earliest of the selected weekdays
+    // within the 7 days starting from it.
     const submittedDate = isTask && repeat === 'weekly'
-      ? taskDisplayDate({ repeat, repeatDays, date })
+      ? effectiveTaskDate({ repeat, repeatDays, date })
       : date
     onSubmit({
       title: title.trim(),

@@ -161,21 +161,35 @@ export function taskOccurrenceDates(task: {
     if (task.repeat === 'weekly') {
       const weekday = TASK_REPEAT_DAY_KEYS[current.getDay()]
       if (!task.repeatDays || !task.repeatDays.includes(weekday as TaskRepeatDayKey)) continue
+      result.push(formatDateKey(current))
     } else if (task.repeat === 'daily') {
       // every day
       result.push(formatDateKey(current))
     } else if (task.repeat === 'monthly') {
-      // same day each month, only first occurrence per month
-      if (offset !== 0) continue
+      // same day each month
+      if (current.getDate() !== startDate.getDate()) continue
       result.push(formatDateKey(current))
     } else if (task.repeat === 'yearly') {
-      // same day each year, only first occurrence
-      if (offset > 0) continue
+      // same month and day each year
+      if (current.getMonth() !== startDate.getMonth() || current.getDate() !== startDate.getDate()) continue
       result.push(formatDateKey(current))
     }
   }
 
   return result
+}
+
+/**
+ * Returns true when a task repeats (daily, weekly, monthly or yearly).
+ * Weekly tasks additionally require at least one selected repeat day.
+ */
+export function isRepeatingTask(task: {
+  repeat: TaskRepeat
+  repeatDays?: TaskRepeatDay[]
+}): boolean {
+  if (task.repeat === 'none') return false
+  if (task.repeat === 'weekly' && (!task.repeatDays || task.repeatDays.length === 0)) return false
+  return true
 }
 
 /**
@@ -191,6 +205,18 @@ export function taskDisplayDate(task: {
 }): string {
   if (task.repeat === 'none') {
     return task.date
+  }
+
+  // Weekly tasks: the start date is only a starting point. The display date
+  // is the earliest of the selected weekdays on or after it.
+  if (task.repeat === 'weekly' && task.repeatDays && task.repeatDays.length > 0) {
+    const first = effectiveTaskDate(task)
+    if (!task.done) return first
+    // task is done: advance to the next occurrence after the first one
+    const horizon = addDaysToKey(task.date, 365)
+    const dates = taskOccurrenceDates(task, horizon)
+    const next = dates.find((d) => d > first)
+    return next ?? first
   }
 
   const horizon = addDaysToKey(task.date, 365)
