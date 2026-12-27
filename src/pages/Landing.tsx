@@ -10,7 +10,6 @@ import {
   Layers3,
   NotebookPen,
   ShieldCheck,
-  Sparkles,
   Target,
   Timer,
   TrendingUp,
@@ -132,9 +131,6 @@ export function Landing() {
         <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-28">
           <div className="grid items-center gap-12 lg:grid-cols-[1.15fr_0.85fr]">
             <div>
-              <span className="chip mb-6">
-                <Sparkles size={13} /> Your exam deserves a real study system
-              </span>
               <h1 className="heading text-4xl leading-[1.1] sm:text-5xl lg:text-6xl">
                 Stop guessing what to study.{' '}
                 <span className="text-brand-600 dark:text-brand-400">Start passing with a plan.</span>
@@ -347,7 +343,7 @@ export function Landing() {
           <div className="pointer-events-none absolute -bottom-28 right-40 size-72 rounded-full bg-cyan-300/20 blur-3xl" />
           <div className="relative max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-semibold">
-              <Sparkles size={12} /> Your next chapter starts here
+              Your next chapter starts here
             </span>
             <h2 className="heading mt-6 text-3xl sm:text-4xl">The exam is coming. Be ready for it.</h2>
             <p className="mt-4 text-sm leading-relaxed text-white/85 sm:text-base">
