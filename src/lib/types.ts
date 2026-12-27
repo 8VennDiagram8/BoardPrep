@@ -128,6 +128,8 @@ export interface StudyTask {
   endDate?: string | null
   /** Weekdays to repeat on when repeat is "weekly". */
   repeatDays?: TaskRepeatDay[]
+  /** Links completed occurrences back to their repeating series master. */
+  seriesId?: string | null
   createdAt: string
 }
 

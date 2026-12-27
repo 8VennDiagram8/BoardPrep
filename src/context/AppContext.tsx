@@ -75,7 +75,7 @@ import type {
   Subject,
   Topic,
 } from '../lib/types'
-import { percent } from '../lib/utils'
+import { isRepeatingTask, nextOccurrenceDate, percent, taskDisplayDate } from '../lib/utils'
 import { useAuth } from './AuthContext'
 
 function settingsKey(userId: string): string {
@@ -476,6 +476,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (id: string) => {
       const task = todos.find((item) => item.id === id)
       if (!task) return
+
+      // Repeating tasks behave as a deck: completing the top (earliest) occurrence
+      // records that occurrence in history and advances the series to the next date,
+      // so the next occurrence stays in the same pending slot.
+      if (isRepeatingTask(task) && !task.done) {
+        const occurrenceDate = taskDisplayDate(task)
+        const seriesId = task.seriesId ?? task.id
+        const completed: StudyTask = {
+          ...task,
+          id: `todo-${userId}-${Date.now()}-occ`,
+          done: true,
+          date: occurrenceDate,
+          seriesId,
+          createdAt: new Date().toISOString(),
+        }
+        const nextDate = nextOccurrenceDate(task, occurrenceDate)
+        if (nextDate) {
+          const advanced: StudyTask = {
+            ...task,
+            done: false,
+            date: nextDate,
+            seriesId,
+          }
+          setTodos((current) => [...current.filter((item) => item.id !== task.id), completed, advanced])
+          await Promise.all([saveTodo(completed, userId), saveTodo(advanced, userId)])
+        } else {
+          // No future occurrence (past end date): keep the completed record only.
+          setTodos((current) => [...current.filter((item) => item.id !== task.id), completed])
+          await saveTodo(completed, userId)
+        }
+        return
+      }
+
       const updated = { ...task, done: !task.done }
       await saveTodo(updated, userId)
       setTodos((current) => current.map((item) => (item.id === id ? updated : item)))

@@ -1,46 +1,58 @@
-import { Check } from 'lucide-react'
+﻿import { Check, Clock3 } from 'lucide-react'
 import type { StudyTask } from '../lib/types'
 import { cn, formatTime, taskDisplayDate } from '../lib/utils'
 import { DateChip } from './DateChip'
 
 interface TaskDeckProps {
-  /**
-   * Repeating tasks that make up the deck. They must be sorted by display
-   * date ascending, so the earliest task is the topmost card of the deck.
-   */
+  /** Tasks in this deck/slot, earliest on top. */
   tasks: StudyTask[]
-  /** Called with a task id when a deck card's check is used to complete it. */
+  /** Complete/toggle the top task. */
   onToggle?: (id: string) => void
-  /** Time format setting (24-hour preference). */
+  /** Open editor for a task. */
+  onEdit?: (task: StudyTask) => void
   timeFormat24?: boolean
+  /** Local today key (YYYY-MM-DD) for overdue/today styling. */
+  todayKey?: string
+  /** Show the deck as completed (muted). */
+  completed?: boolean
 }
 
-/** Vertical offset applied between deck cards, so cards stack like a deck. */
-const CARD_OFFSET = 12
+const CARD_OFFSET = 10
 
 function deckDayLabel(key: string): string {
   return new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' }).format(new Date(`${key}T00:00:00`))
 }
 
-/** Stack of repeating task cards. All cards sit on the same list position; the earliest is on top. */
-export function TaskDeck({ tasks, onToggle, timeFormat24 = false }: TaskDeckProps) {
+/** A stacked deck of task cards occupying one list slot. Earliest is on top. */
+export function TaskDeck({ tasks, onToggle, onEdit, timeFormat24 = false, todayKey, completed = false }: TaskDeckProps) {
+  const visible = tasks.slice(0, 3)
+  const height = 74 + (visible.length - 1) * CARD_OFFSET
+
   return (
-    <div className="relative h-full w-full">
-      {tasks.map((task, index) => {
+    <div className="relative w-full" style={{ height: `${height}px` }}>
+      {visible.map((task, index) => {
         const displayDate = taskDisplayDate(task)
+        const isTop = index === 0
+        const isToday = !task.done && !completed && todayKey === displayDate
+        const isOverdue = !task.done && !completed && !!todayKey && displayDate < todayKey
         return (
           <div
-            key={task.id}
+            key={`${task.id}-${index}`}
             className={cn(
               'absolute left-0 right-0 rounded-xl border p-2.5',
-              task.done
-                ? 'border-line bg-surface-2 opacity-60'
-                : 'border-line bg-surface',
+              task.done || completed
+                ? 'border-line bg-surface-2 opacity-80'
+                : isOverdue
+                  ? 'border-rose-500 bg-rose-50/40 ring-1 ring-rose-500/40 dark:bg-rose-500/10'
+                  : isToday
+                    ? 'border-brand-500 bg-brand-50/40 ring-1 ring-brand-500/50 dark:bg-brand-500/10'
+                    : 'border-line bg-surface',
+              !isTop && 'pointer-events-none shadow-sm',
             )}
-            style={{ top: `${index * CARD_OFFSET}px`, zIndex: tasks.length - index }}
+            style={{ top: `${index * CARD_OFFSET}px`, zIndex: visible.length - index }}
           >
             <div className="flex items-center gap-3">
-              {onToggle && (
+              {onToggle && isTop ? (
                 <button
                   type="button"
                   onClick={() => onToggle(task.id)}
@@ -51,21 +63,39 @@ export function TaskDeck({ tasks, onToggle, timeFormat24 = false }: TaskDeckProp
                       : 'border-brand-500 bg-brand-50/70 text-transparent hover:border-brand-600 hover:bg-brand-100 dark:bg-brand-500/10',
                   )}
                   aria-label={task.done ? 'Mark as not done' : 'Mark as done'}
+                  title={task.done ? 'Mark as not done' : 'Mark as done'}
                 >
-                  <Check size={15} strokeWidth={3} className={cn(task.done && 'opacity-100')} />
+                  <Check size={15} strokeWidth={3} className={cn(task.done ? 'opacity-100' : 'opacity-0')} />
                 </button>
+              ) : (
+                <span className={cn('grid size-6 shrink-0 place-items-center rounded-lg border-2', (task.done || completed) ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-line bg-surface-2')}>
+                  {(task.done || completed) && <Check size={15} strokeWidth={3} />}
+                </span>
               )}
               <div className="min-w-0 flex-1">
-                <p className={cn('truncate text-sm font-semibold', task.done && 'line-through')}>{task.title}</p>
+                {onEdit && isTop ? (
+                  <button type="button" onClick={() => onEdit(task)} className="block w-full text-left" title="View or edit details">
+                    <p className={cn('truncate text-sm font-semibold', (task.done || completed) && 'line-through')}>{task.title}</p>
+                  </button>
+                ) : (
+                  <p className={cn('truncate text-sm font-semibold', (task.done || completed) && 'line-through')}>{task.title}</p>
+                )}
                 <div className="mt-0.5 flex items-center gap-2 overflow-hidden text-[0.7rem] text-muted">
-                  <span className="flex shrink-0 items-center gap-1 font-medium text-brand-600 dark:text-brand-400">
-                    {formatTime(task.time, timeFormat24)}
-                  </span>
-                  {task.repeat && <span className="shrink-0 rounded border border-line bg-surface-2 px-1 text-[0.65rem] font-semibold">{task.repeat}</span>}
+                  {isOverdue ? (
+                    <span className="flex shrink-0 items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
+                      <Clock3 size={11} /> Overdue
+                    </span>
+                  ) : (
+                    <span className="flex shrink-0 items-center gap-1 font-medium text-brand-600 dark:text-brand-400">
+                      <Clock3 size={11} /> {formatTime(task.time, timeFormat24)}
+                    </span>
+                  )}
+                  {task.repeat && task.repeat !== 'none' && <span className="shrink-0 rounded border border-line bg-surface-2 px-1 text-[0.65rem] font-semibold">{task.repeat}</span>}
+                  {tasks.length > 1 && isTop && <span className="shrink-0 rounded bg-brand-50 px-1 text-[0.65rem] font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">{tasks.length} in deck</span>}
                   {task.notes && <span className="truncate">{task.notes}</span>}
                 </div>
               </div>
-              <DateChip date={displayDate} label={deckDayLabel(displayDate)} tone="task" />
+              <DateChip date={displayDate} label={deckDayLabel(displayDate)} tone="task" isToday={isToday} />
             </div>
           </div>
         )

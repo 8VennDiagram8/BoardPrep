@@ -13,15 +13,16 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DateChip } from '../components/DateChip'
 import { FixedSlotList } from '../components/FixedSlotList'
+import { TaskDeck } from '../components/TaskDeck'
 import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEventModal'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import type { CalendarEvent, StudyTask } from '../lib/types'
-import { cn, compareSchedule, formatDateKey, formatDuration, formatTime, isRepeatingTask, localDateKey, percent, taskDisplayDate, taskOccurrenceDates } from '../lib/utils'
+import { cn, compareSchedule, formatDateKey, formatDuration, formatTime, isRepeatingTask, localDateKey, nextOccurrenceDate, percent, taskDisplayDate, taskOccurrenceDates, taskSeriesKey } from '../lib/utils'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -166,17 +167,78 @@ export function Organize() {
   const selectedEvents = eventsByDate.get(selectedDate) ?? []
   const selectedExams = examsByDate.get(selectedDate) ?? []
 
-  const sortedTasks = [...todos].sort(compareSchedule)
-  const completedTasks = sortedTasks.filter((task) => task.done)
+  const pendingTasks = todos.filter((task) => !task.done)
+  const completedTasks = todos.filter((task) => task.done)
 
-  type TaskListRow = { id: string; node: ReactNode }
-  const taskListRows = useMemo(() => {
-    const rows: TaskListRow[] = []
-    for (const task of sortedTasks) {
-      rows.push({ id: task.id, node: taskRow(task) })
+  type PendingSlot =
+    | { kind: 'single'; id: string; task: StudyTask; sortDate: string; sortTime: string }
+    | { kind: 'deck'; id: string; tasks: StudyTask[]; sortDate: string; sortTime: string }
+
+  function previewOccurrences(master: StudyTask, count: number): StudyTask[] {
+    const out: StudyTask[] = []
+    let cursor = taskDisplayDate(master)
+    for (let i = 0; i < count; i += 1) {
+      const next = nextOccurrenceDate(master, cursor)
+      if (!next) break
+      out.push({ ...master, id: `${master.id}-preview-${i}`, date: next, done: false, repeat: 'none', seriesId: master.seriesId ?? master.id })
+      cursor = next
     }
-    return rows
-  }, [sortedTasks, settings.timeFormat24])
+    return out
+  }
+
+  const pendingSlots = useMemo(() => {
+    const slots: PendingSlot[] = []
+    const repeatingGroups = new Map<string, StudyTask[]>()
+    for (const task of pendingTasks) {
+      if (isRepeatingTask(task)) {
+        const key = taskSeriesKey(task)
+        const list = repeatingGroups.get(key) ?? []
+        list.push(task)
+        repeatingGroups.set(key, list)
+      } else {
+        slots.push({ kind: 'single', id: task.id, task, sortDate: task.date, sortTime: task.time })
+      }
+    }
+    for (const [key, group] of repeatingGroups) {
+      const sorted = [...group].sort((a, b) => compareSchedule({ date: taskDisplayDate(a), time: a.time }, { date: taskDisplayDate(b), time: b.time }))
+      const master = sorted[0]
+      const deckTasks = [master, ...previewOccurrences(master, 2)]
+      slots.push({ kind: 'deck', id: `deck-${key}`, tasks: deckTasks, sortDate: taskDisplayDate(master), sortTime: master.time })
+    }
+    slots.sort((a, b) => compareSchedule({ date: a.sortDate, time: a.sortTime }, { date: b.sortDate, time: b.sortTime }))
+    return slots
+  }, [pendingTasks, settings.timeFormat24])
+
+  type CompletedSlot =
+    | { kind: 'single'; id: string; task: StudyTask }
+    | { kind: 'deck'; id: string; tasks: StudyTask[] }
+
+  const completedSlots = useMemo(() => {
+    const slots: CompletedSlot[] = []
+    const repeatingGroups = new Map<string, StudyTask[]>()
+    for (const task of completedTasks) {
+      // Group only real completed occurrences that belong to a series deck.
+      if (task.seriesId) {
+        const key = taskSeriesKey(task)
+        const list = repeatingGroups.get(key) ?? []
+        list.push(task)
+        repeatingGroups.set(key, list)
+      } else {
+        slots.push({ kind: 'single', id: task.id, task })
+      }
+    }
+    for (const [key, group] of repeatingGroups) {
+      const sorted = [...group].sort((a, b) => compareSchedule({ date: taskDisplayDate(b), time: b.time }, { date: taskDisplayDate(a), time: a.time }))
+      slots.push({ kind: 'deck', id: `deck-${key}`, tasks: sorted })
+    }
+    // keep stable-ish order: newest completed first by display date
+    slots.sort((a, b) => {
+      const da = a.kind === 'single' ? taskDisplayDate(a.task) : taskDisplayDate(a.tasks[0])
+      const db = b.kind === 'single' ? taskDisplayDate(b.task) : taskDisplayDate(b.tasks[0])
+      return db.localeCompare(da) || (a.kind === 'single' ? a.task.time : a.tasks[0].time).localeCompare(b.kind === 'single' ? b.task.time : b.tasks[0].time)
+    })
+    return slots
+  }, [completedTasks])
   const sortedEvents = [...events].sort(compareSchedule)
   const upcomingEvents = sortedEvents.filter((event) => event.date >= today)
   const pastEvents = sortedEvents.filter((event) => event.date < today)
@@ -417,15 +479,33 @@ export function Organize() {
               <Plus size={14} /> Add task
             </button>
           </div>
-          <FixedSlotList
-            items={taskListRows}
-            getKey={(row) => row.id}
-            renderItem={(row) => row.node}
-            placeholder="Add a task"
-            onPlaceholderClick={() => setModal('task')}
-          />
+          <div className="scrollbar-thin max-h-[420px] space-y-2 overflow-y-auto pr-1">
+            {pendingSlots.map((slot) =>
+              slot.kind === 'deck' ? (
+                <TaskDeck
+                  key={slot.id}
+                  tasks={slot.tasks}
+                  onToggle={(id) => void toggleTodo(id)}
+                  onEdit={(task) => openEditor('task', task)}
+                  timeFormat24={settings.timeFormat24}
+                  todayKey={today}
+                />
+              ) : (
+                <div key={slot.id}>{taskRow(slot.task)}</div>
+              ),
+            )}
+            {pendingSlots.length === 0 && (
+              <button
+                type="button"
+                onClick={() => setModal('task')}
+                className="flex h-[76px] w-full items-center justify-center rounded-xl border border-dashed border-line text-[0.7rem] text-muted/80 transition hover:border-brand-400 hover:text-ink"
+              >
+                Add a task
+              </button>
+            )}
+          </div>
 
-          {completedTasks.length > 0 && (
+          {completedSlots.length > 0 && (
             <div className="mt-4 border-t border-line pt-3">
               <button
                 type="button"
@@ -438,8 +518,20 @@ export function Organize() {
               </button>
               {showCompleted && (
                 <div className="mt-2 space-y-2">
-                  {completedTasks.filter((task) => !isRepeatingTask(task)).map(taskRow)}
-                  {completedTasks.filter((task) => isRepeatingTask(task)).map(taskRow)}
+                  {completedSlots.map((slot) =>
+                    slot.kind === 'deck' ? (
+                      <TaskDeck
+                        key={slot.id}
+                        tasks={slot.tasks}
+                        onEdit={(task) => openEditor('task', task)}
+                        timeFormat24={settings.timeFormat24}
+                        todayKey={today}
+                        completed
+                      />
+                    ) : (
+                      <div key={slot.id}>{taskRow(slot.task)}</div>
+                    ),
+                  )}
                 </div>
               )}
             </div>

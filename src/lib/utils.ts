@@ -142,12 +142,23 @@ export function taskOccurrenceDates(task: {
   repeatDays?: TaskRepeatDay[]
   date: string
   endDate?: string | null
+  done?: boolean
+  seriesId?: string | null
 }, to: string): string[] {
   const start = task.date
   const end = task.endDate && task.endDate < to ? task.endDate : to
+  // A completed occurrence is a single historical instance, not a live series.
+  if (task.done && task.seriesId) {
+    return start <= to ? [start] : []
+  }
   if (start > end) return []
 
-  if (task.repeat === 'none' || (!task.repeatDays || task.repeatDays.length === 0)) {
+  if (task.repeat === 'none') {
+    return start <= end ? [start] : []
+  }
+
+  // Weekly with no selected days is treated as a one-off anchor.
+  if (task.repeat === 'weekly' && (!task.repeatDays || task.repeatDays.length === 0)) {
     return start <= end ? [start] : []
   }
 
@@ -202,7 +213,11 @@ export function taskDisplayDate(task: {
   repeatDays?: TaskRepeatDay[]
   date: string
   done?: boolean
+  seriesId?: string | null
+  endDate?: string | null
 }): string {
+  // Completed historical occurrence: show the date it was completed on.
+  if (task.done && task.seriesId) return task.date
   if (task.repeat === 'none') {
     return task.date
   }
@@ -230,4 +245,24 @@ export function taskDisplayDate(task: {
   if (nextIdx >= 0) return dates[nextIdx]
   // wrap around: return the second date in the list
   return dates[1] ?? dates[0]
+}
+
+/** Returns the next occurrence date after `afterDate` for a repeating task, or null if none (past end). */
+export function nextOccurrenceDate(task: {
+  repeat: TaskRepeat
+  repeatDays?: TaskRepeatDay[]
+  date: string
+  endDate?: string | null
+}, afterDate: string): string | null {
+  if (task.repeat === 'none') return null
+  const end = task.endDate ?? addDaysToKey(afterDate, 730)
+  const horizon = end > afterDate ? end : afterDate
+  const dates = taskOccurrenceDates({ ...task, done: false, seriesId: null }, horizon)
+  const next = dates.find((d) => d > afterDate)
+  return next ?? null
+}
+
+/** A stable key for grouping a repeating task/occurrence into a deck. */
+export function taskSeriesKey(task: { id: string; seriesId?: string | null }): string {
+  return task.seriesId ?? task.id
 }
