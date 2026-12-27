@@ -26,7 +26,7 @@ import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEven
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing, StatCard } from '../components/ui'
 import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
 import type { CalendarEvent, StudyTask } from '../lib/types'
-import { cn, compareSchedule, formatDate, formatDuration, formatTime, greeting, percent } from '../lib/utils'
+import { cn, compareSchedule, effectiveTaskDate, formatDate, formatDuration, formatTime, greeting, percent } from '../lib/utils'
 
 function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -516,7 +516,7 @@ export function Dashboard() {
             'done' in editing.item
               ? {
                   title: editing.item.title,
-                  date: editing.item.date,
+                  date: effectiveTaskDate(editing.item),
                   time: editing.item.time,
                   notes: editing.item.notes,
                   programId: editing.item.programId ?? '',

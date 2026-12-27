@@ -1,3 +1,8 @@
+import type { TaskRepeat, TaskRepeatDay } from './types'
+
+const TASK_REPEAT_DAY_KEYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+type TaskRepeatDayKey = (typeof TASK_REPEAT_DAY_KEYS)[number]
+
 export function cn(...values: Array<string | false | null | undefined>): string {
   return values.filter(Boolean).join(' ')
 }
@@ -82,4 +87,77 @@ export function greeting(): string {
   if (hour < 12) return 'Good morning'
   if (hour < 17) return 'Good afternoon'
   return 'Good evening'
+}
+
+/** Formats a Date as a "YYYY-MM-DD" local date key. */
+export function formatDateKey(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+/**
+ * Returns the date a task should display for weekly repetition: the earliest
+ * selected weekday on or after the task's start date.
+ */
+export function effectiveTaskDate(task: {
+  repeat: TaskRepeat
+  repeatDays?: TaskRepeatDay[]
+  date: string
+}): string {
+  if (task.repeat !== 'weekly' || !task.repeatDays || task.repeatDays.length === 0) {
+    return task.date
+  }
+  const start = new Date(`${task.date}T00:00:00`)
+  const startDay = start.getDay()
+  let minOffset: number = TASK_REPEAT_DAY_KEYS.length
+  for (const day of task.repeatDays) {
+    const target = TASK_REPEAT_DAY_KEYS.indexOf(day as TaskRepeatDayKey)
+    if (target === -1) continue
+    const offset = (target - startDay + TASK_REPEAT_DAY_KEYS.length) % TASK_REPEAT_DAY_KEYS.length
+    if (offset < minOffset) minOffset = offset
+  }
+  if (minOffset >= TASK_REPEAT_DAY_KEYS.length) return task.date
+  const result = new Date(start.getTime() + minOffset * 86400000)
+  return formatDateKey(result)
+}
+
+/**
+ * Returns all occurrence dates for a task up to (and including) `to`.
+ * Used to expand recurring tasks (e.g. weekly with selected weekdays)
+ * into the individual calendar dates they cover.
+ */
+export function taskOccurrenceDates(task: {
+  repeat: TaskRepeat
+  repeatDays?: TaskRepeatDay[]
+  date: string
+  endDate?: string | null
+}, to: string): string[] {
+  const start = task.date
+  const end = task.endDate && task.endDate < to ? task.endDate : to
+  if (start > end) return []
+
+  if (task.repeat === 'none' || (!task.repeatDays || task.repeatDays.length === 0)) {
+    return start <= end ? [start] : []
+  }
+
+  const startDate = new Date(`${start}T00:00:00`)
+  const endDate = new Date(`${end}T00:00:00`)
+  const dayCount = Math.floor((endDate.getTime() - startDate.getTime()) / 86400000) + 1
+  const result: string[] = []
+
+  for (let offset = 0; offset < dayCount; offset++) {
+    const current = new Date(startDate.getTime() + offset * 86400000)
+    if (task.repeat === 'weekly') {
+      const weekday = TASK_REPEAT_DAY_KEYS[current.getDay()]
+      if (!task.repeatDays || !task.repeatDays.includes(weekday as TaskRepeatDayKey)) continue
+    } else if (task.repeat !== 'daily') {
+      // monthly/yearly repeat only on the start date
+      if (offset !== 0) continue
+    }
+    result.push(formatDateKey(current))
+  }
+
+  return result
 }

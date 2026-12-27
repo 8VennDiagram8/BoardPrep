@@ -21,7 +21,7 @@ import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEven
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import type { CalendarEvent, StudyTask } from '../lib/types'
-import { cn, compareSchedule, formatDuration, formatTime, localDateKey, percent } from '../lib/utils'
+import { cn, compareSchedule, effectiveTaskDate, formatDateKey, formatDuration, formatTime, localDateKey, percent, taskOccurrenceDates } from '../lib/utils'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -66,6 +66,10 @@ export function Organize() {
   const today = dateKey(new Date())
   const [selectedDate, setSelectedDate] = useState(today)
   const [viewDate, setViewDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
+  const monthEnd = useMemo(() => {
+    const last = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0)
+    return formatDateKey(last)
+  }, [viewDate])
   const [modal, setModal] = useState<ModalMode | null>(null)
   const [editing, setEditing] = useState<{ mode: ModalMode; item: StudyTask | CalendarEvent } | null>(null)
   const [dayPopupDate, setDayPopupDate] = useState<string | null>(null)
@@ -82,13 +86,15 @@ export function Organize() {
   const tasksByDate = useMemo(() => {
     const map = new Map<string, typeof todos>()
     for (const task of todos) {
-      const list = map.get(task.date) ?? []
-      list.push(task)
-      map.set(task.date, list)
+      for (const date of taskOccurrenceDates(task, monthEnd)) {
+        const list = map.get(date) ?? []
+        list.push(task)
+        map.set(date, list)
+      }
     }
     for (const list of map.values()) list.sort(compareSchedule)
     return map
-  }, [todos])
+  }, [todos, monthEnd])
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, typeof events>()
@@ -648,7 +654,7 @@ export function Organize() {
             'done' in editing.item
               ? {
                   title: editing.item.title,
-                  date: editing.item.date,
+                  date: effectiveTaskDate(editing.item),
                   time: editing.item.time,
                   notes: editing.item.notes,
                   programId: editing.item.programId ?? '',
