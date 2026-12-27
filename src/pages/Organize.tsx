@@ -17,7 +17,6 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DateChip } from '../components/DateChip'
 import { FixedSlotList } from '../components/FixedSlotList'
-import { TaskDeck } from '../components/TaskDeck'
 import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEventModal'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
@@ -170,49 +169,21 @@ export function Organize() {
   const sortedTasks = [...todos].sort(compareSchedule)
   const completedTasks = sortedTasks.filter((task) => task.done)
 
-  const compareTaskDisplay = (a: StudyTask, b: StudyTask) =>
-    compareSchedule(
-      { date: taskDisplayDate(a), time: a.time },
-      { date: taskDisplayDate(b), time: b.time },
-    )
-
-  // Deck of pending repeating tasks: sorted by display date, earliest on top.
-  const deckTasks = sortedTasks
-    .filter((task) => isRepeatingTask(task) && !task.done)
-    .sort(compareTaskDisplay)
-
-  // Deck of completed repeating tasks (same deck treatment in the completed dropdown).
-  const completedDeckTasks = sortedTasks
-    .filter((task) => isRepeatingTask(task) && task.done)
-    .sort(compareTaskDisplay)
-
   type TaskListRow = { id: string; node: ReactNode }
   const taskListRows = useMemo(() => {
     const rows: TaskListRow[] = []
-    let deckAdded = false
     for (const task of sortedTasks) {
       if (isRepeatingTask(task)) {
-        // All repeating task cards are stacked in one deck at the position
-        // of the earliest repeating task.
-        if (!deckAdded) {
-          rows.push({
-            id: '__deck__',
-            node: (
-              <TaskDeck
-                tasks={deckTasks}
-                onToggle={(id) => void toggleTodo(id)}
-                timeFormat24={settings.timeFormat24}
-              />
-            ),
-          })
-          deckAdded = true
-        }
+        // Render individual row for repeating tasks so they remain
+        // clickable, editable and deletable. The taskDisplayDate logic
+        // handles advancing the date when the card is completed.
+        rows.push({ id: task.id, node: taskRow(task) })
         continue
       }
       if (!task.done) rows.push({ id: task.id, node: taskRow(task) })
     }
     return rows
-  }, [sortedTasks, deckTasks, settings.timeFormat24])
+  }, [sortedTasks, settings.timeFormat24])
   const sortedEvents = [...events].sort(compareSchedule)
   const upcomingEvents = sortedEvents.filter((event) => event.date >= today)
   const pastEvents = sortedEvents.filter((event) => event.date < today)
@@ -475,13 +446,7 @@ export function Organize() {
               {showCompleted && (
                 <div className="mt-2 space-y-2">
                   {completedTasks.filter((task) => !isRepeatingTask(task)).map(taskRow)}
-                  {completedDeckTasks.length > 0 && (
-                    <TaskDeck
-                      tasks={completedDeckTasks}
-                      onToggle={(id) => void toggleTodo(id)}
-                      timeFormat24={settings.timeFormat24}
-                    />
-                  )}
+                  {completedTasks.filter((task) => isRepeatingTask(task)).map(taskRow)}
                 </div>
               )}
             </div>
