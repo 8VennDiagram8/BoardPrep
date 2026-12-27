@@ -487,10 +487,9 @@ export function NotesPanel() {
       for (const note of created) {
         await storeNote(note)
       }
-      const duplicatesSkipped = sections.length - freshSections.length
       const allBankSourcesCovered = noteSource.length > 0 && uncoveredSources.length === 0
       setNotice(created.length > 0
-        ? `Created ${created.length} new section card${created.length === 1 ? '' : 's'} with ${totalSubtopics} subtopic${totalSubtopics === 1 ? '' : 's'}.${duplicatesSkipped > 0 ? ` Skipped ${duplicatesSkipped} duplicate section${duplicatesSkipped === 1 ? '' : 's'}.` : ''} Review and verify each one.`
+        ? `Created ${created.length} new section card${created.length === 1 ? '' : 's'} with ${totalSubtopics} subtopic${totalSubtopics === 1 ? '' : 's'}. Review and verify each one.`
         : sections.length === 0
           ? 'The System returned no new note sections for this topic. Please try fetching again.'
           : allBankSourcesCovered
