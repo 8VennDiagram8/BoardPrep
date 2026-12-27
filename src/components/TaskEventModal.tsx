@@ -1,6 +1,6 @@
 import { CalendarPlus, ListTodo, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
-import type { ProgramId } from '../lib/types'
+import type { ProgramId, TaskRepeat } from '../lib/types'
 
 export interface TaskEventFormValues {
   title: string
@@ -8,6 +8,8 @@ export interface TaskEventFormValues {
   time: string
   notes: string
   programId: ProgramId | null
+  repeat: TaskRepeat
+  endDate?: string
 }
 
 export interface TaskEventInitialValues {
@@ -16,6 +18,8 @@ export interface TaskEventInitialValues {
   time: string
   notes: string
   programId: ProgramId | ''
+  repeat: TaskRepeat
+  endDate?: string
 }
 
 export function TaskEventModal({
@@ -40,6 +44,8 @@ export function TaskEventModal({
   const [time, setTime] = useState(initial.time)
   const [notes, setNotes] = useState(initial.notes)
   const [programId, setProgramId] = useState<ProgramId | ''>(initial.programId)
+  const [repeat, setRepeat] = useState<TaskRepeat>(initial.repeat ?? 'none')
+  const [endDate, setEndDate] = useState(initial.endDate ?? '')
   const [readOnly, setReadOnly] = useState(isEditing)
   const formRef = useRef<HTMLFormElement>(null)
   const isTask = mode === 'task'
@@ -47,12 +53,15 @@ export function TaskEventModal({
   function submit(event: FormEvent) {
     event.preventDefault()
     if (readOnly || !title.trim() || !date) return
+    if (isTask && repeat !== 'none' && !endDate) return
     onSubmit({
       title: title.trim(),
       date,
       time,
       notes: notes.trim(),
       programId: programId || null,
+      repeat,
+      endDate: isTask && repeat !== 'none' ? endDate : undefined,
     })
     onClose()
   }
@@ -98,7 +107,7 @@ export function TaskEventModal({
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-muted">Date</span>
+              <span className="mb-1.5 block text-xs font-semibold text-muted">{isTask ? 'Start date' : 'Date'}</span>
               <input
                 className="input"
                 type="date"
@@ -120,6 +129,36 @@ export function TaskEventModal({
               />
             </label>
           </div>
+          {isTask && (
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-muted">Repeat</span>
+              <select
+                className="input"
+                value={repeat}
+                disabled={readOnly}
+                onChange={(event) => setRepeat(event.target.value as TaskRepeat)}
+              >
+                <option value="none">None</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+                <option value="yearly">Yearly</option>
+              </select>
+            </label>
+          )}
+          {isTask && repeat !== 'none' && (
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-muted">End date</span>
+              <input
+                className="input"
+                type="date"
+                value={endDate}
+                disabled={readOnly}
+                onChange={(event) => setEndDate(event.target.value)}
+                required
+              />
+            </label>
+          )}
           {isTask && (
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-muted">Program (optional)</span>

@@ -621,7 +621,7 @@ export function Organize() {
       {modal && (
         <TaskEventModal
           mode={modal}
-          initial={{ title: '', date: selectedDate, time: '', notes: '', programId: '' }}
+          initial={{ title: '', date: selectedDate, time: '', notes: '', programId: '', repeat: 'none', endDate: '' }}
           programs={availablePrograms.map((item) => ({ id: item.id, code: item.code }))}
           onClose={() => setModal(null)}
           onSubmit={(values) => {
@@ -652,6 +652,8 @@ export function Organize() {
                   time: editing.item.time,
                   notes: editing.item.notes,
                   programId: editing.item.programId ?? '',
+                  repeat: editing.item.repeat ?? 'none',
+                  endDate: editing.item.endDate ?? '',
                 }
               : {
                   title: editing.item.title,
@@ -659,6 +661,8 @@ export function Organize() {
                   time: editing.item.time,
                   notes: editing.item.description,
                   programId: '',
+                  repeat: 'none',
+                  endDate: '',
                 }
           }
           programs={availablePrograms.map((item) => ({ id: item.id, code: item.code }))}

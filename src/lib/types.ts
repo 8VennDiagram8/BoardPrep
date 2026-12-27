@@ -4,6 +4,9 @@ export type ProgramId = 'ecele' | 'ectle' | 'cele' | 'mele' | 'reele'
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
 
+/** Repeat rules for tasks; "none" means a single one-off task. */
+export type TaskRepeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
+
 export interface Program {
   id: ProgramId
   code: string
@@ -116,6 +119,10 @@ export interface StudyTask {
   time: string
   programId: ProgramId | null
   done: boolean
+  /** Repeat rule; "none" means a single one-off task. */
+  repeat: TaskRepeat
+  /** Optional end date for repeating tasks. */
+  endDate?: string | null
   createdAt: string
 }
 

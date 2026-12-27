@@ -22,10 +22,10 @@ import { useAuth } from '../context/AuthContext'
 import { DateChip } from '../components/DateChip'
 import { ExamCountdown } from '../components/ExamCountdown'
 import { FixedSlotList } from '../components/FixedSlotList'
-import { TaskEventModal } from '../components/TaskEventModal'
+import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEventModal'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing, StatCard } from '../components/ui'
 import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
-import type { CalendarEvent, ProgramId, StudyTask } from '../lib/types'
+import type { CalendarEvent, StudyTask } from '../lib/types'
 import { cn, compareSchedule, formatDate, formatDuration, formatTime, greeting, percent } from '../lib/utils'
 
 function dateKey(date: Date): string {
@@ -97,13 +97,7 @@ export function Dashboard() {
 
   const [editing, setEditing] = useState<{ mode: 'task' | 'event'; item: StudyTask | CalendarEvent } | null>(null)
 
-  function handleEditSubmit(values: {
-    title: string
-    date: string
-    time: string
-    notes: string
-    programId: ProgramId | null
-  }) {
+  function handleEditSubmit(values: TaskEventFormValues) {
     if (!editing) return
     if (editing.mode === 'task' && 'done' in editing.item) {
       void editTodo({ ...editing.item, ...values })
@@ -526,6 +520,8 @@ export function Dashboard() {
                   time: editing.item.time,
                   notes: editing.item.notes,
                   programId: editing.item.programId ?? '',
+                  repeat: editing.item.repeat ?? 'none',
+                  endDate: editing.item.endDate ?? '',
                 }
               : {
                   title: editing.item.title,
@@ -533,6 +529,8 @@ export function Dashboard() {
                   time: editing.item.time,
                   notes: editing.item.description,
                   programId: '',
+                  repeat: 'none',
+                  endDate: '',
                 }
           }
           programs={availablePrograms.map((item) => ({ id: item.id, code: item.code }))}
