@@ -125,7 +125,7 @@ async function storePdfInSupabase(file: File): Promise<{ id: string; path: strin
     return uploadTextbookPdf(file.name, bytesToBase64(bytes))
   }
   if (!supabase) {
-    throw new Error('Large PDFs (over 2.8 MB) require Supabase to be configured.')
+    throw new Error('Large PDFs (over 2.8 MB) require a connection to save.')
   }
   const signed = await requestSignedTextbookUpload(file.name)
   const { error } = await supabase.storage
@@ -134,7 +134,7 @@ async function storePdfInSupabase(file: File): Promise<{ id: string; path: strin
       contentType: 'application/pdf',
     })
   if (error) {
-    throw new Error(`Could not store "${file.name}" in Supabase Storage: ${error.message}`)
+    throw new Error(`Could not store "${file.name}". Please try again.`)
   }
   return { id: signed.id, path: signed.path }
 }
@@ -154,7 +154,7 @@ export function SourceTextbookStatus({ matchedCount }: { matchedCount?: number }
     >
       <BookMarked size={12} />
       {count > 0
-        ? `${count} source textbook${count === 1 ? '' : 's'} (70%) · Manage`
+        ? `${count} source textbook${count === 1 ? '' : 's'} · Manage`
         : sourceTextbooks.length > 0
           ? 'Select textbooks in Settings'
           : 'Import PDF in Settings'}
@@ -294,7 +294,7 @@ export function SourceTextbooksSection() {
 
     try {
       // 1. Store the raw PDF in Supabase Storage first.
-      setUploadingStatus(`Uploading "${file.name}" (${(file.size / 1024 / 1024).toFixed(1)} MB) to Supabase…`)
+      setUploadingStatus(`Uploading "${file.name}" (${(file.size / 1024 / 1024).toFixed(1)} MB)…`)
       const uploaded = await storePdfInSupabase(file)
 
       // 2. Save the textbook record in Supabase right away with its storage path.
@@ -368,7 +368,7 @@ export function SourceTextbooksSection() {
         <div>
           <h2 className="heading text-base">Source textbooks</h2>
           <p className="text-xs text-muted">
-            Organize PDFs (up to 200 MB) by program and one or more topics. Uploaded PDFs sit in Supabase first, are digested in background page batches with automatic retry/resume, and ground 70% of flashcards, questions and notes (30% AI-generated).
+            Store textbooks in PDF file as a reference and source to your question and concept scraping
           </p>
         </div>
       </div>
@@ -521,7 +521,7 @@ export function SourceTextbooksSection() {
             </div>
           )}
           <p className="text-[0.65rem] opacity-80">
-            You can switch tabs or pages — batch digestion continues in the background and saves every batch to Supabase.
+            You can switch tabs or pages — batch digestion continues in the background and saves every batch.
           </p>
         </div>
       )}
@@ -602,7 +602,7 @@ export function SourceTextbooksSection() {
                       <button
                         type="button"
                         className="btn btn-ghost size-7 !px-0"
-                        title={hasDigest ? 'Resume / fill missing pages from Supabase PDF' : 'Digest PDF from Supabase'}
+                        title={hasDigest ? 'Resume / fill missing pages from stored PDF' : 'Digest stored PDF'}
                         disabled={busy}
                         onClick={() => resumeDigest(book)}
                       >

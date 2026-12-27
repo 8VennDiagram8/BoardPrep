@@ -971,7 +971,7 @@ export function startTextbookDigestJob(input: TextbookDigestJobInput, options?: 
     running: true,
     bookId: input.record.id,
     bookTitle: input.record.title,
-    progress: input.bytes ? 'Preparing PDF batches…' : `Fetching "${input.record.title}" from Supabase…`,
+    progress: input.bytes ? 'Preparing PDF batches…' : `Fetching "${input.record.title}" from storage…`,
     pagesDigested: 0,
     totalPages: 0,
     savedChars: baseText.length,
@@ -1133,8 +1133,8 @@ export function startTextbookDigestJob(input: TextbookDigestJobInput, options?: 
           savedChars,
           failedRanges: finalFailedRanges,
           notice: savedChars > 0
-            ? `Cancelled — ${covered.size} of ${pageCount} pages (${savedChars.toLocaleString()} chars) saved in Supabase. Click Resume to continue.`
-            : `"${input.record.title}" is stored in Supabase; use Resume when ready.`,
+            ? `Cancelled — ${covered.size} of ${pageCount} pages (${savedChars.toLocaleString()} chars) saved. Click Resume to continue.`
+            : `"${input.record.title}" is stored; use Resume when ready.`,
         })
       } else if (savedChars === 0) {
         patchTextbook({
@@ -1144,7 +1144,7 @@ export function startTextbookDigestJob(input: TextbookDigestJobInput, options?: 
           failedRanges: finalFailedRanges,
           error: agentBusy
             ? AGENT_BUSY_MESSAGE
-            : `"${input.record.title}" is stored in Supabase, but no usable reference text was extracted.`,
+            : `"${input.record.title}" is stored, but no usable reference text was extracted.`,
         })
       } else {
         patchTextbook({

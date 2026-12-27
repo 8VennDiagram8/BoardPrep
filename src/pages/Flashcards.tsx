@@ -353,9 +353,6 @@ function GeneratePanel() {
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
       <aside className="card h-fit p-5">
         <h2 className="heading mb-4 text-base">Generate conceptual cards</h2>
-        <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 p-3 text-[0.7rem] leading-relaxed text-brand-800 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
-          Cards are <strong>concept only</strong> — definitions, principles, textbook concepts and exam rules. No numerical problems.
-        </div>
         <label className="mb-4 block">
           <span className="mb-1.5 block text-xs font-semibold text-muted">Exam / program</span>
           <select className="input" value={programId} onChange={(event) => handleProgram(event.target.value as ProgramId)}>
@@ -419,7 +416,7 @@ function GeneratePanel() {
           <SourceTextbookStatus matchedCount={matchedReferenceCount} />
           {matchedReferenceCount > 0 && (
             <p className="mt-1.5 text-[0.7rem] text-brand-600 dark:text-brand-400">
-              {matchedReferenceCount} matching textbook{matchedReferenceCount === 1 ? '' : 's'} ground 70% of concept cards; the remaining 30% is AI-generated.
+              {matchedReferenceCount} matching textbook{matchedReferenceCount === 1 ? '' : 's'} selected as reference for concept cards.
             </p>
           )}
         </div>
@@ -589,9 +586,6 @@ function ManualPanel() {
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
       <aside className="card h-fit p-5">
         <h2 className="heading mb-4 text-base">Type a concept card</h2>
-        <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50 p-3 text-[0.7rem] leading-relaxed text-brand-800 dark:border-brand-800 dark:bg-brand-500/10 dark:text-brand-200">
-          Keep cards conceptual: a question about a principle, definition, code rule or textbook concept — not a computation.
-        </div>
         <label className="mb-4 block">
           <span className="mb-1.5 block text-xs font-semibold text-muted">Exam / program</span>
           <select className="input" value={programId} onChange={(event) => handleProgram(event.target.value as ProgramId)}>

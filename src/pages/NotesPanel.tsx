@@ -723,7 +723,7 @@ export function NotesPanel() {
               <Plus size={14} /> New note
             </button>
             <Badge tone="neutral">{noteSource.length} bank/card sources</Badge>
-            {activeReferences.length > 0 && <Badge tone="brand">{activeReferences.length} textbook{activeReferences.length === 1 ? '' : 's'} (70%) + 30% AI</Badge>}
+            {activeReferences.length > 0 && <Badge tone="brand">{activeReferences.length} textbook{activeReferences.length === 1 ? '' : 's'}</Badge>}
           </div>
 
           {usedLabels.length > 0 && (
@@ -1050,7 +1050,7 @@ function NoteEditor({
         <div className="min-w-0 p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Badge tone={draft.source === 'generated' ? 'brand' : 'neutral'}>
-              <Sparkles size={11} /> {draft.source === 'generated' ? 'AI fetched' : 'Manual'}
+              <Sparkles size={11} /> {draft.source === 'generated' ? 'Fetched' : 'Manual'}
             </Badge>
             {draft.source === 'generated' && (
               <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold">

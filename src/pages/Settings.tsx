@@ -523,8 +523,8 @@ export function Settings() {
           </div>
           <p className="mt-4 text-xs leading-relaxed text-muted">
             {isDemoMode
-              ? 'Demo mode stores progress in this browser only. Connect Supabase to sync across devices.'
-              : 'Your attempts sync to Supabase when you’re signed in.'}
+              ? 'Demo mode stores progress in this browser only. Sign in to sync across devices.'
+              : 'Your progress syncs across devices when you’re signed in.'}
           </p>
         </section>
       </div>

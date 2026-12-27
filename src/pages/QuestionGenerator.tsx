@@ -353,7 +353,7 @@ function GeneratePanel() {
           <SourceTextbookStatus matchedCount={matchedReferenceCount} />
           {matchedReferenceCount > 0 && (
             <p className="mt-1.5 text-[0.7rem] text-brand-600 dark:text-brand-400">
-              {matchedReferenceCount} matching textbook{matchedReferenceCount === 1 ? '' : 's'} ground 70% of generated questions; the remaining 30% is AI-generated.
+              {matchedReferenceCount} matching textbook{matchedReferenceCount === 1 ? '' : 's'} selected as reference for generated questions.
             </p>
           )}
         </div>
@@ -724,7 +724,7 @@ function PdfImportPanel() {
         {pdf.running && pdf.questions.length === 0 ? (
           <LoadingCard message={pdf.progress || 'Reading your PDF and classifying each question…'} />
         ) : pdf.questions.length === 0 && !pdf.cancelled && !pdf.finished ? (
-          <EmptyState icon="📄" title="No questions extracted yet" description="Choose a PDF, then extract. Questions are grouped by the topic the AI detects for each one." />
+          <EmptyState icon="📄" title="No questions extracted yet" description="Choose a PDF, then extract. Questions are grouped by the detected topic for each one." />
         ) : (
           <div className="space-y-5">
             {autoDetect && (
