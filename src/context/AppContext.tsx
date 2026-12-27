@@ -112,6 +112,8 @@ export interface ProgramMastery {
 }
 
 interface AppContextValue {
+  /** True until all initial account data has loaded; used to avoid flashing seed/empty data. */
+  loading: boolean
   catalog: Catalog
   /** Programs this account may use (admin and guests get all). */
   availablePrograms: Program[]
@@ -206,96 +208,72 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedTextbookIds, setSelectedIds] = useState<string[]>(() => getSelectedTextbookIds(userId))
   const [settings, setSettings] = useState<StudySettings>(() => loadSettings(userId))
   const [settingsOwner, setSettingsOwner] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
   const catalogRequestRef = useRef(0)
 
+  // Hydrate every account slice together before rendering routes so no page
+  // ever flashes seed/empty data (e.g. lower question counts or shuffled cards).
   useEffect(() => {
     let active = true
     const requestId = ++catalogRequestRef.current
-    void getCatalog(userId).then((next) => {
-      // A save can finish while this initial catalog request is in flight.
-      // Do not let that stale response erase the newly saved questions.
-      if (active && requestId === catalogRequestRef.current) setCatalog(next)
+    setLoading(true)
+    setAttempts([])
+    setEvents([])
+    setStudySessions([])
+    setLoadingAttempts(userId !== 'anonymous')
+
+    void Promise.all([
+      getCatalog(userId),
+      getAttempts(userId),
+      getExamDates(userId),
+      getTodos(userId),
+      getEvents(userId),
+      getFeedback(userId, feedbackAdmin),
+      getNotes(userId),
+      getStudySessions(userId),
+      getStudyTargets(userId),
+      getSourceTextbooks(userId),
+    ]).then(([nextCatalog, nextAttempts, examDates, todos, events, feedback, notes, sessions, targets, textbooks]) => {
+      // A save can finish while this initial load is in flight.
+      // Do not let a stale response erase newly saved data.
+      if (!active || requestId !== catalogRequestRef.current) return
+      setCatalog(nextCatalog)
+      setAttempts(nextAttempts)
+      setExamDates(examDates)
+      setTodos(todos)
+      setEvents((current) => {
+        const merged = new Map(events.map((item) => [item.id, item]))
+        for (const item of current) merged.set(item.id, item)
+        return [...merged.values()].sort(
+          (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time),
+        )
+      })
+      setFeedback(feedback)
+      setNotes(notes)
+      setStudySessions((current) => {
+        const merged = new Map(sessions.map((item) => [item.id, item]))
+        for (const item of current) merged.set(item.id, item)
+        return [...merged.values()].sort((a, b) => a.date.localeCompare(b.date))
+      })
+      setStudyTargetsState(targets)
+      setSourceTextbooks(textbooks)
+      // Preferences are stored per account, not shared across the browser.
+      setSettings(loadSettings(userId))
+      setSettingsOwner(userId)
+      setSelectedIds(getSelectedTextbookIds(userId))
+      setLoadingAttempts(false)
+      setLoading(false)
     })
     return () => {
       active = false
     }
   }, [userId, feedbackAdmin])
 
-  // Preferences are stored per account, not shared across the browser.
-  useEffect(() => {
-    setSettings(loadSettings(userId))
-    setSettingsOwner(userId)
-  }, [userId])
-
   useEffect(() => {
     if (settingsOwner !== userId) return
     writeLocal(settingsKey(userId), settings)
     document.documentElement.classList.toggle('dark', settings.theme === 'dark')
   }, [settings, settingsOwner, userId])
-
-  useEffect(() => {
-    if (userId === 'anonymous') {
-      setAttempts([])
-      return
-    }
-    let active = true
-    setAttempts([])
-    setLoadingAttempts(true)
-    void getAttempts(userId).then((items) => {
-      if (!active) return
-      setAttempts(items)
-      setLoadingAttempts(false)
-    })
-    return () => {
-      active = false
-    }
-  }, [userId])
-
-  useEffect(() => {
-    let active = true
-    void getExamDates(userId).then((items) => {
-      if (active) setExamDates(items)
-    })
-    void getTodos(userId).then((items) => {
-      if (active) setTodos(items)
-    })
-    setEvents([])
-    void getEvents(userId).then((items) => {
-      if (!active) return
-      setEvents((current) => {
-        const merged = new Map(items.map((item) => [item.id, item]))
-        for (const item of current) merged.set(item.id, item)
-        return [...merged.values()].sort(
-          (a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time),
-        )
-      })
-    })
-    void getFeedback(userId, feedbackAdmin).then((items) => {
-      if (active) setFeedback(items)
-    })
-    void getNotes(userId).then((items) => {
-      if (active) setNotes(items)
-    })
-    setStudySessions([])
-    void getStudySessions(userId).then((items) => {
-      if (!active) return
-      setStudySessions((current) => {
-        const merged = new Map(items.map((item) => [item.id, item]))
-        for (const item of current) merged.set(item.id, item)
-        return [...merged.values()].sort((a, b) => a.date.localeCompare(b.date))
-      })
-    })
-    void getStudyTargets(userId).then((targets) => {
-      if (active) setStudyTargetsState(targets)
-    })
-    void getSourceTextbooks(userId).then((items) => {
-      if (active) setSourceTextbooks(items)
-    })
-    setSelectedIds(getSelectedTextbookIds(userId))
-    return () => {
-      active = false
-    }
-  }, [userId])
 
   useEffect(() => subscribeTextbookUpdates((item, selectedIds) => {
     if (item.userId !== userId) return
@@ -813,6 +791,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
 
     return {
+      loading,
       catalog,
       availablePrograms,
       isProgramAvailable,
@@ -872,6 +851,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       programMastery,
     }
   }, [
+    loading,
     catalog,
     user?.programId,
     user?.isAdmin,

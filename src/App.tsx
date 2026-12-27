@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
-import { AppProvider } from './context/AppContext'
+import { AppProvider, useApp } from './context/AppContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { PresenceProvider } from './context/PresenceContext'
 import { Auth } from './pages/Auth'
@@ -33,9 +33,10 @@ function LoadingScreen() {
 
 /** Landing on "/" for signed-out users; app shell with header/sidebar for signed-in users. */
 function AppLayout() {
-  const { user, loading } = useAuth()
+  const { user, loading: authLoading } = useAuth()
+  const { loading: dataLoading } = useApp()
   const location = useLocation()
-  if (loading) return <LoadingScreen />
+  if (authLoading || (user && dataLoading)) return <LoadingScreen />
   if (!user && location.pathname === '/') return <Landing />
   if (!user) return <Navigate to="/" replace />
   return <Layout />
