@@ -533,7 +533,15 @@ export function SourceTextbooksSection() {
             : 'No source textbooks match the selected program and topics.'}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div
+          className={cn(
+            'scrollbar-thin flex gap-2',
+            filteredTextbooks.length > 1
+              ? 'snap-x snap-mandatory overflow-x-auto pb-1 md:snap-none md:flex-col md:overflow-x-hidden md:overflow-y-auto'
+              : 'flex-col',
+            filteredTextbooks.length > 5 && 'md:max-h-[30rem] md:pr-1',
+          )}
+        >
           {filteredTextbooks.map((book) => {
             const isSelected = selected.has(book.id)
             const program = book.programId ? catalog.programs.find((item) => item.id === book.programId) : null
@@ -553,6 +561,7 @@ export function SourceTextbooksSection() {
                 key={book.id}
                 className={cn(
                   'rounded-xl border p-3 transition',
+                  filteredTextbooks.length > 1 && 'w-[86vw] max-w-sm shrink-0 snap-start md:w-full md:max-w-none',
                   isSelected ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-500/10' : 'border-line bg-surface-2',
                 )}
               >
