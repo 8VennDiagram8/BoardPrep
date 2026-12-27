@@ -123,6 +123,34 @@ export function effectiveTaskDate(task: {
   return formatDateKey(result)
 }
 
+/** Adds a number of days to a "YYYY-MM-DD" key. */
+function addDaysToKey(key: string, days: number): string {
+  const date = new Date(`${key}T00:00:00`)
+  date.setDate(date.getDate() + days)
+  return formatDateKey(date)
+}
+
+/**
+ * Returns the date a task card should display. For weekly tasks with selected
+ * weekdays, the card stays in the pending list even when the task is marked
+ * done; its date advances to the next repetition after completion.
+ */
+export function taskDisplayDate(task: {
+  repeat: TaskRepeat
+  repeatDays?: TaskRepeatDay[]
+  date: string
+  done?: boolean
+}): string {
+  if (task.repeat !== 'weekly' || !task.repeatDays || task.repeatDays.length === 0) {
+    return task.date
+  }
+  const horizon = addDaysToKey(task.date, 7)
+  const dates = taskOccurrenceDates(task, horizon)
+  if (dates.length === 0) return task.date
+  if (!task.done) return dates[0]
+  return dates[1] ?? dates[0]
+}
+
 /**
  * Returns all occurrence dates for a task up to (and including) `to`.
  * Used to expand recurring tasks (e.g. weekly with selected weekdays)

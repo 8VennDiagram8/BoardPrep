@@ -21,7 +21,7 @@ import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEven
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import type { CalendarEvent, StudyTask } from '../lib/types'
-import { cn, compareSchedule, effectiveTaskDate, formatDateKey, formatDuration, formatTime, localDateKey, percent, taskOccurrenceDates } from '../lib/utils'
+import { cn, compareSchedule, effectiveTaskDate, formatDuration, formatTime, localDateKey, percent, taskDisplayDate } from '../lib/utils'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -66,10 +66,6 @@ export function Organize() {
   const today = dateKey(new Date())
   const [selectedDate, setSelectedDate] = useState(today)
   const [viewDate, setViewDate] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-  const monthEnd = useMemo(() => {
-    const last = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0)
-    return formatDateKey(last)
-  }, [viewDate])
   const [modal, setModal] = useState<ModalMode | null>(null)
   const [editing, setEditing] = useState<{ mode: ModalMode; item: StudyTask | CalendarEvent } | null>(null)
   const [dayPopupDate, setDayPopupDate] = useState<string | null>(null)
@@ -86,15 +82,14 @@ export function Organize() {
   const tasksByDate = useMemo(() => {
     const map = new Map<string, typeof todos>()
     for (const task of todos) {
-      for (const date of taskOccurrenceDates(task, monthEnd)) {
-        const list = map.get(date) ?? []
-        list.push(task)
-        map.set(date, list)
-      }
+      const date = taskDisplayDate(task)
+      const list = map.get(date) ?? []
+      list.push(task)
+      map.set(date, list)
     }
     for (const list of map.values()) list.sort(compareSchedule)
     return map
-  }, [todos, monthEnd])
+  }, [todos])
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, typeof events>()
@@ -166,8 +161,10 @@ export function Organize() {
   const selectedExams = examsByDate.get(selectedDate) ?? []
 
   const sortedTasks = [...todos].sort(compareSchedule)
-  const activeTasks = sortedTasks.filter((task) => !task.done)
-  const completedTasks = sortedTasks.filter((task) => task.done)
+  const isRepeatingTask = (task: StudyTask) =>
+    task.repeat === 'weekly' && Array.isArray(task.repeatDays) && task.repeatDays.length > 0
+  const activeTasks = sortedTasks.filter((task) => !task.done || isRepeatingTask(task))
+  const completedTasks = sortedTasks.filter((task) => task.done && !isRepeatingTask(task))
   const sortedEvents = [...events].sort(compareSchedule)
   const upcomingEvents = sortedEvents.filter((event) => event.date >= today)
   const pastEvents = sortedEvents.filter((event) => event.date < today)
