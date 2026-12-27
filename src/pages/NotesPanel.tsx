@@ -723,7 +723,6 @@ export function NotesPanel() {
               <Plus size={14} /> New note
             </button>
             <Badge tone="neutral">{noteSource.length} bank/card sources</Badge>
-            {activeReferences.length > 0 && <Badge tone="brand">{activeReferences.length} textbook{activeReferences.length === 1 ? '' : 's'}</Badge>}
           </div>
 
           {usedLabels.length > 0 && (
