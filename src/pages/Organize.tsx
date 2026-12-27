@@ -21,7 +21,7 @@ import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEven
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import type { CalendarEvent, StudyTask } from '../lib/types'
-import { cn, compareSchedule, effectiveTaskDate, formatDuration, formatTime, localDateKey, percent, taskDisplayDate } from '../lib/utils'
+import { cn, compareSchedule, formatDateKey, formatDuration, formatTime, localDateKey, percent, taskDisplayDate, taskOccurrenceDates } from '../lib/utils'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -79,17 +79,23 @@ export function Organize() {
     return () => window.clearTimeout(timer)
   }, [highlightedEventId])
 
+  const monthEnd = useMemo(() => {
+    const last = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0)
+    return formatDateKey(last)
+  }, [viewDate])
+
   const tasksByDate = useMemo(() => {
     const map = new Map<string, typeof todos>()
     for (const task of todos) {
-      const date = taskDisplayDate(task)
-      const list = map.get(date) ?? []
-      list.push(task)
-      map.set(date, list)
+      for (const date of taskOccurrenceDates(task, monthEnd)) {
+        const list = map.get(date) ?? []
+        list.push(task)
+        map.set(date, list)
+      }
     }
     for (const list of map.values()) list.sort(compareSchedule)
     return map
-  }, [todos])
+  }, [todos, monthEnd])
 
   const eventsByDate = useMemo(() => {
     const map = new Map<string, typeof events>()
@@ -651,7 +657,7 @@ export function Organize() {
             'done' in editing.item
               ? {
                   title: editing.item.title,
-                  date: effectiveTaskDate(editing.item),
+                  date: taskDisplayDate(editing.item),
                   time: editing.item.time,
                   notes: editing.item.notes,
                   programId: editing.item.programId ?? '',

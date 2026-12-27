@@ -98,6 +98,15 @@ export function formatDateKey(date: Date): string {
 }
 
 /**
+ * Adds a number of days to a "YYYY-MM-DD" key.
+ */
+function addDaysToKey(key: string, days: number): string {
+  const date = new Date(`${key}T00:00:00`)
+  date.setDate(date.getDate() + days)
+  return formatDateKey(date)
+}
+
+/**
  * Returns the date a task should display for weekly repetition: the earliest
  * selected weekday on or after the task's start date.
  */
@@ -121,34 +130,6 @@ export function effectiveTaskDate(task: {
   if (minOffset >= TASK_REPEAT_DAY_KEYS.length) return task.date
   const result = new Date(start.getTime() + minOffset * 86400000)
   return formatDateKey(result)
-}
-
-/** Adds a number of days to a "YYYY-MM-DD" key. */
-function addDaysToKey(key: string, days: number): string {
-  const date = new Date(`${key}T00:00:00`)
-  date.setDate(date.getDate() + days)
-  return formatDateKey(date)
-}
-
-/**
- * Returns the date a task card should display. For weekly tasks with selected
- * weekdays, the card stays in the pending list even when the task is marked
- * done; its date advances to the next repetition after completion.
- */
-export function taskDisplayDate(task: {
-  repeat: TaskRepeat
-  repeatDays?: TaskRepeatDay[]
-  date: string
-  done?: boolean
-}): string {
-  if (task.repeat !== 'weekly' || !task.repeatDays || task.repeatDays.length === 0) {
-    return task.date
-  }
-  const horizon = addDaysToKey(task.date, 7)
-  const dates = taskOccurrenceDates(task, horizon)
-  if (dates.length === 0) return task.date
-  if (!task.done) return dates[0]
-  return dates[1] ?? dates[0]
 }
 
 /**
@@ -180,12 +161,47 @@ export function taskOccurrenceDates(task: {
     if (task.repeat === 'weekly') {
       const weekday = TASK_REPEAT_DAY_KEYS[current.getDay()]
       if (!task.repeatDays || !task.repeatDays.includes(weekday as TaskRepeatDayKey)) continue
-    } else if (task.repeat !== 'daily') {
-      // monthly/yearly repeat only on the start date
+    } else if (task.repeat === 'daily') {
+      // every day
+      result.push(formatDateKey(current))
+    } else if (task.repeat === 'monthly') {
+      // same day each month, only first occurrence per month
       if (offset !== 0) continue
+      result.push(formatDateKey(current))
+    } else if (task.repeat === 'yearly') {
+      // same day each year, only first occurrence
+      if (offset > 0) continue
+      result.push(formatDateKey(current))
     }
-    result.push(formatDateKey(current))
   }
 
   return result
+}
+
+/**
+ * Returns the date a task card should display. For repeating tasks, the card
+ * stays in the pending list even when the task is marked done; its date advances
+ * to the next repetition after completion.
+ */
+export function taskDisplayDate(task: {
+  repeat: TaskRepeat
+  repeatDays?: TaskRepeatDay[]
+  date: string
+  done?: boolean
+}): string {
+  if (task.repeat === 'none') {
+    return task.date
+  }
+
+  const horizon = addDaysToKey(task.date, 365)
+  const dates = taskOccurrenceDates(task, horizon)
+  if (dates.length === 0) return task.date
+
+  if (!task.done) return dates[0]
+
+  // task is done: return the next occurrence after the first one
+  const nextIdx = dates.findIndex((d) => d > task.date)
+  if (nextIdx >= 0) return dates[nextIdx]
+  // wrap around: return the second date in the list
+  return dates[1] ?? dates[0]
 }
