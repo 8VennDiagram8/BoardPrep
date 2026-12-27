@@ -673,7 +673,14 @@ export async function saveTodo(task: StudyTask, userId: string): Promise<void> {
 
   if (!supabase) return
   try {
-    await supabase.from('todos').upsert(todoRow(task, userId))
+    const row = todoRow(task, userId)
+    const { error } = await supabase.from('todos').upsert(row)
+    // Backward-compatible: if the series_id migration hasn't been applied yet,
+    // retry without it so task sync still works.
+    if (error && /series_id/i.test(error.message)) {
+      const { series_id: _ignored, ...legacy } = row as Record<string, unknown>
+      await supabase.from('todos').upsert(legacy)
+    }
   } catch {
     /* Local copy is already saved. */
   }
