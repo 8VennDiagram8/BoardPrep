@@ -624,6 +624,7 @@ function mapTodo(row: DbRow): StudyTask {
     done: Boolean(row.done),
     repeat: (row.repeat as StudyTask['repeat']) ?? 'none',
     endDate: typeof row.end_date === 'string' ? row.end_date : null,
+    repeatDays: Array.isArray(row.repeat_days) ? row.repeat_days : [],
     createdAt: row.created_at ?? '',
   }
 }
@@ -640,6 +641,7 @@ function todoRow(task: StudyTask, userId: string) {
     done: task.done,
     repeat: task.repeat,
     end_date: task.endDate ?? null,
+    repeat_days: task.repeatDays ?? [],
     created_at: task.createdAt,
   }
 }

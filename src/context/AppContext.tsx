@@ -151,7 +151,7 @@ interface AppContextValue {
   clearProgress: () => Promise<void>
   addExamDate: (input: ExamDateInput) => Promise<ExamDate>
   removeExamDate: (id: string) => Promise<void>
-  addTodo: (input: Pick<StudyTask, 'title' | 'notes' | 'date' | 'time' | 'programId' | 'repeat' | 'endDate'>) => Promise<StudyTask>
+  addTodo: (input: Pick<StudyTask, 'title' | 'notes' | 'date' | 'time' | 'programId' | 'repeat' | 'endDate' | 'repeatDays'>) => Promise<StudyTask>
   editTodo: (task: StudyTask) => Promise<void>
   toggleTodo: (id: string) => Promise<void>
   removeTodo: (id: string) => Promise<void>
@@ -449,7 +449,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const createTodo = useCallback(
-    async (input: Pick<StudyTask, 'title' | 'notes' | 'date' | 'time' | 'programId' | 'repeat' | 'endDate'>) => {
+    async (input: Pick<StudyTask, 'title' | 'notes' | 'date' | 'time' | 'programId' | 'repeat' | 'endDate' | 'repeatDays'>) => {
       const task: StudyTask = {
         ...input,
         id: `todo-${userId}-${Date.now()}`,

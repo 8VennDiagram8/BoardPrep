@@ -7,6 +7,9 @@ export type Difficulty = 'easy' | 'medium' | 'hard'
 /** Repeat rules for tasks; "none" means a single one-off task. */
 export type TaskRepeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 
+/** Weekday keys used for weekly task repetition choices. */
+export type TaskRepeatDay = 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat'
+
 export interface Program {
   id: ProgramId
   code: string
@@ -123,6 +126,8 @@ export interface StudyTask {
   repeat: TaskRepeat
   /** Optional end date for repeating tasks. */
   endDate?: string | null
+  /** Weekdays to repeat on when repeat is "weekly". */
+  repeatDays?: TaskRepeatDay[]
   createdAt: string
 }
 

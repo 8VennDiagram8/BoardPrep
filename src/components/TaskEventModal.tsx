@@ -1,6 +1,6 @@
 import { CalendarPlus, ListTodo, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
-import type { ProgramId, TaskRepeat } from '../lib/types'
+import type { ProgramId, TaskRepeat, TaskRepeatDay } from '../lib/types'
 
 export interface TaskEventFormValues {
   title: string
@@ -10,6 +10,7 @@ export interface TaskEventFormValues {
   programId: ProgramId | null
   repeat: TaskRepeat
   endDate?: string
+  repeatDays?: TaskRepeatDay[]
 }
 
 export interface TaskEventInitialValues {
@@ -20,6 +21,7 @@ export interface TaskEventInitialValues {
   programId: ProgramId | ''
   repeat: TaskRepeat
   endDate?: string
+  repeatDays?: TaskRepeatDay[]
 }
 
 export function TaskEventModal({
@@ -46,14 +48,21 @@ export function TaskEventModal({
   const [programId, setProgramId] = useState<ProgramId | ''>(initial.programId)
   const [repeat, setRepeat] = useState<TaskRepeat>(initial.repeat ?? 'none')
   const [endDate, setEndDate] = useState(initial.endDate ?? '')
+  const [repeatDays, setRepeatDays] = useState<TaskRepeatDay[]>(initial.repeatDays ?? [])
   const [readOnly, setReadOnly] = useState(isEditing)
   const formRef = useRef<HTMLFormElement>(null)
   const isTask = mode === 'task'
+  const DAY_OPTIONS: TaskRepeatDay[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+  function toggleRepeatDay(day: TaskRepeatDay) {
+    setRepeatDays((current) => (current.includes(day) ? current.filter((item) => item !== day) : [...current, day]))
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault()
     if (readOnly || !title.trim() || !date) return
     if (isTask && repeat !== 'none' && !endDate) return
+    if (isTask && repeat === 'weekly' && repeatDays.length === 0) return
     onSubmit({
       title: title.trim(),
       date,
@@ -62,6 +71,7 @@ export function TaskEventModal({
       programId: programId || null,
       repeat,
       endDate: isTask && repeat !== 'none' ? endDate : undefined,
+      repeatDays: isTask && repeat === 'weekly' ? repeatDays : undefined,
     })
     onClose()
   }
@@ -158,6 +168,26 @@ export function TaskEventModal({
                 required
               />
             </label>
+          )}
+          {isTask && repeat === 'weekly' && (
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-muted">Repeat on</span>
+              <div className="flex flex-wrap gap-2">
+                {DAY_OPTIONS.map((day) => (
+                  <label
+                    key={day}
+                    className="flex cursor-pointer items-center gap-1 rounded border border-line bg-surface-2 px-2 py-1 text-xs font-medium"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={repeatDays.includes(day)}
+                      onChange={() => toggleRepeatDay(day)}
+                    />
+                    {day}
+                  </label>
+                ))}
+              </div>
+            </div>
           )}
           {isTask && (
             <label className="block">
