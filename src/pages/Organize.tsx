@@ -229,9 +229,10 @@ export function Organize() {
   }
 
   function taskRow(task: (typeof todos)[number]) {
-    const isToday = !task.done && task.date === today
+    const displayDate = taskDisplayDate(task)
+    const isToday = !task.done && displayDate === today
     // Only a task from an earlier day counts as overdue; today's tasks wait for the day to end.
-    const isOverdue = !task.done && task.date < today
+    const isOverdue = !task.done && displayDate < today
     return (
       <div
         key={task.id}
