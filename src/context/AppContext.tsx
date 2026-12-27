@@ -715,10 +715,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
           referenceText: item.referenceText,
         }))
     }
+    const defaultProgramId = settings.defaultProgramId
+    const orderedCatalog: Catalog = defaultProgramId
+      ? {
+          ...catalog,
+          programs: [
+            ...catalog.programs.filter((item) => item.id === defaultProgramId),
+            ...catalog.programs.filter((item) => item.id !== defaultProgramId),
+          ],
+        }
+      : catalog
     const assignedProgram = user?.programId ?? null
     const isProgramAvailable = (id: ProgramId | string | undefined) =>
       isAdmin || !assignedProgram || id === assignedProgram
-    const availablePrograms = catalog.programs.filter((item) => isProgramAvailable(item.id))
+    const availablePrograms = orderedCatalog.programs.filter((item) => isProgramAvailable(item.id))
 
     const program = (id: ProgramId | string | undefined) =>
       catalog.programs.find((item) => item.id === id)
@@ -792,7 +802,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     return {
       loading,
-      catalog,
+      catalog: orderedCatalog,
       availablePrograms,
       isProgramAvailable,
       isAdmin,

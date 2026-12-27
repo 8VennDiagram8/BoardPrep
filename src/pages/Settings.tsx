@@ -1,4 +1,4 @@
-import { Bell, BellRing, CalendarClock, Check, Download, Moon, Plus, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
+import { Bell, BellRing, CalendarClock, Check, Download, Layers3, Moon, Plus, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { SourceTextbooksSection } from '../components/SourceTextbookPicker'
 import { Badge, PageHeader } from '../components/ui'
@@ -202,6 +202,32 @@ export function Settings() {
             {user?.isGuest ? <Badge tone="warning">Guest</Badge> : <Badge tone="success">Signed in</Badge>}
             {isDemoMode && <Badge tone="brand">Demo mode</Badge>}
           </div>
+        </section>
+
+        {/* Default program */}
+        <section className="card p-5 sm:p-6">
+          <div className="mb-5 flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+              <Layers3 size={19} />
+            </span>
+            <div>
+              <h2 className="heading text-base">Default program</h2>
+              <p className="text-xs text-muted">Choose which program is ordered first and preselected across the app.</p>
+            </div>
+          </div>
+          <label className="block max-w-sm">
+            <span className="mb-1.5 block text-xs font-semibold text-muted">Program order</span>
+            <select
+              className="input"
+              value={settings.defaultProgramId ?? ''}
+              onChange={(event) => updateSettings({ defaultProgramId: (event.target.value || null) as ProgramId | null })}
+            >
+              <option value="">Automatic (original order)</option>
+              {availablePrograms.map((item) => (
+                <option key={item.id} value={item.id}>{item.code} — {item.shortName}</option>
+              ))}
+            </select>
+          </label>
         </section>
 
         {/* Source textbooks */}

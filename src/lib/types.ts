@@ -238,6 +238,8 @@ export interface TextbookReference {
 }
 
 export interface StudySettings {
+  /** Program shown first and preselected across the app; null keeps catalog order. */
+  defaultProgramId: ProgramId | null
   instantFeedback: boolean
   examMinutes: number
   theme: 'light' | 'dark'
@@ -255,6 +257,7 @@ export interface StudySettings {
 }
 
 export const DEFAULT_SETTINGS: StudySettings = {
+  defaultProgramId: null,
   instantFeedback: true,
   examMinutes: 30,
   theme: 'light',
