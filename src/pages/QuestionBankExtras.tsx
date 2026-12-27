@@ -6,12 +6,18 @@ import { cn } from '../lib/utils'
 
 /** Admin-only full question bank with answers and solutions. */
 export function QuestionnairesPanel() {
-  const { catalog, isAdmin, refreshCatalog } = useApp()
-  const [programFilter, setProgramFilter] = useState('all')
+  const { catalog, isAdmin, refreshCatalog, settings } = useApp()
+  const [programFilter, setProgramFilter] = useState(() => settings.defaultProgramId ?? 'all')
   const [subjectFilter, setSubjectFilter] = useState('all')
   const [topicFilter, setTopicFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [limit, setLimit] = useState(40)
+
+  useEffect(() => {
+    setProgramFilter(settings.defaultProgramId ?? 'all')
+    setSubjectFilter('all')
+    setTopicFilter('all')
+  }, [settings.defaultProgramId])
 
   useEffect(() => {
     if (isAdmin) void refreshCatalog()
