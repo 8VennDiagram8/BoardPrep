@@ -300,13 +300,14 @@ export function Progress() {
                   const progress = unlocked ? mastery.accuracy : 0
                   const level = mastery.accuracy >= 75 ? 'gold' : mastery.accuracy >= 50 ? 'silver' : 'bronze'
                   const styles = accentStyles[program(item.programId)?.accent ?? 'indigo']
+                  const subjectName = catalog.subjects.find((subject) => subject.id === item.subjectId)?.name ?? 'Subject'
                   const radius = 16
                   const circumference = 2 * Math.PI * radius
                   return (
                     <Link
                       key={item.id}
                       to={`/practice?program=${item.programId}&topic=${item.id}`}
-                      title={`${item.name} · ${program(item.programId)?.code ?? ''} · ${unlocked ? `${mastery.accuracy}% accuracy from ${mastery.answered} answers` : 'Not started'}`}
+                      title={`${item.name} · ${subjectName} · ${unlocked ? `${mastery.accuracy}% accuracy from ${mastery.answered} answers` : 'Not started'}`}
                       className={cn(
                         'group flex min-w-0 flex-col items-center gap-2 rounded-xl border p-2 text-center transition sm:p-3',
                         unlocked
@@ -356,8 +357,8 @@ export function Progress() {
                       <span className="line-clamp-2 w-full text-[0.6rem] font-semibold leading-tight sm:text-[0.65rem]">
                         {item.name}
                       </span>
-                      <span className="text-[0.55rem] uppercase tracking-wider opacity-70">
-                        {program(item.programId)?.code}
+                      <span className="line-clamp-2 w-full text-[0.55rem] uppercase tracking-wider opacity-70">
+                        {subjectName}
                       </span>
                     </Link>
                   )
