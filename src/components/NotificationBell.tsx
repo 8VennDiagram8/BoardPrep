@@ -85,7 +85,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="animate-pop-in absolute right-0 top-full z-40 mt-2 flex w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
+        <div className="animate-pop-in fixed left-1/2 top-[4.25rem] z-40 flex w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:translate-x-0">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
             <p className="heading text-sm">
               Notifications

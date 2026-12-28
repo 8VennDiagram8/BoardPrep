@@ -25,7 +25,7 @@ function notify(
   if (typeof window === 'undefined' || !('Notification' in window)) return
   if (Notification.permission !== 'granted') return
   try {
-    new Notification(title, { body, tag, icon: '/icons/icon-192.png' })
+    new Notification(title, { body, tag, icon: '/images/studdi favicon.png' })
   } catch {
     /* Some browsers only allow notifications from a service worker. */
   }

@@ -40,8 +40,8 @@ self.addEventListener('push', (event) => {
         if (visible && !payload.force) return undefined
         return self.registration.showNotification(payload.title, {
           body: payload.body,
-          icon: '/icons/icon-192.png',
-          badge: '/icons/icon-192.png',
+          icon: '/images/studdi favicon.png',
+          badge: '/images/studdi favicon.png',
           tag: payload.tag || 'studdi-reminder',
           data: { url: payload.url || '/' },
         })
@@ -49,7 +49,7 @@ self.addEventListener('push', (event) => {
       .catch(() =>
         self.registration.showNotification(payload.title, {
           body: payload.body,
-          icon: '/icons/icon-192.png',
+          icon: '/images/studdi favicon.png',
           tag: payload.tag || 'studdi-reminder',
           data: { url: payload.url || '/' },
         }),
