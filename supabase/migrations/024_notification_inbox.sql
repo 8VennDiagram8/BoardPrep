@@ -28,3 +28,15 @@ create policy "notification inbox updatable by owner" on public.notification_inb
   for update using (auth.uid()::text = user_id) with check (auth.uid()::text = user_id);
 create policy "notification inbox deletable by owner" on public.notification_inbox
   for delete using (auth.uid()::text = user_id);
+
+-- Real-time sync across web/desktop/mobile.
+alter table public.notification_inbox replica identity full;
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notification_inbox'
+  ) then
+    alter publication supabase_realtime add table public.notification_inbox;
+  end if;
+end $$;

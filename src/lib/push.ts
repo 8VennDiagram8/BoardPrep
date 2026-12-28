@@ -257,6 +257,23 @@ export async function fetchPushLogs(): Promise<NotificationLogEntry[]> {
   }
 }
 
+/** Real-time cross-device sync for the notification inbox (web/desktop/mobile). */
+export function subscribeNotificationInbox(userId: string, onChange: () => void): () => void {
+  if (!supabase || !userId || userId === 'anonymous') return () => {}
+  const client = supabase
+  const channel = client
+    .channel(`studdi-notification-inbox:${userId}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'notification_inbox', filter: `user_id=eq.${userId}` },
+      () => onChange(),
+    )
+  void channel.subscribe()
+  return () => {
+    void client.removeChannel(channel)
+  }
+}
+
 /** Re-registers the subscription if the browser push service rotates it. */
 export function watchPushSubscriptionChanges(): () => void {
   if (!isPushSupported()) return () => undefined

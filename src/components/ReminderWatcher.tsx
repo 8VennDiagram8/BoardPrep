@@ -3,7 +3,12 @@ import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { readLocal, writeLocal } from '../lib/local'
 import { addNotificationLog, mergeNotificationLogs, type NotificationKind } from '../lib/notifications'
-import { fetchPushLogs, syncBackgroundPush, watchPushSubscriptionChanges } from '../lib/push'
+import {
+  fetchPushLogs,
+  subscribeNotificationInbox,
+  syncBackgroundPush,
+  watchPushSubscriptionChanges,
+} from '../lib/push'
 import { formatDateKey, isRepeatingTask, localDateKey, taskOccurrenceDates } from '../lib/utils'
 
 interface FiredRecord {
@@ -89,9 +94,28 @@ export function ReminderWatcher() {
     const today = localDateKey(new Date().toISOString())
     const stored = readLocal<FiredRecord | null>(`reminders-fired:${userId}`, null)
     firedRef.current = stored && stored.day === today ? stored : { day: today, keys: [] }
+
+    const refreshLogs = () => {
+      void fetchPushLogs().then((entries) => mergeNotificationLogs(userId, entries)).catch(() => undefined)
+    }
+
     void syncBackgroundPush()
-    void fetchPushLogs().then((entries) => mergeNotificationLogs(userId, entries)).catch(() => undefined)
-    return watchPushSubscriptionChanges()
+    refreshLogs()
+
+    const unsubscribeInbox = subscribeNotificationInbox(userId, refreshLogs)
+    const unsubscribePush = watchPushSubscriptionChanges()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshLogs()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+
+    return () => {
+      unsubscribeInbox()
+      unsubscribePush()
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+    }
   }, [userId])
 
   // Capture push notifications delivered while the app is open.
