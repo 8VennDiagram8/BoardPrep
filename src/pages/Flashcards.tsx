@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Save,
   Shuffle,
-  Sparkles,
   Trash2,
   WandSparkles,
   X,
@@ -201,7 +200,6 @@ function StudyPanel() {
         <div className="mx-auto max-w-2xl">
           <div className="mb-3 flex items-center justify-between text-xs text-muted">
             <span>Card {index + 1} of {cards.length}</span>
-            <span className="flex items-center gap-1.5"><Sparkles size={13} /> Click the card or press Space to flip</span>
           </div>
 
           <button
@@ -687,7 +685,7 @@ export function Flashcards() {
   const { isGuest } = useApp()
   const [tab, setTab] = useState<Tab>('study')
   const [tabKey, setTabKey] = useState(0)
-  const tabs: Array<{ id: Tab; label: string; icon: typeof Sparkles }> = [
+  const tabs: Array<{ id: Tab; label: string; icon: typeof WandSparkles }> = [
     { id: 'study', label: 'Study deck', icon: RotateCcw },
     { id: 'generate', label: 'Generate', icon: WandSparkles },
     { id: 'manual', label: 'Type manually', icon: PencilLine },

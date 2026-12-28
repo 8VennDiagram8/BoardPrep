@@ -9,7 +9,6 @@ import {
   ListTodo,
   Lock,
   Play,
-  Sparkles,
   Target,
   Timer,
   Trophy,
@@ -145,9 +144,6 @@ export function Dashboard() {
         <div className="pointer-events-none absolute -bottom-28 right-32 size-64 rounded-full bg-cyan-300/20 blur-3xl" />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-xl">
-            <Badge className="mb-3 border-white/20 bg-white/15 text-white">
-              <Sparkles size={12} /> Exam-ready routine
-            </Badge>
             <h2 className="heading text-2xl leading-snug sm:text-3xl">
               {answered === 0
                 ? 'Start with a short diagnostic drill.'
