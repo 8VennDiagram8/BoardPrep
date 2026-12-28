@@ -465,11 +465,6 @@ export function Settings() {
                     Background push notifications
                     {pushEnabled ? <Badge tone="success">On this device</Badge> : <Badge tone="neutral">Off</Badge>}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    Uses Web Push to deliver the reminders enabled below — task, event & activity, and daily study —
-                    even after you close the app or leave it in the background. Lead times and the daily study time
-                    come from these settings. Requires being signed in with cloud sync.
-                  </p>
                 </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -485,7 +480,7 @@ export function Settings() {
                 )}
                 <button
                   type="button"
-                  className={cn('!text-xs', pushEnabled ? 'btn-secondary' : 'btn-primary')}
+                  className={cn('!rounded-full !px-4 !text-xs', pushEnabled ? 'btn-secondary' : 'btn-primary')}
                   disabled={pushBusy || !isPushSupported() || (user?.isGuest ?? false)}
                   onClick={() => void toggleBackgroundPush()}
                 >

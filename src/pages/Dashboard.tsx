@@ -6,9 +6,6 @@ import {
   CalendarPlus,
   ChevronRight,
   Clock3,
-  Maximize2,
-  Minus,
-  Plus,
   ListTodo,
   Lock,
   Play,
@@ -28,7 +25,6 @@ import { FixedSlotList } from '../components/FixedSlotList'
 import { TaskEventModal, type TaskEventFormValues } from '../components/TaskEventModal'
 import { accentStyles, Badge, EmptyState, PageHeader, ProgressBar, ProgressRing, StatCard } from '../components/ui'
 import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
-import { readLocal, removeLocal, writeLocal } from '../lib/local'
 import type { CalendarEvent, StudyTask } from '../lib/types'
 import { cn, compareSchedule, taskDisplayDate, formatDate, formatDuration, formatTime, greeting, percent } from '../lib/utils'
 
@@ -38,62 +34,6 @@ function dateKey(date: Date): string {
 
 function shortDay(key: string): string {
   return new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' }).format(new Date(`${key}T00:00:00`))
-}
-
-const MOBILE_QUERY = '(max-width: 640px)'
-const MIN_SLOTS = 1
-const MAX_SLOTS = 6
-const mobileFitSlots = () => 2
-const desktopFitSlots = () => 5
-
-function UpcomingHeightControl({
-  slots,
-  isCustom,
-  onChange,
-  onFit,
-}: {
-  slots: number
-  isCustom: boolean
-  onChange: (slots: number) => void
-  onFit: () => void
-}) {
-  return (
-    <div className="flex items-center gap-1.5" aria-label="Adjust upcoming list height">
-      <span className="text-[0.7rem] font-semibold text-muted">Rows</span>
-      <div className="inline-flex items-center rounded-lg border border-line bg-surface-2 p-0.5">
-        <button
-          type="button"
-          onClick={() => onChange(Math.max(MIN_SLOTS, slots - 1))}
-          disabled={slots <= MIN_SLOTS}
-          className="btn btn-ghost size-6 !rounded-md !px-0"
-          aria-label="Show fewer rows"
-        >
-          <Minus size={13} />
-        </button>
-        <span className="min-w-6 text-center text-xs font-bold tabular-nums text-ink">{slots}</span>
-        <button
-          type="button"
-          onClick={() => onChange(Math.min(MAX_SLOTS, slots + 1))}
-          disabled={slots >= MAX_SLOTS}
-          className="btn btn-ghost size-6 !rounded-md !px-0"
-          aria-label="Show more rows"
-        >
-          <Plus size={13} />
-        </button>
-      </div>
-      {isCustom && (
-        <button
-          type="button"
-          onClick={onFit}
-          className="btn btn-ghost size-7 !px-0 !text-[0.65rem] font-semibold"
-          title="Reset to fit this screen"
-          aria-label="Reset list height to fit screen"
-        >
-          <Maximize2 size={13} />
-        </button>
-      )}
-    </div>
-  )
 }
 
 export function Dashboard() {
@@ -164,36 +104,18 @@ export function Dashboard() {
 
   const [editing, setEditing] = useState<{ mode: 'task' | 'event'; item: StudyTask | CalendarEvent } | null>(null)
 
-  // Adjustable list height for "Upcoming tasks & activities". Mobile defaults to
-  // a shorter two-row deck so both columns fit a phone's aspect ratio; users can
-  // override it and reset to the screen-fitting default at any time.
-  const upcomingKey = `upcoming-slots:${user?.id ?? 'anonymous'}`
+  // Automatically size the two upcoming columns to fit a phone's aspect ratio.
   const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches,
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches,
   )
-  const [customSlots, setCustomSlots] = useState<number | null>(() => {
-    const stored = readLocal<number | null>(upcomingKey, null)
-    return typeof stored === 'number' ? Math.min(MAX_SLOTS, Math.max(MIN_SLOTS, stored)) : null
-  })
-  const upcomingSlots = customSlots ?? (isMobile ? mobileFitSlots() : desktopFitSlots())
+  const upcomingSlots = isMobile ? 2 : 5
 
   useEffect(() => {
-    const media = window.matchMedia(MOBILE_QUERY)
+    const media = window.matchMedia('(max-width: 640px)')
     const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches)
     media.addEventListener('change', onChange)
     return () => media.removeEventListener('change', onChange)
   }, [])
-
-  function changeUpcomingSlots(next: number) {
-    const clamped = Math.min(MAX_SLOTS, Math.max(MIN_SLOTS, next))
-    setCustomSlots(clamped)
-    writeLocal(upcomingKey, clamped)
-  }
-
-  function fitUpcomingSlots() {
-    setCustomSlots(null)
-    removeLocal(upcomingKey)
-  }
 
   function handleEditSubmit(values: TaskEventFormValues) {
     if (!editing) return
@@ -341,22 +263,14 @@ export function Dashboard() {
 
       {/* Upcoming tasks & events */}
       <section className="mb-8">
-        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="heading text-lg">Upcoming tasks & activities</h2>
             <p className="text-xs text-muted">Overdue and scheduled within the next 7 days · tap an item to view or edit</p>
           </div>
-          <div className="flex items-center justify-between gap-2 sm:justify-end">
-            <UpcomingHeightControl
-              slots={upcomingSlots}
-              isCustom={customSlots !== null}
-              onChange={changeUpcomingSlots}
-              onFit={fitUpcomingSlots}
-            />
-            <Link to="/organize" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">
-              Manage in Organize
-            </Link>
-          </div>
+          <Link to="/organize" className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">
+            Manage in Organize
+          </Link>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="card p-4 sm:p-5">
