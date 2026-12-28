@@ -227,17 +227,19 @@ export function Dashboard() {
             </div>
           </div>
         ) : (
-          <div className="card flex flex-wrap items-center gap-4 p-5">
-            <span className="grid size-12 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
-              <CalendarClock size={22} />
-            </span>
-            <div className="flex-1">
-              <h2 className="heading text-base">Set your exam date</h2>
-              <p className="mt-1 text-xs text-muted">
-                Add your exam date in Settings and a live countdown will appear here.
-              </p>
+          <div className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-4 sm:items-center">
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+                <CalendarClock size={22} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="heading text-base">Set your exam date</h2>
+                <p className="mt-1 text-xs text-muted">
+                  Add your exam date in Settings and a live countdown will appear here.
+                </p>
+              </div>
             </div>
-            <Link to="/settings" className="btn btn-secondary !text-xs">
+            <Link to="/settings" className="btn btn-secondary w-full !text-xs sm:w-auto sm:shrink-0">
               Add exam date <ArrowRight size={14} />
             </Link>
           </div>
