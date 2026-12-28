@@ -3,6 +3,7 @@ import { dispatchDuePushNotifications, sendTestPush } from './push.ts'
 
 export interface ApiRequestLike {
   method?: string
+  url?: string
   headers?: Record<string, string | string[] | undefined> | { get?: (name: string) => string | null }
   body?: unknown
   query?: Record<string, string | string[] | undefined>
@@ -45,6 +46,40 @@ function safeTimeZone(value: unknown): string {
     return value
   } catch {
     return 'UTC'
+  }
+}
+
+/** Reads the `action` selector from the query string on /api/push?action=... */
+function readAction(req: ApiRequestLike): string {
+  const fromQuery = req.query?.action
+  if (typeof fromQuery === 'string') return fromQuery
+  if (Array.isArray(fromQuery)) return fromQuery[0] ?? ''
+  if (req.url) {
+    try {
+      return new URL(req.url, 'http://localhost').searchParams.get('action') ?? 'dispatch'
+    } catch {
+      return 'dispatch'
+    }
+  }
+  return 'dispatch'
+}
+
+/** Single entry point for all push endpoints: /api/push?action=... (defaults to dispatch) */
+export async function handlePushRequest(req: ApiRequestLike, res: ApiResponseLike) {
+  const action = readAction(req)
+  switch (action) {
+    case 'config':
+      return handlePushConfig(req, res)
+    case 'subscribe':
+      return handlePushSubscribe(req, res)
+    case 'unsubscribe':
+      return handlePushUnsubscribe(req, res)
+    case 'dispatch':
+      return handlePushDispatch(req, res)
+    case 'test':
+      return handlePushTest(req, res)
+    default:
+      return res.status(400).json({ error: 'Unknown push action.' })
   }
 }
 

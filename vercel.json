@@ -8,6 +8,6 @@
       "maxDuration": 60
     }
   },
-  "crons": [{ "path": "/api/push-dispatch", "schedule": "0 3 * * *" }],
+  "crons": [{ "path": "/api/push", "schedule": "0 3 * * *" }],
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }

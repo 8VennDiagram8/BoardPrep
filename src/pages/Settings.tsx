@@ -133,7 +133,7 @@ export function Settings() {
     let active = true
     void (async () => {
       try {
-        const response = await fetch('/api/push-config')
+        const response = await fetch('/api/push?action=config')
         const config = (await response.json()) as { configured?: boolean }
         if (active) setPushConfigured(Boolean(config.configured))
       } catch {

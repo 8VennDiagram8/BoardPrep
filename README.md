@@ -46,7 +46,7 @@ Studdi supports real **Web Push** so the reminders enabled in **Settings → Not
 
 1. Run migration `022_push_subscriptions.sql` (`push_subscriptions` + `push_notification_log`).
 2. Generate VAPID keys with `npx web-push generate-vapid-keys` and add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET` to `.env.local` and Vercel (server-only).
-3. Keep `/api/push-dispatch` being called every minute so closed-app reminders fire on time. **On the Vercel Free (Hobby) plan**, `vercel.json` only sets a daily fallback cron (`0 3 * * *`) because Hobby limits cron jobs to once per day — choose one of these free per-minute schedulers instead of upgrading:
+3. Keep `/api/push` (or `/api/push?action=dispatch`) being called every minute so closed-app reminders fire on time. **On the Vercel Free (Hobby) plan**, `vercel.json` only sets a daily fallback cron (`0 3 * * *`) because Hobby limits cron jobs to once per day — choose one of these free per-minute schedulers instead of upgrading:
    - **Supabase Cron (recommended, no extra service):** enable the `pg_cron` and `pg_net` extensions in Supabase → Database → Extensions, then run in the SQL Editor (replace the URL and secret):
      ```sql
      select cron.schedule(
@@ -54,13 +54,13 @@ Studdi supports real **Web Push** so the reminders enabled in **Settings → Not
        '* * * * *',
        $$
        select net.http_post(
-         url := 'https://your-app.vercel.app/api/push-dispatch',
+         url := 'https://your-app.vercel.app/api/push?action=dispatch',
          headers := '{"Content-Type": "application/json", "Authorization": "Bearer YOUR_CRON_SECRET"}'::jsonb
        )
        $$
      );
      ```
-   - **cron-job.org (free, no Supabase extensions needed):** create a job with URL `https://your-app.vercel.app/api/push-dispatch`, method `POST`, schedule **Every minute**, and header `Authorization: Bearer YOUR_CRON_SECRET`.
+   - **cron-job.org (free, no Supabase extensions needed):** create a job with URL `https://your-app.vercel.app/api/push?action=dispatch`, method `POST`, schedule **Every minute**, and header `Authorization: Bearer YOUR_CRON_SECRET`.
    - On Vercel Pro, you can instead change `vercel.json`'s cron back to `* * * * *`.
 4. In **Settings → Notifications**, tap **Enable notifications** / **Enable background push** (and **Send test** to verify). On iOS, install Studdi to the Home Screen first (iOS 16.4+).
 

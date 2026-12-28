@@ -21,13 +21,7 @@ import {
 import { resolveSender } from './server/brevo.ts'
 import { sendSignupVerification } from './server/signup.ts'
 import { dispatchDuePushNotifications } from './server/push.ts'
-import {
-  handlePushConfig,
-  handlePushDispatch,
-  handlePushSubscribe,
-  handlePushTest,
-  handlePushUnsubscribe,
-} from './server/pushApi.ts'
+import { handlePushRequest } from './server/pushApi.ts'
 import type { ProgramId } from './src/lib/types.ts'
 
 interface ImportBody extends Partial<GenerateQuestionsInput> {
@@ -81,11 +75,7 @@ function geminiApiPlugin() {
   return {
     name: 'boardprep-gemini-api',
     configureServer(server: any) {
-      server.middlewares.use('/api/push-config', pushMiddleware(handlePushConfig))
-      server.middlewares.use('/api/push-subscribe', pushMiddleware(handlePushSubscribe))
-      server.middlewares.use('/api/push-unsubscribe', pushMiddleware(handlePushUnsubscribe))
-      server.middlewares.use('/api/push-dispatch', pushMiddleware(handlePushDispatch))
-      server.middlewares.use('/api/push-test', pushMiddleware(handlePushTest))
+      server.middlewares.use('/api/push', pushMiddleware(handlePushRequest))
 
       // Local equivalent of the Vercel cron: checks due reminders every minute.
       const dispatchTimer = setInterval(() => {

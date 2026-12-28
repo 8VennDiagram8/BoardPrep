@@ -36,7 +36,7 @@ async function getAccessToken(): Promise<string | null> {
 
 async function getVapidPublicKey(): Promise<string | null> {
   try {
-    const response = await fetch('/api/push-config')
+    const response = await fetch('/api/push?action=config')
     if (!response.ok) return null
     const data = (await response.json()) as { publicKey?: string | null }
     return data.publicKey ?? null
@@ -53,7 +53,7 @@ async function registerSubscription(
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
     return { ok: false, reason: 'This browser did not return a complete push subscription.' }
   }
-  const response = await fetch('/api/push-subscribe', {
+  const response = await fetch('/api/push?action=subscribe', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({
@@ -125,7 +125,7 @@ export async function disableBackgroundPush(): Promise<void> {
   const registration = await navigator.serviceWorker.getRegistration()
   const subscription = await registration?.pushManager.getSubscription()
   if (token && subscription) {
-    await fetch('/api/push-unsubscribe', {
+    await fetch('/api/push?action=unsubscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ endpoint: subscription.endpoint }),
@@ -139,7 +139,7 @@ export async function sendTestPush(): Promise<{ ok: boolean; reason?: string }> 
   const token = await getAccessToken()
   if (!token) return { ok: false, reason: 'Sign in to test notifications.' }
   try {
-    const response = await fetch('/api/push-test', {
+    const response = await fetch('/api/push?action=test', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -155,7 +155,7 @@ export async function sendTestPush(): Promise<{ ok: boolean; reason?: string }> 
 
 async function triggerOwnDispatch(token: string): Promise<void> {
   try {
-    await fetch('/api/push-dispatch', {
+    await fetch('/api/push?action=dispatch', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     })
