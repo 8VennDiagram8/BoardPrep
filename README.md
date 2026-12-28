@@ -46,8 +46,25 @@ Studdi supports real **Web Push** so the reminders enabled in **Settings → Not
 
 1. Run migration `022_push_subscriptions.sql` (`push_subscriptions` + `push_notification_log`).
 2. Generate VAPID keys with `npx web-push generate-vapid-keys` and add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET` to `.env.local` and Vercel (server-only).
-3. In **Settings → Notifications**, tap **Enable background push** (and **Send test** to verify). On iOS, install Studdi to the Home Screen first (iOS 16.4+).
-4. `vercel.json` schedules `/api/push-dispatch` every minute; the dev server runs the same dispatch timer locally. Each subscriber's reminders are computed in their own time zone and deduplicated in `push_notification_log`. Opening the PWA also flushes any reminders that came due while it was closed.
+3. Keep `/api/push-dispatch` being called every minute so closed-app reminders fire on time. **On the Vercel Free (Hobby) plan**, `vercel.json` only sets a daily fallback cron (`0 3 * * *`) because Hobby limits cron jobs to once per day — choose one of these free per-minute schedulers instead of upgrading:
+   - **Supabase Cron (recommended, no extra service):** enable the `pg_cron` and `pg_net` extensions in Supabase → Database → Extensions, then run in the SQL Editor (replace the URL and secret):
+     ```sql
+     select cron.schedule(
+       'studdi-push-dispatch',
+       '* * * * *',
+       $$
+       select net.http_post(
+         url := 'https://your-app.vercel.app/api/push-dispatch',
+         headers := '{"Content-Type": "application/json", "Authorization": "Bearer YOUR_CRON_SECRET"}'::jsonb
+       )
+       $$
+     );
+     ```
+   - **cron-job.org (free, no Supabase extensions needed):** create a job with URL `https://your-app.vercel.app/api/push-dispatch`, method `POST`, schedule **Every minute**, and header `Authorization: Bearer YOUR_CRON_SECRET`.
+   - On Vercel Pro, you can instead change `vercel.json`'s cron back to `* * * * *`.
+4. In **Settings → Notifications**, tap **Enable notifications** / **Enable background push** (and **Send test** to verify). On iOS, install Studdi to the Home Screen first (iOS 16.4+).
+
+Each subscriber's reminders are computed in their own time zone and deduplicated in `push_notification_log`; the dev server runs its own dispatch timer, and opening the PWA also flushes reminders that came due while it was closed. A 5-minute grace window keeps delivery reliable even with scheduler jitter.
 
 Idle nudges remain foreground-only. Foreground reminders shown by the in-app watcher are suppressed by the service worker while the app is visible, so notifications are not duplicated.
 

@@ -42,6 +42,8 @@ interface PushEventRow {
 
 const DAY_MS = 86_400_000
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+/** Grace window after the scheduled time so schedulers running every 1–5 min never miss a reminder. */
+const AFTER_WINDOW_MINUTES = 5
 
 function addDays(key: string, days: number): string {
   const date = new Date(`${key}T00:00:00Z`)
@@ -138,7 +140,7 @@ export function computeDueReminders(input: {
         const dayOffset = daysBetween(local.date, occurrence)
         const scheduledMinutes = dayOffset * 1440 + hhmmToMinutes(task.task_time)
         const delta = local.minutes - scheduledMinutes
-        if (delta < -lead || delta > 1) continue
+        if (delta < -lead || delta > AFTER_WINDOW_MINUTES) continue
         const timeLabel = task.task_time ? `due at ${task.task_time}` : 'due today'
         due.push({
           key: `task:${task.id}:${occurrence}:${task.task_time || 'anytime'}:${lead}`,
@@ -161,7 +163,7 @@ export function computeDueReminders(input: {
       const dayOffset = daysBetween(local.date, event.event_date)
       const scheduledMinutes = dayOffset * 1440 + hhmmToMinutes(event.event_time)
       const delta = local.minutes - scheduledMinutes
-      if (delta < -lead || delta > 1) continue
+      if (delta < -lead || delta > AFTER_WINDOW_MINUTES) continue
       const timeLabel = event.event_time ? `at ${event.event_time}` : 'today'
       due.push({
         key: `event:${event.id}:${event.event_date}:${event.event_time || 'anytime'}:${lead}`,
@@ -178,7 +180,7 @@ export function computeDueReminders(input: {
   // Daily study nudge.
   if (settings.notifyDailyStudy) {
     const target = hhmmToMinutes(settings.dailyStudyTime || '06:00', '06:00')
-    if (local.minutes >= target && local.minutes <= target + 1) {
+    if (local.minutes >= target && local.minutes <= target + AFTER_WINDOW_MINUTES) {
       due.push({
         key: `daily-study:${local.date}:${settings.dailyStudyTime}`,
         payload: {
