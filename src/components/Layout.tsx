@@ -366,7 +366,9 @@ export function Layout() {
                 <span className="tabular-nums text-ink">{onlineUsers.length}</span>
               </span>
             )}
-            <ThemeToggle />
+            <div className="hidden sm:block">
+              <ThemeToggle />
+            </div>
             <NavLink to="/settings" className="btn btn-ghost hidden size-9 !px-0 sm:inline-flex" title="Settings">
               <Settings2 size={17} />
             </NavLink>
