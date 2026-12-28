@@ -25,6 +25,7 @@ import { usePresence } from '../context/PresenceContext'
 import { GUEST_LOCKED_MESSAGE } from '../lib/constants'
 import { dailyQuote } from '../lib/quotes'
 import { cn } from '../lib/utils'
+import { NotificationBell } from './NotificationBell'
 import { ReminderWatcher } from './ReminderWatcher'
 import { StudyTimer } from './StudyTimer'
 import { Avatar, ThemeToggle, accentStyles } from './ui'
@@ -369,6 +370,7 @@ export function Layout() {
             <NavLink to="/settings" className="btn btn-ghost hidden size-9 !px-0 sm:inline-flex" title="Settings">
               <Settings2 size={17} />
             </NavLink>
+            <NotificationBell />
             {isGuest ? (
               <span
                 title={GUEST_LOCKED_MESSAGE}

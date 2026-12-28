@@ -1,4 +1,5 @@
 /** Browser Web Push helpers for delivering reminders when the PWA is closed. */
+import type { NotificationLogEntry } from './notifications'
 import { supabase } from './supabase'
 
 export function isPushSupported(): boolean {
@@ -186,6 +187,73 @@ export async function syncBackgroundPush(): Promise<void> {
     await triggerOwnDispatch(token)
   } catch {
     /* Offline or restricted environment; retry on next launch. */
+  }
+}
+
+/** Stores a foreground notification in the server inbox so unread ones can be pushed later. */
+export async function syncNotificationLogToServer(entry: {
+  id: string
+  title: string
+  body: string
+  tag: string
+  url?: string
+  kind?: string
+}): Promise<void> {
+  const token = await getAccessToken()
+  if (!token) return
+  try {
+    await fetch('/api/push?action=log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(entry),
+    })
+  } catch {
+    /* Retry on next app open. */
+  }
+}
+
+/** Marks inbox entries as read on the server so background pushes stop for them. */
+export async function markServerNotificationsRead(ids?: string[]): Promise<void> {
+  const token = await getAccessToken()
+  if (!token) return
+  try {
+    await fetch('/api/push?action=read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(ids ? { ids } : {}),
+    })
+  } catch {
+    /* Retry when the user next reads notifications. */
+  }
+}
+
+/** Clears the server inbox for this account. */
+export async function clearServerNotifications(): Promise<void> {
+  const token = await getAccessToken()
+  if (!token) return
+  try {
+    await fetch('/api/push?action=clear', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  } catch {
+    /* Retry on next app open. */
+  }
+}
+
+/** Loads push notifications delivered while the app was closed. */
+export async function fetchPushLogs(): Promise<NotificationLogEntry[]> {
+  const token = await getAccessToken()
+  if (!token) return []
+  try {
+    const response = await fetch('/api/push?action=logs', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (!response.ok) return []
+    const data = (await response.json()) as { entries?: NotificationLogEntry[] }
+    return Array.isArray(data.entries) ? data.entries : []
+  } catch {
+    return []
   }
 }
 

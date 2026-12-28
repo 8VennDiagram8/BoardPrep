@@ -66,6 +66,10 @@ Studdi supports real **Web Push** so the reminders enabled in **Settings → Not
 
 Each subscriber's reminders are computed in their own time zone and deduplicated in `push_notification_log`; the dev server runs its own dispatch timer, and opening the PWA also flushes reminders that came due while it was closed. A 5-minute grace window keeps delivery reliable even with scheduler jitter.
 
+Notification logic: when the app is open, a red dot with an unread count appears on the bell icon for new notification log entries; opening/reading them clears the dot. When the app is closed or in the background, a Web Push notification is triggered for new log entries and re-sent (up to a few times) while an entry is still unread. Notification triggers follow the enabled Settings toggles (tasks, events/activities, daily study reminder) and daily study reminders call out the topics with the lowest mastery (areas needing attention) with a direct link to practice.
+
+All foreground and push notifications appear in the bell dropdown in the app header, including ones delivered while the app was closed (after migrations `023_notification_logs.sql` and `024_notification_inbox.sql`).
+
 Idle nudges remain foreground-only. Foreground reminders shown by the in-app watcher are suppressed by the service worker while the app is visible, so notifications are not duplicated.
 
 ## Quick start
@@ -81,7 +85,7 @@ Open http://localhost:5173. With no environment variables the app runs in **demo
 
 1. Create a Supabase project.
 2. Run [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) in the SQL editor.
-3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql`, `007_program_accents.sql`, `008_profile_program.sql`, `009_study_tasks.sql`, `010_feedback.sql`, `013_study_notes.sql`, `014_note_labels_order.sql`, `015_calendar_events.sql`, `016_study_sessions.sql`, `017_source_textbooks.sql`, `018_source_textbooks_topic_and_storage.sql`, `019_realtime_sync.sql`, `019_task_repeat_and_end_date.sql`, `020_profile_settings.sql`, `021_task_series_id.sql` and `022_push_subscriptions.sql` in order.
+3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql`, `007_program_accents.sql`, `008_profile_program.sql`, `009_study_tasks.sql`, `010_feedback.sql`, `013_study_notes.sql`, `014_note_labels_order.sql`, `015_calendar_events.sql`, `016_study_sessions.sql`, `017_source_textbooks.sql`, `018_source_textbooks_topic_and_storage.sql`, `019_realtime_sync.sql`, `019_task_repeat_and_end_date.sql`, `020_profile_settings.sql`, `021_task_series_id.sql`, `022_push_subscriptions.sql`, `023_notification_logs.sql` and `024_notification_inbox.sql` in order.
 4. Run [`supabase/seed.sql`](supabase/seed.sql) to load the starter question bank.
 5. Copy `.env.example` to `.env.local` and fill in your project URL and anon key.
 6. Restart the dev server.

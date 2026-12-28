@@ -1,5 +1,12 @@
 import { createPushAdminClient, getPushServerEnv, isPushConfigured, verifyUserAccessToken } from './pushAdmin.ts'
-import { dispatchDuePushNotifications, sendTestPush } from './push.ts'
+import {
+  clearInbox,
+  dispatchDuePushNotifications,
+  getPushLogs,
+  markInboxRead,
+  saveInboxLog,
+  sendTestPush,
+} from './push.ts'
 
 export interface ApiRequestLike {
   method?: string
@@ -78,6 +85,14 @@ export async function handlePushRequest(req: ApiRequestLike, res: ApiResponseLik
       return handlePushDispatch(req, res)
     case 'test':
       return handlePushTest(req, res)
+    case 'logs':
+      return handlePushLogs(req, res)
+    case 'log':
+      return handleInboxLog(req, res)
+    case 'read':
+      return handleInboxRead(req, res)
+    case 'clear':
+      return handleInboxClear(req, res)
     default:
       return res.status(400).json({ error: 'Unknown push action.' })
   }
@@ -178,6 +193,61 @@ export async function handlePushDispatch(req: ApiRequestLike, res: ApiResponseLi
     console.error('[studdi:push] dispatch failed', error)
     return res.status(500).json({ error: 'Could not dispatch reminders.' })
   }
+}
+
+/** Returns delivered push notifications for the account's notification history. */
+export async function handlePushLogs(req: ApiRequestLike, res: ApiResponseLike) {
+  if (req.method && req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
+  const userId = await verifyUserAccessToken(bearerToken(req))
+  if (!userId) return res.status(401).json({ error: 'Sign in to view notifications.' })
+  try {
+    const entries = await getPushLogs(userId)
+    return res.status(200).json({ entries })
+  } catch (error) {
+    console.error('[studdi:push] logs failed', error)
+    return res.status(200).json({ entries: [] })
+  }
+}
+
+/** Stores a foreground notification in the server inbox. */
+export async function handleInboxLog(req: ApiRequestLike, res: ApiResponseLike) {
+  if (req.method && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  const userId = await verifyUserAccessToken(bearerToken(req))
+  if (!userId) return res.status(401).json({ error: 'Sign in to save notifications.' })
+  const body = await readBody(req)
+  const id = typeof body.id === 'string' ? body.id : ''
+  const title = typeof body.title === 'string' ? body.title : ''
+  const tag = typeof body.tag === 'string' ? body.tag : ''
+  if (!id || !title || !tag) return res.status(400).json({ error: 'Incomplete notification entry.' })
+  await saveInboxLog(userId, {
+    id,
+    title,
+    body: typeof body.body === 'string' ? body.body : '',
+    tag,
+    url: typeof body.url === 'string' ? body.url : undefined,
+    kind: typeof body.kind === 'string' ? body.kind : 'reminder',
+  })
+  return res.status(200).json({ ok: true })
+}
+
+/** Marks one, several, or all of the user's inbox entries as read. */
+export async function handleInboxRead(req: ApiRequestLike, res: ApiResponseLike) {
+  if (req.method && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  const userId = await verifyUserAccessToken(bearerToken(req))
+  if (!userId) return res.status(401).json({ error: 'Sign in to manage notifications.' })
+  const body = await readBody(req)
+  const ids = Array.isArray(body.ids) ? body.ids.filter((item): item is string => typeof item === 'string') : undefined
+  await markInboxRead(userId, ids)
+  return res.status(200).json({ ok: true })
+}
+
+/** Clears the user's notification inbox. */
+export async function handleInboxClear(req: ApiRequestLike, res: ApiResponseLike) {
+  if (req.method && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  const userId = await verifyUserAccessToken(bearerToken(req))
+  if (!userId) return res.status(401).json({ error: 'Sign in to manage notifications.' })
+  await clearInbox(userId)
+  return res.status(200).json({ ok: true })
 }
 
 /** Sends an immediate test notification to the requesting user's devices. */

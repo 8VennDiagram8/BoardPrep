@@ -15,7 +15,7 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
@@ -103,19 +103,6 @@ export function Dashboard() {
     .sort(compareSchedule)
 
   const [editing, setEditing] = useState<{ mode: 'task' | 'event'; item: StudyTask | CalendarEvent } | null>(null)
-
-  // Automatically size the two upcoming columns to fit a phone's aspect ratio.
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches,
-  )
-  const upcomingSlots = isMobile ? 2 : 5
-
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 640px)')
-    const onChange = (event: MediaQueryListEvent) => setIsMobile(event.matches)
-    media.addEventListener('change', onChange)
-    return () => media.removeEventListener('change', onChange)
-  }, [])
 
   function handleEditSubmit(values: TaskEventFormValues) {
     if (!editing) return
@@ -273,16 +260,16 @@ export function Dashboard() {
           </Link>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="card p-4 sm:p-5">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
-              <ListTodo size={16} className="text-brand-500" /> To-dos
+          <div className="card flex min-w-0 flex-col p-4 sm:p-5">
+            <h3 className="heading mb-4 flex items-center gap-2 text-base">
+              <ListTodo size={18} className="text-brand-500" /> To-dos
             </h3>
             <FixedSlotList
               items={upcomingTasks}
               getKey={(item) => item.task.id}
-              rowHeight={68}
-              slots={upcomingSlots}
-              maxHeight={isMobile ? '40dvh' : undefined}
+              rowHeight={76}
+              slots={5}
+              slotScale={1}
               placeholder="Add a task"
               onPlaceholderClick={() => navigate('/organize')}
               renderItem={(item) => {
@@ -324,16 +311,15 @@ export function Dashboard() {
               }}
             />
           </div>
-          <div className="card p-4 sm:p-5">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
-              <CalendarPlus size={16} className="text-purple-500" /> Events & activities
+          <div className="card flex min-w-0 flex-col p-4 sm:p-5">
+            <h3 className="heading mb-4 flex items-center gap-2 text-base">
+              <CalendarPlus size={18} className="text-purple-500" /> Events & activities
             </h3>
             <FixedSlotList
               items={upcomingEvents}
               getKey={(event) => event.id}
-              rowHeight={68}
-              slots={upcomingSlots}
-              maxHeight={isMobile ? '40dvh' : undefined}
+              rowHeight={76}
+              slots={5}
               placeholder="Add an event / activity"
               onPlaceholderClick={() => navigate('/organize')}
               renderItem={(event) => {

@@ -13,6 +13,8 @@ interface FixedSlotListProps<T> {
   className?: string
   /** Optional CSS max-height (e.g. '42dvh') so the list fits short phone screens. */
   maxHeight?: string
+  /** Override the responsive CSS row scale (e.g. 1 to keep full-size rows on mobile). */
+  slotScale?: number
 }
 
 /** Fixed-height list sized for `slots` rows, scrollable once there are more. */
@@ -27,6 +29,7 @@ export function FixedSlotList<T>({
   slots = 5,
   className,
   maxHeight,
+  slotScale,
 }: FixedSlotListProps<T>) {
   const blankCount = Math.max(0, slots - items.length)
 
@@ -41,6 +44,7 @@ export function FixedSlotList<T>({
           '--slot-count': slots,
           '--slot-row-h': `${rowHeight}px`,
           '--slot-gap': `${gap}px`,
+          ...(slotScale !== undefined ? { '--slot-scale': slotScale } : {}),
           ...(maxHeight ? { maxHeight } : {}),
         } as React.CSSProperties
       }

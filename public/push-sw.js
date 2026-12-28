@@ -17,12 +17,27 @@ self.addEventListener('push', (event) => {
     self.clients
       .matchAll({ type: 'window', includeUncontrolled: true })
       .then((windowClients) => {
+        // Let any open Studdi window record this push in the notification history.
+        for (const client of windowClients) {
+          client.postMessage({
+            type: 'STUDDI_PUSH_LOG',
+            entry: {
+              id: payload.id,
+              title: payload.title,
+              body: payload.body,
+              tag: payload.tag,
+              url: payload.url,
+              kind: payload.force ? 'test' : 'push',
+            },
+          })
+        }
         // When Studdi is visible in the foreground, the in-app ReminderWatcher
         // already shows foreground reminders; skip to avoid duplicates.
+        // Forced pushes (like the Settings test) always appear.
         const visible = windowClients.some(
           (client) => client.visibilityState === 'visible' && client.focused !== false,
         )
-        if (visible) return undefined
+        if (visible && !payload.force) return undefined
         return self.registration.showNotification(payload.title, {
           body: payload.body,
           icon: '/icons/icon-192.png',
