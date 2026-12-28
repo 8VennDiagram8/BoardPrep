@@ -20,6 +20,14 @@ import {
 } from './server/storageAdmin.ts'
 import { resolveSender } from './server/brevo.ts'
 import { sendSignupVerification } from './server/signup.ts'
+import { dispatchDuePushNotifications } from './server/push.ts'
+import {
+  handlePushConfig,
+  handlePushDispatch,
+  handlePushSubscribe,
+  handlePushTest,
+  handlePushUnsubscribe,
+} from './server/pushApi.ts'
 import type { ProgramId } from './src/lib/types.ts'
 
 interface ImportBody extends Partial<GenerateQuestionsInput> {
@@ -47,11 +55,46 @@ function getApiKey(): string {
   return key
 }
 
+function pushMiddleware(handler: (req: any, res: any) => unknown) {
+  return async (req: any, res: any) => {
+    // Vite middlewares get Node's req/res; the shared push handlers use a
+    // Vercel-compatible status().json() response interface.
+    const response = {
+      status(code: number) {
+        res.statusCode = code
+        return response
+      },
+      json(body: unknown) {
+        send(res, res.statusCode || 200, body)
+      },
+    }
+    try {
+      await handler(req, response)
+    } catch (error) {
+      send(res, 500, { error: error instanceof Error ? error.message : 'Push request failed.' })
+    }
+  }
+}
+
 /** Serves the same endpoints locally so `npm run dev` works without Vercel. */
 function geminiApiPlugin() {
   return {
     name: 'boardprep-gemini-api',
     configureServer(server: any) {
+      server.middlewares.use('/api/push-config', pushMiddleware(handlePushConfig))
+      server.middlewares.use('/api/push-subscribe', pushMiddleware(handlePushSubscribe))
+      server.middlewares.use('/api/push-unsubscribe', pushMiddleware(handlePushUnsubscribe))
+      server.middlewares.use('/api/push-dispatch', pushMiddleware(handlePushDispatch))
+      server.middlewares.use('/api/push-test', pushMiddleware(handlePushTest))
+
+      // Local equivalent of the Vercel cron: checks due reminders every minute.
+      const dispatchTimer = setInterval(() => {
+        void dispatchDuePushNotifications().catch((error) => {
+          console.error('[studdi:push] dev dispatch failed', error)
+        })
+      }, 60_000)
+      dispatchTimer.unref?.()
+
       server.middlewares.use('/api/send-verification', async (req: any, res: any) => {
         if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' })
         try {
@@ -338,6 +381,10 @@ export default defineConfig(({ mode }) => {
     'BREVO_API_KEY',
     'BREVO_FROM_EMAIL',
     'BREVO_FROM_NAME',
+    'VAPID_PUBLIC_KEY',
+    'VAPID_PRIVATE_KEY',
+    'VAPID_SUBJECT',
+    'CRON_SECRET',
   ]) {
     if (!process.env[key] && env[key]) process.env[key] = env[key]
   }
@@ -349,7 +396,7 @@ export default defineConfig(({ mode }) => {
       geminiApiPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'images/studdi favicon.jpg'],
+        includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'images/studdi favicon.jpg', 'push-sw.js'],
         manifest: {
           name: 'Studdi — Exam Reviewer',
           short_name: 'Studdi',
@@ -370,6 +417,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           navigateFallback: '/index.html',
+          importScripts: ['/push-sw.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,ttf,json}'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           cleanupOutdatedCaches: true,

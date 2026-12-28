@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
 import { readLocal, writeLocal } from '../lib/local'
-import { localDateKey } from '../lib/utils'
+import { syncBackgroundPush, watchPushSubscriptionChanges } from '../lib/push'
+import { formatDateKey, isRepeatingTask, localDateKey, taskOccurrenceDates } from '../lib/utils'
 
 interface FiredRecord {
   day: string
@@ -25,8 +26,9 @@ function scheduledAt(date: string, time: string): number | null {
 }
 
 /**
- * Fires browser notifications for task/event reminders, the daily study nudge
- * and idle nudges. Runs only in the foreground while Studdi is open.
+ * Fires foreground browser notifications for task/event reminders, the daily
+ * study nudge and idle nudges, and keeps the device's Web Push subscription
+ * synced so reminders also arrive when Studdi is closed.
  */
 export function ReminderWatcher() {
   const { todos, events, settings } = useApp()
@@ -40,9 +42,25 @@ export function ReminderWatcher() {
     const today = localDateKey(new Date().toISOString())
     const stored = readLocal<FiredRecord | null>(`reminders-fired:${userId}`, null)
     firedRef.current = stored && stored.day === today ? stored : { day: today, keys: [] }
+    void syncBackgroundPush()
+    return watchPushSubscriptionChanges()
   }, [userId])
 
   useEffect(() => {
+    function taskDates(task: (typeof todos)[number], today: string): string[] {
+      const from = new Date(`${today}T00:00:00`)
+      from.setDate(from.getDate() - 1)
+      const to = new Date(`${today}T00:00:00`)
+      to.setDate(to.getDate() + 2)
+      const fromKey = formatDateKey(from)
+      const toKey = formatDateKey(to)
+      if (isRepeatingTask(task)) {
+        return taskOccurrenceDates({ ...task, done: false, seriesId: null }, toKey)
+          .filter((date) => date >= fromKey && date <= toKey)
+      }
+      return task.date >= fromKey && task.date <= toKey ? [task.date] : []
+    }
+
     function markFired(key: string): boolean {
       const today = localDateKey(new Date().toISOString())
       const record = firedRef.current
@@ -62,12 +80,15 @@ export function ReminderWatcher() {
 
       if (settings.notifyTasks) {
         const windowMs = settings.taskLeadMinutes * 60_000
+        const today = formatDateKey(new Date(now))
         for (const task of todos) {
           if (task.done) continue
-          const at = scheduledAt(task.date, task.time)
-          if (at === null) continue
-          if (now >= at - windowMs && now <= at + 60_000 && markFired(`task:${task.id}:${task.date}:${task.time}`)) {
-            notify('Task reminder', `${task.title} · ${task.time ? `due at ${task.time}` : 'due today'}`, `task-${task.id}`)
+          for (const date of taskDates(task, today)) {
+            const at = scheduledAt(date, task.time)
+            if (at === null) continue
+            if (now >= at - windowMs && now <= at + 60_000 && markFired(`task:${task.id}:${date}:${task.time}`)) {
+              notify('Task reminder', `${task.title} · ${task.time ? `due at ${task.time}` : 'due today'}`, `task-${task.id}`)
+            }
           }
         }
       }

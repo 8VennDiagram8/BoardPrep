@@ -40,6 +40,17 @@ App data and AI/email features still require a network connection — only the i
 
 Run `npm run icons:generate` to rebuild the PWA icons from `public/images/studdi favicon.png`.
 
+### Push notifications while the app is closed
+
+Studdi supports real **Web Push** so the reminders enabled in **Settings → Notifications** (task reminders with their lead time, event & activity reminders with their lead time, and the daily study reminder at its configured time) arrive on a phone even when the PWA is closed or not in the background:
+
+1. Run migration `022_push_subscriptions.sql` (`push_subscriptions` + `push_notification_log`).
+2. Generate VAPID keys with `npx web-push generate-vapid-keys` and add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET` to `.env.local` and Vercel (server-only).
+3. In **Settings → Notifications**, tap **Enable background push** (and **Send test** to verify). On iOS, install Studdi to the Home Screen first (iOS 16.4+).
+4. `vercel.json` schedules `/api/push-dispatch` every minute; the dev server runs the same dispatch timer locally. Each subscriber's reminders are computed in their own time zone and deduplicated in `push_notification_log`. Opening the PWA also flushes any reminders that came due while it was closed.
+
+Idle nudges remain foreground-only. Foreground reminders shown by the in-app watcher are suppressed by the service worker while the app is visible, so notifications are not duplicated.
+
 ## Quick start
 
 ```bash
@@ -53,7 +64,7 @@ Open http://localhost:5173. With no environment variables the app runs in **demo
 
 1. Create a Supabase project.
 2. Run [`supabase/migrations/001_init.sql`](supabase/migrations/001_init.sql) in the SQL editor.
-3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql`, `007_program_accents.sql`, `008_profile_program.sql`, `009_study_tasks.sql`, `010_feedback.sql`, `013_study_notes.sql`, `014_note_labels_order.sql`, `015_calendar_events.sql`, `016_study_sessions.sql`, `017_source_textbooks.sql`, `018_source_textbooks_topic_and_storage.sql`, `019_realtime_sync.sql` and `020_profile_settings.sql` in order.
+3. Run migrations `002_generated_questions.sql`, `003_manual_question_source.sql`, `004_question_ownership.sql`, `005_exam_dates.sql`, `006_flashcard_ownership.sql`, `007_program_accents.sql`, `008_profile_program.sql`, `009_study_tasks.sql`, `010_feedback.sql`, `013_study_notes.sql`, `014_note_labels_order.sql`, `015_calendar_events.sql`, `016_study_sessions.sql`, `017_source_textbooks.sql`, `018_source_textbooks_topic_and_storage.sql`, `019_realtime_sync.sql`, `019_task_repeat_and_end_date.sql`, `020_profile_settings.sql`, `021_task_series_id.sql` and `022_push_subscriptions.sql` in order.
 4. Run [`supabase/seed.sql`](supabase/seed.sql) to load the starter question bank.
 5. Copy `.env.example` to `.env.local` and fill in your project URL and anon key.
 6. Restart the dev server.
@@ -149,7 +160,7 @@ Questions are stored in `localStorage` in demo mode, or in the Supabase `questio
 
 1. Push this folder to a GitHub repository.
 2. Import the repository in Vercel (framework preset: Vite).
-3. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `GEMINI_API_KEY` as environment variables (all optional).
+3. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET` as environment variables (all optional; the extra server-side ones enable background push).
 4. Deploy. `vercel.json` handles SPA rewrites and the `/api` function.
 
 GitHub Actions CI runs on pushes and pull requests (see `.github/workflows/ci.yml`).

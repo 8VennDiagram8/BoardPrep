@@ -1,4 +1,4 @@
-import type { TaskRepeat, TaskRepeatDay } from './types'
+import type { TaskRepeat, TaskRepeatDay } from './types.ts'
 
 const TASK_REPEAT_DAY_KEYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 type TaskRepeatDayKey = (typeof TASK_REPEAT_DAY_KEYS)[number]

@@ -19,6 +19,7 @@ interface TaskDeckProps {
   completed?: boolean
 }
 
+const CARD_HEIGHT = 74
 const CARD_OFFSET = 10
 
 function deckDayLabel(key: string): string {
@@ -28,7 +29,7 @@ function deckDayLabel(key: string): string {
 /** A stacked deck of task cards occupying one list slot. Earliest is on top. */
 export function TaskDeck({ tasks, onToggle, onEdit, onDelete, timeFormat24 = false, todayKey, completed = false }: TaskDeckProps) {
   const visible = tasks.slice(0, 3)
-  const height = 74 + (visible.length - 1) * CARD_OFFSET
+  const height = CARD_HEIGHT + (visible.length - 1) * CARD_OFFSET
 
   return (
     <div className="relative w-full" style={{ height: `${height}px` }}>
@@ -37,24 +38,35 @@ export function TaskDeck({ tasks, onToggle, onEdit, onDelete, timeFormat24 = fal
         const isTop = index === 0
         const isToday = !task.done && !completed && todayKey === displayDate
         const isOverdue = !task.done && !completed && !!todayKey && displayDate < todayKey
+        const surfaceClass = task.done || completed
+          ? 'border-line bg-surface-2'
+          : isOverdue
+            ? 'border-rose-500 bg-rose-50 ring-1 ring-rose-500/40 dark:bg-rose-950'
+            : isToday
+              ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500/50 dark:bg-brand-950'
+              : 'border-line bg-surface'
+
+        // Only the top card carries content. Cards behind it are opaque edge
+        // strips, so their labels never bleed through the card in front.
+        if (!isTop) {
+          return (
+            <div
+              key={`${task.id}-${index}`}
+              aria-hidden="true"
+              className={cn('absolute left-0 right-0 overflow-hidden rounded-xl border shadow-sm', surfaceClass)}
+              style={{ top: `${index * CARD_OFFSET}px`, height: `${CARD_HEIGHT}px`, zIndex: visible.length - index }}
+            />
+          )
+        }
+
         return (
           <div
             key={`${task.id}-${index}`}
-            className={cn(
-              'absolute left-0 right-0 rounded-xl border p-2.5',
-              task.done || completed
-                ? 'border-line bg-surface-2 opacity-80'
-                : isOverdue
-                  ? 'border-rose-500 bg-rose-50/40 ring-1 ring-rose-500/40 dark:bg-rose-500/10'
-                  : isToday
-                    ? 'border-brand-500 bg-brand-50/40 ring-1 ring-brand-500/50 dark:bg-brand-500/10'
-                    : 'border-line bg-surface',
-              !isTop && 'pointer-events-none shadow-sm',
-            )}
-            style={{ top: `${index * CARD_OFFSET}px`, zIndex: visible.length - index }}
+            className={cn('absolute left-0 right-0 overflow-hidden rounded-xl border', surfaceClass)}
+            style={{ top: `${index * CARD_OFFSET}px`, height: `${CARD_HEIGHT}px`, zIndex: visible.length - index }}
           >
-            <div className="flex items-center gap-3">
-              {onToggle && isTop ? (
+            <div className="flex h-full items-center gap-3 p-2.5">
+              {onToggle ? (
                 <button
                   type="button"
                   onClick={() => onToggle(task.id)}
@@ -75,7 +87,7 @@ export function TaskDeck({ tasks, onToggle, onEdit, onDelete, timeFormat24 = fal
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                {onEdit && isTop ? (
+                {onEdit ? (
                   <button type="button" onClick={() => onEdit(task)} className="block w-full text-left" title="View or edit details">
                     <p className={cn('truncate text-sm font-semibold', (task.done || completed) && 'line-through')}>{task.title}</p>
                   </button>
@@ -93,12 +105,12 @@ export function TaskDeck({ tasks, onToggle, onEdit, onDelete, timeFormat24 = fal
                     </span>
                   )}
                   {task.repeat && task.repeat !== 'none' && <span className="shrink-0 rounded border border-line bg-surface-2 px-1 text-[0.65rem] font-semibold">{task.repeat}</span>}
-                  {tasks.length > 1 && isTop && <span className="shrink-0 rounded bg-brand-50 px-1 text-[0.65rem] font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">{tasks.length} in deck</span>}
+                  {tasks.length > 1 && <span className="shrink-0 rounded bg-brand-100 px-1 text-[0.65rem] font-semibold text-brand-700 dark:bg-brand-500/20 dark:text-brand-300">{tasks.length} in deck</span>}
                   {task.notes && <span className="truncate">{task.notes}</span>}
                 </div>
               </div>
               <DateChip date={displayDate} label={deckDayLabel(displayDate)} tone="task" isToday={isToday} />
-              {onDelete && isTop && (
+              {onDelete && (
                 <button
                   type="button"
                   onClick={() => onDelete(task.id)}

@@ -1,9 +1,16 @@
-import { Bell, BellRing, CalendarClock, Check, Download, Layers3, Moon, Plus, ShieldCheck, Sun, Trash2, UserRound } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { Bell, BellRing, CalendarClock, Check, Download, Layers3, Moon, Plus, Send, ShieldCheck, Smartphone, Sun, Trash2, UserRound } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { SourceTextbooksSection } from '../components/SourceTextbookPicker'
 import { Badge, PageHeader } from '../components/ui'
 import { useApp } from '../context/AppContext'
 import { useAuth } from '../context/AuthContext'
+import {
+  disableBackgroundPush,
+  enableBackgroundPush,
+  isPushSupported,
+  isStandalonePwa,
+  sendTestPush,
+} from '../lib/push'
 import type { ProgramId } from '../lib/types'
 import { cn } from '../lib/utils'
 
@@ -116,11 +123,68 @@ export function Settings() {
   const [notificationPermission, setNotificationPermission] = useState<string>(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported',
   )
+  const [pushConfigured, setPushConfigured] = useState<boolean | null>(null)
+  const [pushEnabled, setPushEnabled] = useState(false)
+  const [pushBusy, setPushBusy] = useState(false)
+  const [pushMessage, setPushMessage] = useState<string | null>(null)
+  const isIos = typeof navigator !== 'undefined' && /iP(hone|ad|od)/.test(navigator.userAgent)
+
+  useEffect(() => {
+    let active = true
+    void (async () => {
+      try {
+        const response = await fetch('/api/push-config')
+        const config = (await response.json()) as { configured?: boolean }
+        if (active) setPushConfigured(Boolean(config.configured))
+      } catch {
+        if (active) setPushConfigured(false)
+      }
+      if (isPushSupported()) {
+        const registration = await navigator.serviceWorker.getRegistration()
+        const subscription = await registration?.pushManager.getSubscription().catch(() => null)
+        if (active) setPushEnabled(Boolean(subscription))
+      }
+    })()
+    return () => { active = false }
+  }, [])
 
   async function requestNotifications() {
-    if (typeof window === 'undefined' || !('Notification' in window)) return
-    const permission = await Notification.requestPermission()
-    setNotificationPermission(permission)
+    if (!isPushSupported()) return
+    // One user gesture grants permission and registers Web Push when configured.
+    const result = await enableBackgroundPush()
+    setNotificationPermission(Notification.permission)
+    setPushEnabled(result.ok)
+    if (result.ok) {
+      setPushMessage('Background notifications are on — reminders arrive even when Studdi is closed.')
+    }
+  }
+
+  async function toggleBackgroundPush() {
+    setPushBusy(true)
+    setPushMessage(null)
+    if (pushEnabled) {
+      await disableBackgroundPush()
+      setPushEnabled(false)
+      setPushMessage('Background notifications turned off on this device.')
+    } else {
+      const result = await enableBackgroundPush()
+      setPushEnabled(result.ok)
+      if (isPushSupported()) setNotificationPermission(Notification.permission)
+      setPushMessage(result.ok
+        ? 'Background notifications are on — reminders arrive even when Studdi is closed.'
+        : result.reason ?? 'Could not enable background notifications.')
+    }
+    setPushBusy(false)
+  }
+
+  async function handleTestPush() {
+    setPushBusy(true)
+    setPushMessage(null)
+    const result = await sendTestPush()
+    setPushMessage(result.ok
+      ? 'Test notification sent. Check your device’s notification shade.'
+      : result.reason ?? 'Could not send the test notification.')
+    setPushBusy(false)
   }
 
   function saveProfile(event: FormEvent) {
@@ -368,13 +432,12 @@ export function Settings() {
             </span>
             <div>
               <h2 className="heading text-base">Notifications</h2>
-              <p className="text-xs text-muted">Reminders delivered through your browser while Studdi is open.</p>
             </div>
           </div>
 
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 p-3">
             <p className="text-xs text-muted">
-              Browser notifications:{' '}
+              Notification permission:{' '}
               <span className="font-semibold text-ink">
                 {notificationPermission === 'granted'
                   ? 'enabled'
@@ -390,6 +453,63 @@ export function Settings() {
                 <Bell size={14} /> Enable notifications
               </button>
             )}
+          </div>
+
+          {/* Background Web Push */}
+          <div className="mb-4 rounded-xl border border-brand-200 bg-brand-50/50 p-4 dark:border-brand-500/30 dark:bg-brand-500/10">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-3">
+                <Smartphone size={18} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" />
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                    Background push notifications
+                    {pushEnabled ? <Badge tone="success">On this device</Badge> : <Badge tone="neutral">Off</Badge>}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    Uses Web Push to deliver the reminders enabled below — task, event & activity, and daily study —
+                    even after you close the app or leave it in the background. Lead times and the daily study time
+                    come from these settings. Requires being signed in with cloud sync.
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {pushEnabled && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary !text-xs"
+                    disabled={pushBusy}
+                    onClick={() => void handleTestPush()}
+                  >
+                    <Send size={13} /> Send test
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={cn('!text-xs', pushEnabled ? 'btn-secondary' : 'btn-primary')}
+                  disabled={pushBusy || !isPushSupported() || (user?.isGuest ?? false)}
+                  onClick={() => void toggleBackgroundPush()}
+                >
+                  {pushEnabled ? 'Turn off' : 'Enable background push'}
+                </button>
+              </div>
+            </div>
+            {isIos && !isStandalonePwa() && (
+              <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-[0.7rem] leading-relaxed text-muted">
+                On iPhone, open Studdi in Safari and choose <strong>Share → Add to Home Screen</strong>, then open the
+                installed app before enabling background push (requires iOS 16.4+).
+              </p>
+            )}
+            {notificationPermission === 'denied' && (
+              <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-[0.7rem] text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+                Notifications are blocked in your browser settings. Unblock them for this site to receive push reminders.
+              </p>
+            )}
+            {pushConfigured === false && (
+              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[0.7rem] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                Background push is not configured on this deployment yet. Set VAPID keys and run migration 022 to enable it.
+              </p>
+            )}
+            {pushMessage && <p className="mt-3 text-xs font-medium text-brand-700 dark:text-brand-300">{pushMessage}</p>}
           </div>
 
           <div className="space-y-3">
@@ -466,7 +586,7 @@ export function Settings() {
                     onChange={(value) => updateSettings({ notifyIdle: value })}
                     label="Idle reminder"
                   />
-                  Also remind me when idle for
+                  Also remind me while the app is open and idle for
                   <input
                     className="input !w-16 !py-1 !text-right !text-xs tabular-nums"
                     type="number"

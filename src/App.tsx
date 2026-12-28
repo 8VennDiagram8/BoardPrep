@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { AppProvider, useApp } from './context/AppContext'
@@ -20,12 +21,42 @@ import { Results } from './pages/Results'
 import { Settings } from './pages/Settings'
 
 function LoadingScreen() {
+  // Lock scrolling at the document level while the splash is visible so mobile
+  // browsers cannot rubber-band or scroll past the loading screen.
+  useEffect(() => {
+    const root = document.documentElement
+    const body = document.body
+    const previous = {
+      rootOverflow: root.style.overflow,
+      bodyOverflow: body.style.overflow,
+      rootOverscroll: root.style.overscrollBehavior,
+      bodyOverscroll: body.style.overscrollBehavior,
+      rootTouchAction: root.style.touchAction,
+    }
+    root.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    root.style.overscrollBehavior = 'none'
+    body.style.overscrollBehavior = 'none'
+    root.style.touchAction = 'none'
+    return () => {
+      root.style.overflow = previous.rootOverflow
+      body.style.overflow = previous.bodyOverflow
+      root.style.overscrollBehavior = previous.rootOverscroll
+      body.style.overscrollBehavior = previous.bodyOverscroll
+      root.style.touchAction = previous.rootTouchAction
+    }
+  }, [])
+
   return (
-    <div className="grid min-h-screen place-items-center bg-white">
+    <div
+      className="fixed inset-0 z-[100] flex h-dvh w-full touch-none select-none items-center justify-center overflow-hidden overscroll-none bg-white"
+      aria-busy="true"
+      aria-label="Loading Studdi"
+    >
       <img
         src="/images/studdi favicon.png"
         alt="Studdi"
-        className="size-40 rounded-[2rem] object-contain shadow-[0_18px_50px_-12px_rgba(99,102,241,0.35)] sm:size-48"
+        className="max-h-[40dvh] size-32 rounded-[2rem] object-contain shadow-[0_18px_50px_-12px_rgba(99,102,241,0.35)] min-[420px]:size-40 sm:size-48"
       />
     </div>
   )
