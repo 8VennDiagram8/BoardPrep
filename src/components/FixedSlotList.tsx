@@ -36,7 +36,7 @@ export function FixedSlotList<T>({
   return (
     <div
       className={cn(
-        'fixed-slot-list scrollbar-thin h-[calc(var(--slot-count)*var(--slot-row-h)*var(--slot-scale,1)+(var(--slot-count)-1)*var(--slot-gap)*var(--slot-scale,1))] overflow-y-auto overscroll-contain pr-1',
+        'fixed-slot-list scrollbar-thin h-[calc(var(--slot-count)*var(--slot-row-h)*var(--slot-scale,1)+(var(--slot-count)-1)*var(--slot-gap)*var(--slot-scale,1))] overflow-y-auto overscroll-y-auto pr-1',
         className,
       )}
       style={
